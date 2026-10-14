@@ -20,6 +20,8 @@ public class Maron : MonoBehaviour, InteractInput.IInteractable, ISaveable
     [SerializeField] private float _minWaitBeforeWarpSecs = 1f;
     [SerializeField] private SceneReference _warpScene;
     [SerializeField] private Vector3 _warpPosition = Vector3.zero;
+    [SerializeField] private bool _useTwnWarp;
+    [SerializeField] private TwnTarget _warpTarget = new TwnTarget();
 
     [System.Serializable]
     private class State
@@ -101,6 +103,14 @@ public class Maron : MonoBehaviour, InteractInput.IInteractable, ISaveable
     {
         _state = MaronStates.Warped;
         SceneSaveLoadManager.SavePlayerComponents();
+
+        TheWayNorth twn = TheWayNorth.Instance;
+        if (_useTwnWarp && twn != null && twn.IsActive)
+        {
+            twn.WarpTo(_warpTarget);
+            return;
+        }
+
         PlayerSceneData.PendingSpawnPosition = _warpPosition;
         PlayerSceneData.HasPendingSpawn = true;
         LevelChanger.ChangeLevel(_warpScene);

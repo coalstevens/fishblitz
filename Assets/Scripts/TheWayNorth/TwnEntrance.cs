@@ -1,13 +1,13 @@
 using UnityEngine;
 
-public class TheWayNorthEntrance : MonoBehaviour
+public class TwnEntrance : MonoBehaviour
 {
     public string EntranceId => gameObject.name;
 
-    public TheWayNorthSpawn GetSpawn(string label)
+    public TwnSpawn GetSpawn(string label)
     {
         foreach (Transform child in transform)
-            if (child.TryGetComponent<TheWayNorthSpawn>(out var spawn) && spawn.Label == label)
+            if (child.TryGetComponent<TwnSpawn>(out var spawn) && spawn.Label == label)
                 return spawn;
         return null;
     }

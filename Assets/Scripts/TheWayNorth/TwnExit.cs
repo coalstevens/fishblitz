@@ -1,6 +1,6 @@
 using UnityEngine;
 
-public class TheWayNorthExit : MonoBehaviour
+public class TwnExit : MonoBehaviour
 {
     public enum ForkDirection { None, Left, Right }
 
@@ -9,10 +9,10 @@ public class TheWayNorthExit : MonoBehaviour
     public string ExitId => gameObject.name;
     public ForkDirection ForkDir => _forkDirection;
 
-    public TheWayNorthSpawn GetSpawn(string label)
+    public TwnSpawn GetSpawn(string label)
     {
         foreach (Transform child in transform)
-            if (child.TryGetComponent<TheWayNorthSpawn>(out var spawn) && spawn.Label == label)
+            if (child.TryGetComponent<TwnSpawn>(out var spawn) && spawn.Label == label)
                 return spawn;
         return null;
     }

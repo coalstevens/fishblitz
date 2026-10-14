@@ -10,7 +10,7 @@ public class TheWayNorth : MonoBehaviour, ISaveable
 {
     public static TheWayNorth Instance { get; private set; }
 
-    [SerializeField] private TheWayNorthConfig _config;
+    [SerializeField] private TwnConfig _config;
     [SerializeField] private Logger _logger = new();
 
     private List<SceneReference> _scenePath = new();
@@ -27,6 +27,15 @@ public class TheWayNorth : MonoBehaviour, ISaveable
     private string _pendingTargetId;
     private string _pendingSpawnLabel;
     private string _pendingSourceLink;
+
+    private bool _isInDetour;
+    private DetourOrigin _detourOrigin;
+
+    private bool _pendingArrival;
+    private string _pendingArrivalLabel;
+
+    public bool IsActive => _isActive;
+    public bool IsInDetour => _isInDetour;
 
     private class BiomeNode
     {
@@ -49,6 +58,18 @@ public class TheWayNorth : MonoBehaviour, ISaveable
         public TreeNodeData Right;
     }
 
+    [System.Serializable]
+    private class DetourOrigin
+    {
+        public string SceneName;
+        public int Index;
+        public List<int> NodePath;
+        public int OffsetInNode;
+        [Newtonsoft.Json.JsonConverter(typeof(Vector3Converter))]
+        public Vector3 ReturnPosition;
+        public string SaveSuffix;
+    }
+
     private class TwnSaveData
     {
         public List<string> ScenePath;
@@ -59,6 +80,8 @@ public class TheWayNorth : MonoBehaviour, ISaveable
         public TreeNodeData RootNode;
         public List<int> CurrentNodePath;
         public List<List<int>> NodeOrder;
+        public bool IsInDetour;
+        public DetourOrigin Origin;
     }
 
     public string SaveableId => "TheWayNorth";
@@ -76,7 +99,9 @@ public class TheWayNorth : MonoBehaviour, ISaveable
             IsActive = _isActive,
             RootNode = SerializeNode(_rootNode),
             CurrentNodePath = GetNodePath(_rootNode, _currentNode),
-            NodeOrder = _nodeOrder.Select(n => GetNodePath(_rootNode, n)).ToList()
+            NodeOrder = _nodeOrder.Select(n => GetNodePath(_rootNode, n)).ToList(),
+            IsInDetour = _isInDetour,
+            Origin = _detourOrigin
         };
 
         return JsonConvert.SerializeObject(data);
@@ -98,6 +123,8 @@ public class TheWayNorth : MonoBehaviour, ISaveable
         _exitToEntrance = data.ExitToEntrance ?? new Dictionary<string, string>();
         _entranceToExit = data.EntranceToExit ?? new Dictionary<string, string>();
         _isActive = data.IsActive;
+        _isInDetour = data.IsInDetour;
+        _detourOrigin = data.Origin;
 
         _rootNode = DeserializeNode(data.RootNode, null);
 
@@ -144,6 +171,10 @@ public class TheWayNorth : MonoBehaviour, ISaveable
         _rootNode = null;
         _currentNode = null;
         _nodeOrder.Clear();
+        _isInDetour = false;
+        _detourOrigin = null;
+        _pendingArrival = false;
+        _pendingArrivalLabel = null;
     }
 
     private void RebuildNodeOrderFromPath()
@@ -311,7 +342,7 @@ public class TheWayNorth : MonoBehaviour, ISaveable
                 LogNetworkState();
             }
         }
-        else if (_isActive)
+        else if (_isActive && !_isInDetour)
         {
             RestoreCurrentNode(scene.name);
         }
@@ -320,6 +351,8 @@ public class TheWayNorth : MonoBehaviour, ISaveable
 
     public void TakeExit(string exitId, string transitionLabel)
     {
+        if (_isInDetour) return;
+
         if (!_isActive)
             StartRun();
 
@@ -397,6 +430,7 @@ public class TheWayNorth : MonoBehaviour, ISaveable
 
     public void UseEntrance(string entranceId, string transitionLabel)
     {
+        if (_isInDetour) return;
         if (!_isActive) return;
 
         string currentScene = _scenePath[_currentSceneIndex].SceneName;
@@ -431,9 +465,174 @@ public class TheWayNorth : MonoBehaviour, ISaveable
         SmoothSceneManager.LoadScene(sourceSceneName, targetIndex.ToString());
     }
 
+    // --- Detours (depth 1) ---
+
+    public void TakeDetour(SceneReference interior, Vector3 interiorSpawn, Vector3 returnPosition)
+    {
+        if (_isInDetour) return;
+
+        if (!_isActive)
+        {
+            _logger.Warning("TakeDetour ignored: The Way North run is not active.");
+            return;
+        }
+
+        BiomeNode node = FindNodeByPathIndex(_currentSceneIndex) ?? _currentNode;
+        int nodeStart = GetNodeStartIndex(node);
+
+        _detourOrigin = new DetourOrigin
+        {
+            SceneName = _scenePath[_currentSceneIndex].SceneName,
+            Index = _currentSceneIndex,
+            NodePath = GetNodePath(_rootNode, node),
+            OffsetInNode = nodeStart >= 0 ? _currentSceneIndex - nodeStart : 0,
+            ReturnPosition = returnPosition,
+            SaveSuffix = _currentSceneIndex.ToString()
+        };
+        _isInDetour = true;
+
+        PlayerSceneData.PendingSpawnPosition = interiorSpawn;
+        PlayerSceneData.HasPendingSpawn = true;
+        _isRunTransition = true;
+        SceneSaveLoadManager.SceneSaveSuffix = _detourOrigin.SaveSuffix;
+        SmoothSceneManager.LoadScene(interior.SceneName, _detourOrigin.SaveSuffix);
+        _logger.Info($"↓ Detour: {_detourOrigin.SceneName} → {interior.SceneName}");
+    }
+
+    public void ReturnFromDetour()
+    {
+        if (!_isInDetour || _detourOrigin == null) return;
+
+        DetourOrigin origin = _detourOrigin;
+        _detourOrigin = null;
+        _isInDetour = false;
+        _currentSceneIndex = origin.Index;
+
+        BiomeNode node = FindNodeByPathIndex(origin.Index);
+        if (node != null)
+            _currentNode = node;
+
+        PlayerSceneData.PendingSpawnPosition = origin.ReturnPosition;
+        PlayerSceneData.HasPendingSpawn = true;
+        _isRunTransition = true;
+        SceneSaveLoadManager.SceneSaveSuffix = origin.SaveSuffix;
+        SmoothSceneManager.LoadScene(origin.SceneName, origin.Index.ToString());
+        _logger.Info($"↑ Return from detour → {origin.SceneName}");
+    }
+
+    public void ReturnFromDetour(TwnTarget target)
+    {
+        if (!_isInDetour || _detourOrigin == null) return;
+
+        DetourOrigin origin = _detourOrigin;
+        _detourOrigin = null;
+        _isInDetour = false;
+
+        if (!WarpFrom(origin.Index, origin.SaveSuffix, target))
+            ReturnFromDetour(origin);
+    }
+
+    private void ReturnFromDetour(DetourOrigin origin)
+    {
+        _currentSceneIndex = origin.Index;
+
+        BiomeNode node = FindNodeByPathIndex(origin.Index);
+        if (node != null)
+            _currentNode = node;
+
+        PlayerSceneData.PendingSpawnPosition = origin.ReturnPosition;
+        PlayerSceneData.HasPendingSpawn = true;
+        _isRunTransition = true;
+        SceneSaveLoadManager.SceneSaveSuffix = origin.SaveSuffix;
+        SmoothSceneManager.LoadScene(origin.SceneName, origin.Index.ToString());
+    }
+
+    // --- Warps ---
+
+    public void WarpTo(TwnTarget target, string spawnLabel = null)
+    {
+        if (!_isActive) return;
+        WarpFrom(_currentSceneIndex, _currentSceneIndex.ToString(), target, spawnLabel);
+    }
+
+    private bool WarpFrom(int fromIndex, string sourceSuffix, TwnTarget target, string spawnLabel = null)
+    {
+        if (!TryResolveTarget(target, fromIndex, out SceneReference scene, out int index))
+        {
+            _logger.Warning($"Warp failed: could not resolve {target.Mode} from index {fromIndex}.");
+            return false;
+        }
+
+        _currentSceneIndex = index;
+        BiomeNode node = FindNodeByPathIndex(index);
+        if (node != null)
+            _currentNode = node;
+
+        _pendingArrival = true;
+        _pendingArrivalLabel = string.IsNullOrEmpty(spawnLabel) ? target.SpawnLabel : spawnLabel;
+        SceneManager.sceneLoaded += ResolvePlayerSpawn;
+        _isRunTransition = true;
+        SceneSaveLoadManager.SceneSaveSuffix = sourceSuffix;
+        SmoothSceneManager.LoadScene(scene.SceneName, index.ToString());
+        _logger.Info($"⇢ Warp: → {scene.SceneName} (index {index})");
+        return true;
+    }
+
+    private bool TryResolveTarget(TwnTarget target, int fromIndex, out SceneReference scene, out int index)
+    {
+        scene = default;
+        index = -1;
+        if (target == null || _scenePath.Count == 0) return false;
+
+        switch (target.Mode)
+        {
+            case TwnTargetMode.Origin:
+                index = Mathf.Clamp(fromIndex, 0, _scenePath.Count - 1);
+                break;
+            case TwnTargetMode.Offset:
+                index = Mathf.Clamp(fromIndex + target.Offset, 0, _scenePath.Count - 1);
+                break;
+            case TwnTargetMode.AbsoluteIndex:
+                index = Mathf.Clamp(target.Index, 0, _scenePath.Count - 1);
+                break;
+            case TwnTargetMode.NextFork:
+                index = FindNextForkIndex(fromIndex);
+                if (index < 0) return false;
+                break;
+            default:
+                return false;
+        }
+
+        scene = _scenePath[index];
+        return true;
+    }
+
+    private int FindNextForkIndex(int fromIndex)
+    {
+        for (int i = Mathf.Max(fromIndex + 1, 1); i < _scenePath.Count; i++)
+        {
+            BiomeNode node = FindNodeByPathIndex(i);
+            if (IsForkScene(node, _scenePath[i].SceneName))
+                return i;
+        }
+        return -1;
+    }
+
+    private int GetNodeStartIndex(BiomeNode node)
+    {
+        if (node == null) return -1;
+        int offset = 1;
+        foreach (var n in _nodeOrder)
+        {
+            if (n == node) return offset;
+            offset += n.Path.Count;
+        }
+        return -1;
+    }
+
     private void StartRun()
     {
-        SceneSaveLoadManager.ClearTWNSaves(_config.GetAllTWNScceneNames());
+        SceneSaveLoadManager.ClearTWNSaves(_config.GetTwnSceneNamesToClear());
 
         _scenePath.Clear();
         _exitToEntrance.Clear();
@@ -473,7 +672,7 @@ public class TheWayNorth : MonoBehaviour, ISaveable
 
         if (level < _config.NetworkDepth - 1)
         {
-            List<TheWayNorthConfig.WeightedBiome> possibleBiomes = _config.GetPossibleBiomesForDepth(level + 1);
+            List<TwnConfig.WeightedBiome> possibleBiomes = _config.GetPossibleBiomesForDepth(level + 1);
             if (possibleBiomes.Count > 0)
             {
                 BiomeConfig leftConfig = _config.PickBiome(possibleBiomes);
@@ -509,13 +708,13 @@ public class TheWayNorth : MonoBehaviour, ISaveable
         SceneReference forkScene = node.Path[node.Path.Count - 1];
         string forkSceneName = forkScene.SceneName;
 
-        foreach (var exit in FindObjectsByType<TheWayNorthExit>(FindObjectsSortMode.None))
+        foreach (var exit in FindObjectsByType<TwnExit>(FindObjectsSortMode.None))
         {
             if (exit.gameObject.scene.name != forkSceneName) continue;
 
-            if (exit.ForkDir == TheWayNorthExit.ForkDirection.Left)
+            if (exit.ForkDir == TwnExit.ForkDirection.Left)
                 node.LeftExitId = exit.ExitId;
-            else if (exit.ForkDir == TheWayNorthExit.ForkDirection.Right)
+            else if (exit.ForkDir == TwnExit.ForkDirection.Right)
                 node.RightExitId = exit.ExitId;
         }
     }
@@ -545,17 +744,27 @@ public class TheWayNorth : MonoBehaviour, ISaveable
         string targetId = _pendingTargetId;
         string label = _pendingSpawnLabel;
         string sourceLink = _pendingSourceLink;
+        bool arrival = _pendingArrival;
+        string arrivalLabel = _pendingArrivalLabel;
         _pendingTargetId = null;
         _pendingSpawnLabel = null;
         _pendingSourceLink = null;
+        _pendingArrival = false;
+        _pendingArrivalLabel = null;
+
+        if (arrival)
+        {
+            ResolveArrival(scene, arrivalLabel);
+            return;
+        }
 
         if (string.IsNullOrEmpty(targetId) && string.IsNullOrEmpty(sourceLink)) return;
 
         if (!string.IsNullOrEmpty(sourceLink))
         {
-            foreach (var entrance in FindObjectsByType<TheWayNorthEntrance>(FindObjectsSortMode.None))
+            foreach (var entrance in FindObjectsByType<TwnEntrance>(FindObjectsSortMode.None))
             {
-                TheWayNorthSpawn spawn = entrance.GetSpawn(label);
+                TwnSpawn spawn = entrance.GetSpawn(label);
                 if (spawn == null) continue;
 
                 string sceneKey = $"{scene.name}|{_currentSceneIndex}|{entrance.EntranceId}";
@@ -567,23 +776,46 @@ public class TheWayNorth : MonoBehaviour, ISaveable
             return;
         }
 
-        foreach (var entrance in FindObjectsByType<TheWayNorthEntrance>(FindObjectsSortMode.None))
+        foreach (var entrance in FindObjectsByType<TwnEntrance>(FindObjectsSortMode.None))
         {
             if (entrance.EntranceId != targetId) continue;
-            TheWayNorthSpawn spawn = entrance.GetSpawn(label);
+            TwnSpawn spawn = entrance.GetSpawn(label);
             Vector3 pos = spawn != null ? spawn.transform.position : entrance.transform.position;
             PlacePlayer(pos, scene.name, label);
             return;
         }
 
-        foreach (var exit in FindObjectsByType<TheWayNorthExit>(FindObjectsSortMode.None))
+        foreach (var exit in FindObjectsByType<TwnExit>(FindObjectsSortMode.None))
         {
             if (exit.ExitId != targetId) continue;
-            TheWayNorthSpawn spawn = exit.GetSpawn(label);
+            TwnSpawn spawn = exit.GetSpawn(label);
             Vector3 pos = spawn != null ? spawn.transform.position : exit.transform.position;
             PlacePlayer(pos, scene.name, label);
             return;
         }
+    }
+
+    private void ResolveArrival(Scene scene, string label)
+    {
+        foreach (var entrance in FindObjectsByType<TwnEntrance>(FindObjectsSortMode.None))
+        {
+            TwnSpawn spawn = entrance.GetSpawn(label);
+            Vector3 pos = spawn != null ? spawn.transform.position : entrance.transform.position;
+            PlacePlayer(pos, scene.name, string.IsNullOrEmpty(label) ? entrance.EntranceId : label);
+            return;
+        }
+
+        if (!string.IsNullOrEmpty(label))
+        {
+            foreach (var spawn in FindObjectsByType<TwnSpawn>(FindObjectsSortMode.None))
+            {
+                if (spawn.Label != label) continue;
+                PlacePlayer(spawn.transform.position, scene.name, label);
+                return;
+            }
+        }
+
+        _logger.Info($"Warp arrival: no TwnEntrance/spawn '{label}' in '{scene.name}'; using default spawn.");
     }
 
     private void PlacePlayer(Vector3 pos, string sceneName, string label)

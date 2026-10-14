@@ -1,6 +1,6 @@
 using UnityEngine;
 
-public class TheWayNorthTransition : MonoBehaviour
+public class TwnTransition : MonoBehaviour
 {
     [SerializeField] private string _label;
     [SerializeField] private SoundData _sound;
@@ -13,7 +13,7 @@ public class TheWayNorthTransition : MonoBehaviour
         TheWayNorth mgr = TheWayNorth.Instance;
         if (mgr == null) return;
 
-        TheWayNorthExit exit = GetComponentInParent<TheWayNorthExit>();
+        TwnExit exit = GetComponentInParent<TwnExit>();
         if (exit != null)
         {
             PlaySound();
@@ -21,7 +21,7 @@ public class TheWayNorthTransition : MonoBehaviour
             return;
         }
 
-        TheWayNorthEntrance entrance = GetComponentInParent<TheWayNorthEntrance>();
+        TwnEntrance entrance = GetComponentInParent<TwnEntrance>();
         if (entrance != null)
         {
             PlaySound();

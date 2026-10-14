@@ -12,7 +12,7 @@ GameObject:
   - component: {fileID: 6297396787550261569}
   - component: {fileID: 1031870017044706973}
   m_Layer: 0
-  m_Name: TheWayNorthTransition
+  m_Name: TwnTransition
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -44,13 +44,8 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 9360cc6c151ab4197a275d3d707fb282, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TheWayNorthTransition
-  _canyonManager: {fileID: 11400000, guid: 8804c18816c3649e7813a988b27a1c12, type: 2}
-  _targetBiomeName: Canyon
-  _entryDirection: 6
-  _onInteract: 0
-  _active: 1
-  _isBacktrack: 0
+  m_EditorClassIdentifier: Assembly-CSharp::TwnTransition
+  _label: 
   _sound: {fileID: 0}
   _audioSource: {fileID: 0}
 --- !u!61 &1031870017044706973

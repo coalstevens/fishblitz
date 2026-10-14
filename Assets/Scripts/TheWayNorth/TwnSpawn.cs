@@ -1,6 +1,6 @@
 using UnityEngine;
 
-public class TheWayNorthSpawn : MonoBehaviour
+public class TwnSpawn : MonoBehaviour
 {
     [SerializeField] private string _label;
 

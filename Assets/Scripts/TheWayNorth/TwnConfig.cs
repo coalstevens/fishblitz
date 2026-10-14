@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-[CreateAssetMenu(fileName = "TheWayNorthConfig", menuName = "Core/The Way North Config")]
-public class TheWayNorthConfig : ScriptableObject
+[CreateAssetMenu(fileName = "TwnConfig", menuName = "Core/The Way North Config")]
+public class TwnConfig : ScriptableObject
 {
     [System.Serializable]
     public class WeightedBiome
@@ -21,6 +21,12 @@ public class TheWayNorthConfig : ScriptableObject
     [Header("Config")]
     public SceneReference StartScene;
     public List<BiomeConfig> Biomes;
+
+    [Header("Interiors")]
+    public List<SceneReference> InteriorScenes;
+
+    [Header("Persistence")]
+    public List<SceneReference> ExcludedFromTwnClear = new List<SceneReference>();
 
     [Header("Network Depth")]
     public int NetworkDepth = 1;
@@ -81,7 +87,7 @@ public class TheWayNorthConfig : ScriptableObject
         return null;
     }
 
-    public HashSet<string> GetAllTWNScceneNames()
+    public HashSet<string> GetTwnSceneNamesToClear()
     {
         HashSet<string> names = new HashSet<string> { StartScene.SceneName };
         foreach (var biome in Biomes)
@@ -91,6 +97,19 @@ public class TheWayNorthConfig : ScriptableObject
             foreach (var ws in biome.Forks)
                 names.Add(ws.Scene.SceneName);
         }
+
+        if (InteriorScenes != null)
+        {
+            foreach (var interior in InteriorScenes)
+                names.Add(interior.SceneName);
+        }
+
+        if (ExcludedFromTwnClear != null)
+        {
+            foreach (var ex in ExcludedFromTwnClear)
+                names.Remove(ex.SceneName);
+        }
+
         return names;
     }
 }
