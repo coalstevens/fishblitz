@@ -157,10 +157,31 @@ ScriptedImporter:
     rect:
       serializedVersion: 2
       x: 4
-      y: 246
+      y: 446
       width: 255
       height: 179
     spriteID: 3f075e48d7b90439b92101af0d1c9d8d
+    spriteBone: []
+    spriteOutline: []
+    vertices: []
+    spritePhysicsOutline: []
+    indices: 
+    edges: []
+    tessellationDetail: 0
+    uvTransform: {x: 4, y: 446}
+  - name: Main
+    originalName: 
+    pivot: {x: -0.11111111, y: -0.16666667}
+    alignment: 9
+    border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
+    rect:
+      serializedVersion: 2
+      x: 4
+      y: 246
+      width: 288
+      height: 192
+    spriteID: fab8ca31272c640debd8568e85751b6e
     spriteBone: []
     spriteOutline: []
     vertices: []
@@ -172,6 +193,31 @@ ScriptedImporter:
   spriteSheetImportData: []
   tileSetImportData: []
   asepriteLayers:
+  - layerIndex: 0
+    uuid:
+      value0: 3538073363
+      value1: 0
+      value2: 0
+      value3: 0
+    guid: 0
+    name: Main
+    layerFlags: 1
+    layerType: 0
+    blendMode: 0
+    cells:
+    - name: Main
+      frameIndex: 0
+      additiveSortOrder: 0
+      cellRect:
+        x: 32
+        y: 32
+        width: 288
+        height: 192
+      spriteId: fab8ca31272c640debd8568e85751b6e
+    linkedCells: []
+    tileCells: []
+    tileSetIndex: 0
+    parentIndex: -1
   - layerIndex: 1
     uuid:
       value0: 2604700284
@@ -264,4 +310,4 @@ ScriptedImporter:
   secondarySpriteTextures: []
   spritePackingTag: 
   canvasSize: {x: 352, y: 256}
-  previousTextureSize: {x: 512, y: 512}
+  previousTextureSize: {x: 512, y: 1024}
