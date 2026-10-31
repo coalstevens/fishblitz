@@ -36,11 +36,11 @@ ContactHitbox → Hurtbox → IDamageable (PlayerHealth / EnemyHealth)
 ## Verification
 
 - Run **Tools → Combat → Check Physics Movement**, or Unity batch mode with `-executeMethod PhysicsMovementChecks.Run -quit`. Checks use an isolated preview physics scene: mass-dependent motor acceleration/impulses, preserved high-speed impacts, gradual braking/rest, reset/lifecycle intent clearing, solid momentum transfer, and actor prefab wiring/collision layers.
-- The same check command validates player carrying/strength math and held/parked wheelbarrow capacity configuration. See [player movement](../Player/README.md) for load/strength ownership and tuning.
+- The same check command validates player carrying/strength math and held/parked wheelbarrow capacity configuration. See [player movement](../Player/Movement/README.md) for load/strength ownership and tuning.
 - Play Mode feel checks: walk/release/reverse; carry/use wheelbarrow; push idle and moving enemies; hit player/enemies with arrows while moving, charging, waiting, and firing. Strong impacts may exceed authored walking speed and should decay rather than disappear in one tick. Verify tutorial hard stops still stop immediately. Tune force limits/mass/damping for feel.
 
 ## Wiring
 
-- Player: `Assets/Core/Player/Player.prefab`; player health/energy implementations remain under `Assets/Scripts/Player/`.
+- Player: `Assets/Core/Player/Player.prefab`; [health/state](../Player/Core/README.md) and [energy/survival](../Player/Survival/README.md) implementations remain player-owned.
 - Combat actor/projectile prefabs: `Assets/Combat/`.
 - Weapon assets: `Assets/Resources/Items/`.

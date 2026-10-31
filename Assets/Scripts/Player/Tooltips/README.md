@@ -1,6 +1,6 @@
 # Player tooltips — system map
 
-One-time contextual hints for movement, pickup, and putdown.
+One-time contextual hints for movement, pickup, and putdown. [Player overview](../README.md); gameplay ownership: [movement](../Movement/README.md) and [interaction/carrying](../Interaction/README.md).
 
 ## Ownership and flow
 

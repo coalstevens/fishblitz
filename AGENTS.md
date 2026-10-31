@@ -10,7 +10,7 @@
 
 - Read the relevant map before investigating or changing a system; verify details in source as needed.
 - Maps live beside their scripts. Update them when ownership, flow, persistence, or invariants change.
-- Player tooltips: `Assets/Scripts/Player/Tooltips/README.md`
+- Player: `Assets/Scripts/Player/README.md` (links to core, movement, interaction/carrying, survival, inventory, presentation, and tooltips)
 - Combat: `Assets/Scripts/Combat/README.md` (links to weapons, projectiles, damage, and enemies)
 
 ## Patterns Used
