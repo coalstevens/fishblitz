@@ -6,13 +6,14 @@ using UnityEngine.Assertions;
 /// from its parents, so player, enemies and neutral scenery all use one script.
 /// </summary>
 [DisallowMultipleComponent]
+[RequireComponent(typeof(Collider2D))]
 public class Hurtbox : MonoBehaviour, IHurtbox
 {
     private IDamageable _damageable;
     private FactionMember _factionMember;
 
     public Faction Faction => _factionMember != null ? _factionMember.Faction : Faction.Neutral;
-    public bool IsVulnerable => _damageable != null && _damageable.IsVulnerable;
+    public bool IsVulnerable => isActiveAndEnabled && _damageable != null && _damageable.IsVulnerable;
 
     private void Awake()
     {
@@ -23,6 +24,7 @@ public class Hurtbox : MonoBehaviour, IHurtbox
 
     public void TakeDamage(in Damage damage)
     {
-        _damageable.TakeDamage(damage);
+        if (IsVulnerable)
+            _damageable.TakeDamage(damage);
     }
 }

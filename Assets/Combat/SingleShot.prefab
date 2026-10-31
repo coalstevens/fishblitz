@@ -16,6 +16,7 @@ GameObject:
   - component: {fileID: 6536654321060335105}
   - component: {fileID: 3524011940596819402}
   - component: {fileID: 5342503823845262811}
+  - component: {fileID: 8800000000000000001}
   m_Layer: 27
   m_Name: SingleShot
   m_TagString: Untagged
@@ -23,6 +24,21 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!114 &8800000000000000001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1117322210927235031}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 36a88df704e94ee6995a5d78080c68b7, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::PhysicsMovementMotor2D
+  _driveForce: 12
+  _brakingForce: 6
+  _velocityGain: 8
 --- !u!4 &6633167924462954675
 Transform:
   m_ObjectHideFlags: 0
@@ -52,10 +68,10 @@ Rigidbody2D:
   m_UseFullKinematicContacts: 0
   m_UseAutoMass: 0
   m_Mass: 1
-  m_LinearDamping: 1
+  m_LinearDamping: 0.5
   m_AngularDamping: 0
   m_GravityScale: 0
-  m_Material: {fileID: 0}
+  m_Material: {fileID: 6200000, guid: c0bc96b442da4e97b67a25b1b7738eed, type: 2}
   m_IncludeLayers:
     serializedVersion: 2
     m_Bits: 0
@@ -64,7 +80,7 @@ Rigidbody2D:
     m_Bits: 0
   m_Interpolate: 0
   m_SleepingMode: 1
-  m_CollisionDetection: 0
+  m_CollisionDetection: 1
   m_Constraints: 4
 --- !u!114 &5522590363864062356
 MonoBehaviour:

@@ -5,6 +5,8 @@ using UnityEngine;
 /// Attack collider. Faction comes from the Damage payload when one was supplied
 /// (projectiles), otherwise from the owning FactionMember (melee contact).
 /// </summary>
+[DisallowMultipleComponent]
+[RequireComponent(typeof(Collider2D))]
 public class ContactHitbox : MonoBehaviour
 {
     [SerializeField] private float _damage = 1f;
@@ -41,8 +43,31 @@ public class ContactHitbox : MonoBehaviour
         _payload = default;
     }
 
+    private void OnValidate()
+    {
+        if (TryGetComponent<Collider2D>(out var collider) && !collider.isTrigger)
+            Debug.LogWarning($"{nameof(ContactHitbox)} on {name} requires a trigger collider.", this);
+    }
+
     private void OnTriggerEnter2D(Collider2D other)
     {
+        TryHit(other);
+    }
+
+    private void OnTriggerStay2D(Collider2D other)
+    {
+        // Contact attacks retry after invulnerability expires. Projectile payloads
+        // retain entry-only behavior, including passing through invulnerable actors.
+        if (!_hasPayload)
+            TryHit(other);
+    }
+
+    private void TryHit(Collider2D other)
+    {
+        // Unity may deliver trigger messages to disabled MonoBehaviours.
+        if (!isActiveAndEnabled)
+            return;
+
         IHurtbox hurtbox = other.GetComponent<IHurtbox>();
         if (hurtbox == null)
             hurtbox = other.GetComponentInParent<IHurtbox>();
@@ -105,7 +130,7 @@ public class ContactHitbox : MonoBehaviour
 
     private static Rigidbody2D GetTargetRb(Collider2D other)
     {
-        return other.GetComponentInParent<Rigidbody2D>() ?? other.attachedRigidbody;
+        return other.attachedRigidbody;
     }
 
     private static void DoKnockback(Rigidbody2D rb, Vector2 direction, float force)

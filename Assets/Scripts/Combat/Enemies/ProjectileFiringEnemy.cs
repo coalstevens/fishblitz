@@ -2,6 +2,7 @@ using System.Collections;
 using UnityEngine;
 
 [RequireComponent(typeof(Rigidbody2D), typeof(SpriteRenderer), typeof(EnemyHealth))]
+[RequireComponent(typeof(PhysicsMovementMotor2D))]
 public class ProjectileFiringEnemy : MonoBehaviour
 {
     public enum FiringPattern
@@ -65,7 +66,7 @@ public class ProjectileFiringEnemy : MonoBehaviour
     [SerializeField] private Logger _logger = new();
 
     private EnemyState _state = EnemyState.Idle;
-    private Rigidbody2D _rb;
+    private PhysicsMovementMotor2D _motor;
     private SpriteRenderer _spriteRenderer;
     private EnemyHealth _enemyHealth;
     private FactionMember _factionMember;
@@ -86,7 +87,7 @@ public class ProjectileFiringEnemy : MonoBehaviour
 
     private void Awake()
     {
-        _rb = GetComponent<Rigidbody2D>();
+        _motor = GetComponent<PhysicsMovementMotor2D>();
         _spriteRenderer = GetComponent<SpriteRenderer>();
         _enemyHealth = GetComponent<EnemyHealth>();
         _factionMember = GetComponent<FactionMember>();
@@ -142,6 +143,12 @@ public class ProjectileFiringEnemy : MonoBehaviour
                 UpdateFiringMovement();
                 break;
         }
+    }
+
+    private void OnDisable()
+    {
+        StopIdleWait();
+        StopActiveFireCoroutine();
     }
 
     private void HandleDetection()
@@ -201,13 +208,12 @@ public class ProjectileFiringEnemy : MonoBehaviour
         }
 
         Vector2 direction = (_wanderTarget - currentPos).normalized;
-        _rb.linearVelocity = direction * _idleSpeed;
+        _motor.Drive(direction * _idleSpeed);
     }
 
     private IEnumerator IdleWaitCoroutine()
     {
         _isWaiting = true;
-        _rb.linearVelocity = Vector2.zero;
 
         float waitTime = Random.Range(_idleWaitMin, _idleWaitMax);
         yield return new WaitForSeconds(waitTime);
@@ -243,7 +249,7 @@ public class ProjectileFiringEnemy : MonoBehaviour
         if (distance <= _firing_radius && distance >= _retreatRadius)
         {
             _state = EnemyState.Firing;
-            _rb.linearVelocity = Vector2.zero;
+            _motor.Drive(Vector2.zero);
             _lastFireTime = Time.time;
             _logger.Info("Changed state: Engaging -> Firing (in range)");
             return;
@@ -255,12 +261,12 @@ public class ProjectileFiringEnemy : MonoBehaviour
         else
             direction = ((Vector2)_playerTransform.position - (Vector2)transform.position).normalized;
 
-        _rb.linearVelocity = direction * _engageSpeed;
+        _motor.Drive(direction * _engageSpeed);
     }
 
     private void UpdateFiringMovement()
     {
-        _rb.linearVelocity = Vector2.zero;
+        _motor.Drive(Vector2.zero);
 
         if (_playerTransform == null)
             return;
@@ -408,7 +414,6 @@ public class ProjectileFiringEnemy : MonoBehaviour
     {
         _isFiringActive = true;
         _spriteRenderer.color = Color.red;
-        _rb.linearVelocity = Vector2.zero;
 
         yield return new WaitForSeconds(_chargeDuration);
 

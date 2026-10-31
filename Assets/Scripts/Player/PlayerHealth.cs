@@ -21,6 +21,8 @@ public class PlayerHealth : MonoBehaviour, IDamageable
     private PlayerWheelBarrow _playerWheelBarrow;
     private PlayerAnimatorController _animatorController;
     private bool _hasDied;
+    private SpriteRenderer[] _flashingRenderers;
+    private Color[] _preFlashColors;
 
     private static bool _restoreHealthOnRespawn;
     private static float _healthOnRespawn;
@@ -28,7 +30,7 @@ public class PlayerHealth : MonoBehaviour, IDamageable
     public Reactive<float> CurrentHealth = new Reactive<float>(0f);
     public Reactive<bool> IsInvulnerable = new Reactive<bool>(false);
 
-    public bool IsVulnerable => !IsInvulnerable.Value;
+    public bool IsVulnerable => isActiveAndEnabled && !_hasDied && CurrentHealth.Value > 0f && !IsInvulnerable.Value;
 
     public SceneReference RespawnScene => _respawnScene;
     public Vector3 RespawnPosition => _respawnPosition;
@@ -42,6 +44,8 @@ public class PlayerHealth : MonoBehaviour, IDamageable
 
     private void OnEnable()
     {
+        _hasDied = false;
+        IsInvulnerable.Value = false;
         if (_restoreHealthOnRespawn)
         {
             _restoreHealthOnRespawn = false;
@@ -55,6 +59,13 @@ public class PlayerHealth : MonoBehaviour, IDamageable
         }
     }
 
+    private void OnDisable()
+    {
+        StopAllCoroutines();
+        IsInvulnerable.Value = false;
+        RestoreFlashColors();
+    }
+
     public void TakeDamage(in Damage damage)
     {
         TakeDamage(damage.Amount);
@@ -62,11 +73,14 @@ public class PlayerHealth : MonoBehaviour, IDamageable
 
     public void TakeDamage(float damage)
     {
-        if (IsInvulnerable.Value)
+        if (!IsVulnerable)
             return;
 
         Assert.IsTrue(damage > 0);
+        if (!(damage > 0f)) return;
 
+        // Claim the hit before drop/health notifications can trigger another hit.
+        IsInvulnerable.Value = true;
         if (TryAbsorbDamageByDropping())
         {
             StartCoroutine(InvulnerabilityFrames());
@@ -74,10 +88,9 @@ public class PlayerHealth : MonoBehaviour, IDamageable
         }
 
         _logger.Info($"Player took {damage} damage, health now {CurrentHealth.Value - damage}");
-        CurrentHealth.Value -= damage;
+        CurrentHealth.Value = Mathf.Max(0f, CurrentHealth.Value - damage);
         if (CurrentHealth.Value <= 0)
         {
-            CurrentHealth.Value = 0;
             Die();
             return;
         }
@@ -106,23 +119,42 @@ public class PlayerHealth : MonoBehaviour, IDamageable
 
     private IEnumerator FlashRedTwice()
     {
-        SpriteRenderer[] _renderers = GetActiveSpriteRenderers();
-        if (_renderers.Length == 0)
+        // A short invulnerability duration can allow a new hit mid-flash.
+        if (_flashingRenderers != null)
             yield break;
 
-        Color[] _originalColors = new Color[_renderers.Length];
-        for (int i = 0; i < _renderers.Length; i++)
-            _originalColors[i] = _renderers[i].color;
+        _flashingRenderers = GetActiveSpriteRenderers();
+        _preFlashColors = new Color[_flashingRenderers.Length];
+        for (int i = 0; i < _flashingRenderers.Length; i++)
+            _preFlashColors[i] = _flashingRenderers[i].color;
 
         for (int i = 0; i < 2; i++)
         {
-            for (int j = 0; j < _renderers.Length; j++)
-                _renderers[j].color = Color.red;
+            for (int j = 0; j < _flashingRenderers.Length; j++)
+                if (_flashingRenderers[j] != null)
+                    _flashingRenderers[j].color = Color.red;
             yield return new WaitForSeconds(_flashDuration);
 
-            for (int j = 0; j < _renderers.Length; j++)
-                _renderers[j].color = _originalColors[j];
+            RestoreFlashColors(clear: false);
             yield return new WaitForSeconds(_flashDuration);
+        }
+
+        RestoreFlashColors();
+    }
+
+    private void RestoreFlashColors(bool clear = true)
+    {
+        if (_flashingRenderers == null)
+            return;
+
+        for (int i = 0; i < _flashingRenderers.Length; i++)
+            if (_flashingRenderers[i] != null)
+                _flashingRenderers[i].color = _preFlashColors[i];
+
+        if (clear)
+        {
+            _flashingRenderers = null;
+            _preFlashColors = null;
         }
     }
 

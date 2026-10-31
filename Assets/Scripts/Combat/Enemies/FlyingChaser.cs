@@ -1,6 +1,6 @@
 using UnityEngine;
 
-[RequireComponent(typeof(Rigidbody2D), typeof(EnemyHealth))]
+[RequireComponent(typeof(Rigidbody2D), typeof(EnemyHealth), typeof(PhysicsMovementMotor2D))]
 public class FlyingChaser : MonoBehaviour
 {
     private enum ChaserState { Wandering, Chasing }
@@ -39,16 +39,17 @@ public class FlyingChaser : MonoBehaviour
     private float _lastDetectionTime;
 
     private Rigidbody2D _rb;
+    private PhysicsMovementMotor2D _motor;
     private FactionMember _factionMember;
     private FactionMember _target;
     private EnemyHealth _enemyHealth;
-    private LayerMask _interactionLayers;
     private float _lastHealth;
     private bool _aggressive;
 
     private void Awake()
     {
         _rb = GetComponent<Rigidbody2D>();
+        _motor = GetComponent<PhysicsMovementMotor2D>();
         _enemyHealth = GetComponent<EnemyHealth>();
         _factionMember = GetComponent<FactionMember>();
         _lastHealth = _enemyHealth.CurrentHealth.Value;
@@ -62,7 +63,6 @@ public class FlyingChaser : MonoBehaviour
     private void Start()
     {
         _wanderTarget = transform.position;
-        _interactionLayers = SteeringForces.GetInteractionLayers(gameObject, _rb);
     }
 
     private void Update()
@@ -112,28 +112,15 @@ public class FlyingChaser : MonoBehaviour
         if (Time.time - _lastWanderForceUpdateTime >= _wanderForceUpdateInterval)
         {
             _lastWanderForceUpdateTime = Time.time;
-            _wanderForce = SteeringForces.CalculateWanderForce(
-                _rb.position,
-                _rb.linearVelocity,
-                _wanderSpeed,
-                _wanderSteerForce,
-                _wanderRingDistance,
-                _wanderRingRadius,
-                ref _wanderTarget,
-                out _wanderRingCenter);
+            Vector2 heading = _rb.linearVelocity.sqrMagnitude > 0.01f
+                ? _rb.linearVelocity.normalized
+                : Vector2.right;
+            _wanderRingCenter = _rb.position + heading * _wanderRingDistance;
+            _wanderTarget = _wanderRingCenter + Random.insideUnitCircle.normalized * _wanderRingRadius;
         }
 
-        _avoidForce = SteeringForces.CalculateAvoidanceForce(
-            _rb.position,
-            _rb.linearVelocity,
-            _circleCastRadius,
-            _circleCastRange,
-            _avoidanceWeight,
-            _interactionLayers,
-            out _gizAvoidTarget);
-
-        _rb.AddForce(_wanderForce + _avoidForce);
-        _rb.linearVelocity = Vector2.ClampMagnitude(_rb.linearVelocity, _wanderSpeed);
+        _wanderForce = (_wanderTarget - _rb.position).normalized * _wanderSpeed;
+        DriveWithAvoidance(_wanderForce, _wanderSpeed, _wanderSteerForce);
     }
 
     private void UpdateChasing()
@@ -144,24 +131,24 @@ public class FlyingChaser : MonoBehaviour
             return;
         }
 
-        Vector2 seekForce = SteeringForces.Seek(
-            _rb.position,
-            _rb.linearVelocity,
-            _target.transform.position,
-            _chaseSpeed,
-            _chaseSteerForce);
+        Vector2 desired = ((Vector2)_target.transform.position - _rb.position).normalized * _chaseSpeed;
+        DriveWithAvoidance(desired, _chaseSpeed, _chaseSteerForce);
+    }
 
+    private void DriveWithAvoidance(Vector2 desired, float speed, float forceLimit)
+    {
+        // Avoid level geometry, not actors: solid body contact supplies pushing.
+        // Fold steering into intent so the motor does not fight a separate force.
         _avoidForce = SteeringForces.CalculateAvoidanceForce(
             _rb.position,
-            _rb.linearVelocity,
+            desired,
             _circleCastRadius,
             _circleCastRange,
             _avoidanceWeight,
-            _interactionLayers,
+            _obstacleLayers,
             out _gizAvoidTarget);
 
-        _rb.AddForce(seekForce + _avoidForce);
-        _rb.linearVelocity = Vector2.ClampMagnitude(_rb.linearVelocity, _chaseSpeed);
+        _motor.Drive(Vector2.ClampMagnitude(desired + _avoidForce, speed), forceLimit);
     }
 
     private void OnHealthChanged(float newHealth)

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Newtonsoft.Json;
 using UnityEngine;
+using UnityEngine.Assertions;
 
 [RequireComponent(typeof(PlayerCarry))]
 public class PlayerStrength : MonoBehaviour, ISaveable
@@ -9,6 +10,8 @@ public class PlayerStrength : MonoBehaviour, ISaveable
 
     [SerializeField] private StrengthData _strengthData;
     public StrengthData StrengthData => _strengthData;
+    public int CurrentLevel => _currentLevel;
+    public float CarryingPenaltyScale => _strengthData.GetCarryingPenaltyScale(_currentLevel);
     public int TotalPickupCount = 0;
 
     private WeightyObjectStack _carryStack;
@@ -22,13 +25,18 @@ public class PlayerStrength : MonoBehaviour, ISaveable
         public int TotalPickupCount;
     }
 
+    private void Awake()
+    {
+        Assert.IsNotNull(_strengthData);
+        _strengthData.ValidateConfiguration();
+    }
+
     private void Start()
     {
         _playerCarry = GetComponent<PlayerCarry>();
         _carryStack = _playerCarry.CarriedStack;
 
-        _currentLevel = _strengthData.GetLevel(TotalPickupCount);
-        ApplyCarryCapacity();
+        RefreshLevel();
     }
 
     public void RegisterPickup(string objectId)
@@ -48,6 +56,13 @@ public class PlayerStrength : MonoBehaviour, ISaveable
         }
     }
 
+    private void RefreshLevel()
+    {
+        _currentLevel = _strengthData.GetLevel(TotalPickupCount);
+        if (_carryStack != null)
+            ApplyCarryCapacity();
+    }
+
     private void ApplyCarryCapacity()
     {
         _carryStack.Capacity = _strengthData.GetLevelConfig(_currentLevel).CarryCapacity;
@@ -63,10 +78,12 @@ public class PlayerStrength : MonoBehaviour, ISaveable
     {
         var _state = JsonConvert.DeserializeObject<State>(json);
         TotalPickupCount = _state.TotalPickupCount;
+        RefreshLevel();
     }
 
     public void ResetState()
     {
         TotalPickupCount = 0;
+        RefreshLevel();
     }
 }

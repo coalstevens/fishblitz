@@ -5,6 +5,7 @@ Shared combat for players, enemies, and traps.
 ## Flow
 
 ```text
+PlayerMovement / enemy AI → PhysicsMovementMotor2D → Rigidbody2D forces + solid contacts
 IAimProvider → WeaponWielder → ProjectileEmitter → Projectile
 ContactHitbox → Hurtbox → IDamageable (PlayerHealth / EnemyHealth)
 ```
@@ -22,6 +23,21 @@ ContactHitbox → Hurtbox → IDamageable (PlayerHealth / EnemyHealth)
 
 - `FactionMember` registers active actors for hostile-target lookup. `Faction.cs` defines hostility: different factions are hostile, including Neutral versus Friendly/Enemy.
 - `ObstacleQuery` is shared by targeting and projectile flight. Empty masks default to `HighObstacle` and `WorldBorder`; casts ignore colliders containing their starting point.
+
+## Actor movement and physics
+
+- `PhysicsMovementMotor2D` is the shared player/enemy locomotion motor. Controllers call `Drive` every `FixedUpdate`; the motor runs afterward (`DefaultExecutionOrder(100)`) and consumes the request once. Missing requests mean bounded idle braking, including stationary enemies and disabled controllers.
+- The motor applies velocity-error feedback as a bounded force, without mass compensation or total-velocity clamps. Mass affects acceleration, impacts, and pushing. `_velocityGain` controls responsiveness; driving/braking limits control how strongly movement resists external motion. Passive Rigidbody damping also dissipates motion.
+- Controllers own intent, not body velocity. `HardStop` is reserved for resets/teleports/tutorial freezes; ordinary stops and movement-restricted states brake rather than cancel impacts.
+- Actor prefabs use dynamic, zero-gravity bodies, frozen rotation, continuous collision detection, mass 1 as an initial reference, and damping 0.5. `Assets/Combat/ActorBody.physicsMaterial2D` supplies frictionless, non-bouncy body contact; motor braking/damping represent top-down ground resistance. Tune mass and force together per creature.
+- Solid colliders supply natural creature pushing/impact momentum. Damage colliders remain separate triggers. Chaser contact damage has no extra scripted impulse; projectiles still supply explicit attack impulses. The People/FlyingEnemy/GroundEnemy collision pairs already permit physical contact; faction only filters damage.
+- Birds and their shared `SteeringForces` implementation are deliberately not migrated. Fixed cannon traps are not locomoting actors.
+
+## Verification
+
+- Run **Tools → Combat → Check Physics Movement**, or Unity batch mode with `-executeMethod PhysicsMovementChecks.Run -quit`. Checks use an isolated preview physics scene: mass-dependent motor acceleration/impulses, preserved high-speed impacts, gradual braking/rest, reset/lifecycle intent clearing, solid momentum transfer, and actor prefab wiring/collision layers.
+- The same check command validates player carrying/strength math and held/parked wheelbarrow capacity configuration. See [player movement](../Player/README.md) for load/strength ownership and tuning.
+- Play Mode feel checks: walk/release/reverse; carry/use wheelbarrow; push idle and moving enemies; hit player/enemies with arrows while moving, charging, waiting, and firing. Strong impacts may exceed authored walking speed and should decay rather than disappear in one tick. Verify tutorial hard stops still stop immediately. Tune force limits/mass/damping for feel.
 
 ## Wiring
 

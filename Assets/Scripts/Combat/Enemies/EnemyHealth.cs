@@ -11,11 +11,18 @@ public class EnemyHealth : MonoBehaviour, IDamageable
     public Reactive<float> CurrentHealth = new Reactive<float>(0);
     public Reactive<bool> IsInvulnerable = new(false);
 
-    public bool IsVulnerable => !IsInvulnerable.Value;
+    public bool IsVulnerable => isActiveAndEnabled && CurrentHealth.Value > 0f && !IsInvulnerable.Value;
 
     private void OnEnable()
     {
+        IsInvulnerable.Value = false;
         CurrentHealth.Value = _maxHealth;
+    }
+
+    private void OnDisable()
+    {
+        StopAllCoroutines();
+        IsInvulnerable.Value = false;
     }
 
     public void TakeDamage(in Damage damage)
@@ -25,15 +32,17 @@ public class EnemyHealth : MonoBehaviour, IDamageable
 
     public void TakeDamage(float damage)
     {
-        if (IsInvulnerable.Value) return;
+        if (!IsVulnerable) return;
         Assert.IsTrue(damage > 0);
+        if (!(damage > 0f)) return;
 
-        _logger.Info($"{gameObject.name} took {damage} damage from {new System.Diagnostics.StackTrace().GetFrame(2)?.GetMethod()?.DeclaringType?.Name}.{new System.Diagnostics.StackTrace().GetFrame(2)?.GetMethod()?.Name}");
+        _logger.Info($"{gameObject.name} took {damage} damage");
 
-        CurrentHealth.Value -= damage;
+        // Block reentrant hits from health-change subscribers, too.
+        IsInvulnerable.Value = true;
+        CurrentHealth.Value = Mathf.Max(0f, CurrentHealth.Value - damage);
         if (CurrentHealth.Value <= 0)
         {
-            CurrentHealth.Value = 0;
             Die();
             return;
         }

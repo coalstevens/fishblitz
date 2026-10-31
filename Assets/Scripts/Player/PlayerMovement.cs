@@ -1,7 +1,8 @@
-using UnityEngine;
-using UnityEngine.InputSystem;
 using ReactiveUnity;
-using UnityEngine.Playables;
+using UnityEngine;
+using UnityEngine.Assertions;
+using UnityEngine.InputSystem;
+
 public enum CompassDirection
 {
     North,
@@ -14,27 +15,13 @@ public enum CompassDirection
     SouthWest,
 }
 
-public struct CardinalVector
-{
-    public float north;
-    public float east;
-    public float south;
-    public float west;
-    public CardinalVector(float defaultValue)
-    {
-        north = defaultValue;
-        east = defaultValue;
-        south = defaultValue;
-        west = defaultValue;
-    }
-}
-
-[RequireComponent(typeof(Rigidbody2D), typeof(PlayerSceneData))]
+[RequireComponent(typeof(Rigidbody2D), typeof(PlayerSceneData), typeof(PlayerStrength))]
 [RequireComponent(typeof(PlayerWheelBarrow), typeof(PlayerCarry))]
-[RequireComponent(typeof(PlayerStateController))]
+[RequireComponent(typeof(PlayerStateController), typeof(PhysicsMovementMotor2D))]
 public class PlayerMovement : MonoBehaviour
 {
     private static PlayerMovement _instance;
+
     public static PlayerMovement Instance
     {
         get
@@ -44,44 +31,80 @@ public class PlayerMovement : MonoBehaviour
             return _instance;
         }
     }
+
+    [SerializeField] private PlayerMovementData _movementData;
+
+    [Header("Observation")]
+    [SerializeField] private float _currentDriveForce;
+    [SerializeField] private float _currentBrakingForce;
+    [SerializeField] private float _currentMaxMoveSpeed;
+
+    public Reactive<CompassDirection> Direction = new(CompassDirection.SouthEast);
+    public Vector2 CurrentMotion => _currentMotion;
+
     private PlayerSceneData _sceneData;
     private PlayerWheelBarrow _wheelBarrow;
     private PlayerCarry _playerCarry;
-    [SerializeField] private PlayerMovementData _movementData;
-    [Header("Observation")]
-    [SerializeField] private float _currentAcceleration;
-    [SerializeField] private float _currentDeceleration;
-    [SerializeField] private float _currentMaxMoveSpeed;
-    public Vector2 CurrentMotion => _currentMotion;
-    public Reactive<CompassDirection> Direction = new Reactive<CompassDirection>(CompassDirection.SouthEast);
+    private PlayerStrength _strength;
     private PlayerStateController _stateController;
-    private Vector2 _currentMotion = Vector2.zero;
-    private Vector2 _targetVelocity = Vector2.zero;
-    private Vector2 _currentVelocity = Vector2.zero;
-    private Rigidbody2D _rb;
-    private CardinalVector _maxMoveSpeeds; // Upper limit of player velocity
-    private CardinalVector _moveSpeedsMultiplier; // Can be publicly adjusted to impact player movespeed
+    private PhysicsMovementMotor2D _motor;
+
+    private Vector2 _currentMotion;
+
+    private bool HasMovementInput => _currentMotion.sqrMagnitude > 0f;
+    private bool CanMove => _stateController.PlayerState.Value.CanMove();
 
     private void Awake()
     {
         _instance = this;
-        _rb = GetComponent<Rigidbody2D>();
+        Assert.IsNotNull(_movementData);
+        _movementData.ValidateConfiguration();
+
         _sceneData = GetComponent<PlayerSceneData>();
         _wheelBarrow = GetComponent<PlayerWheelBarrow>();
         _playerCarry = GetComponent<PlayerCarry>();
+        _strength = GetComponent<PlayerStrength>();
         _stateController = GetComponent<PlayerStateController>();
-        _maxMoveSpeeds = new CardinalVector(_movementData.DefaultMoveSpeed);
-        _moveSpeedsMultiplier = new CardinalVector(1);
+        _motor = GetComponent<PhysicsMovementMotor2D>();
     }
 
     private void Start()
     {
-        if (PlayerSceneData.HasPendingSpawn)
+        if (!PlayerSceneData.HasPendingSpawn)
+            return;
+
+        transform.position = PlayerSceneData.PendingSpawnPosition;
+        _sceneData.SceneSpawnPosition = PlayerSceneData.PendingSpawnPosition;
+        PlayerSceneData.HasPendingSpawn = false;
+    }
+
+    private void Update()
+    {
+        bool canMove = CanMove;
+        _stateController.SetRunning(canMove && HasMovementInput);
+
+        if (canMove)
+            UpdateFacingDirection();
+    }
+
+    private void FixedUpdate()
+    {
+        UpdateMovementParameters();
+
+        // Braking stops intentional movement without cancelling external physics.
+        if (!CanMove || !HasMovementInput)
         {
-            transform.position = PlayerSceneData.PendingSpawnPosition;
-            _sceneData.SceneSpawnPosition = PlayerSceneData.PendingSpawnPosition;
-            PlayerSceneData.HasPendingSpawn = false;
+            _motor.Drive(Vector2.zero, _currentBrakingForce);
+            return;
         }
+
+        Vector2 desiredVelocity = _currentMotion.normalized * _currentMaxMoveSpeed;
+        _motor.Drive(desiredVelocity, _currentDriveForce);
+    }
+
+    private void OnDisable()
+    {
+        _currentMotion = Vector2.zero;
     }
 
     public void OnMove(InputValue value)
@@ -89,44 +112,23 @@ public class PlayerMovement : MonoBehaviour
         _currentMotion = value.Get<Vector2>();
     }
 
+    /// <summary>Immediate stop for resets/tutorials; ordinary stops use motor braking.</summary>
     public void StopMovement()
     {
         _currentMotion = Vector2.zero;
-        _targetVelocity = Vector2.zero;
-        _currentVelocity = Vector2.zero;
-        _rb.linearVelocity = Vector2.zero;
+        _motor.HardStop();
         _stateController.SetRunning(false);
     }
 
-    private void Update()
+    private void UpdateFacingDirection()
     {
-        // Can only change direction and run while in a movement-allowed state
-        if (!_stateController.PlayerState.Value.CanMove())
+        if (HasMovementInput)
         {
-            _stateController.SetRunning(false);
+            Direction.Value = GetInputDirection(_currentMotion, Direction.Value);
             return;
         }
 
-        _stateController.SetRunning(_currentMotion.magnitude > 0);
-
-        if (_currentMotion.x > 0 && _currentMotion.y > 0)
-            Direction.Value = CompassDirection.NorthEast;
-        else if (_currentMotion.x > 0 && _currentMotion.y < 0)
-            Direction.Value = CompassDirection.SouthEast;
-        else if (_currentMotion.x < 0 && _currentMotion.y > 0)
-            Direction.Value = CompassDirection.NorthWest;
-        else if (_currentMotion.x < 0 && _currentMotion.y < 0)
-            Direction.Value = CompassDirection.SouthWest;
-        else if (_currentMotion.x > 0)
-            Direction.Value = CompassDirection.East;
-        else if (_currentMotion.x < 0)
-            Direction.Value = CompassDirection.West;
-        else if (_currentMotion.y > 0)
-            Direction.Value = CompassDirection.North;
-        else if (_currentMotion.y < 0)
-            Direction.Value = CompassDirection.South;
-
-        if (_currentMotion.magnitude == 0 && _stateController.PlayerState.Value == PlayerStates.BowCharging)
+        if (_stateController.PlayerState.Value == PlayerStates.BowCharging)
         {
             Vector3 mouseWorld = Camera.main.ScreenToWorldPoint(Mouse.current.position.ReadValue());
             Direction.Value = mouseWorld.x > transform.position.x
@@ -135,67 +137,40 @@ public class PlayerMovement : MonoBehaviour
         }
     }
 
-    private void FixedUpdate()
+    private static CompassDirection GetInputDirection(Vector2 input, CompassDirection fallback)
     {
-        // Can only move when in a movement-allowed state
-        if (!_stateController.PlayerState.Value.CanMove())
+        return (input.x, input.y) switch
         {
-            _rb.linearVelocity = Vector2.zero;
-            _currentVelocity = Vector2.zero;
-            _targetVelocity = Vector2.zero;
-            return;
-        }
-
-        Vector2 normalizedInput = _currentMotion.magnitude > 0 ? _currentMotion.normalized : Vector2.zero;
-
-        Vector2 scalarMoveSpeed;
-        scalarMoveSpeed.x = _currentMotion.x >= 0 ? _maxMoveSpeeds.east * _moveSpeedsMultiplier.east :
-                                                     _maxMoveSpeeds.west * _moveSpeedsMultiplier.west;
-        scalarMoveSpeed.y = _currentMotion.y >= 0 ? _maxMoveSpeeds.north * _moveSpeedsMultiplier.north :
-                                                     _maxMoveSpeeds.south * _moveSpeedsMultiplier.south;
-
-        _targetVelocity = new Vector2(
-            normalizedInput.x * scalarMoveSpeed.x,
-            normalizedInput.y * scalarMoveSpeed.y
-        );
-
-        CalculateAcceleration();
-        float currentRate = _currentMotion.magnitude > 0 ? _currentAcceleration : _currentDeceleration;
-        _currentVelocity = Vector2.MoveTowards(_currentVelocity, _targetVelocity, currentRate * Time.fixedDeltaTime);
-
-        _rb.linearVelocity = _currentVelocity;
+            (> 0f, > 0f) => CompassDirection.NorthEast,
+            (> 0f, < 0f) => CompassDirection.SouthEast,
+            (< 0f, > 0f) => CompassDirection.NorthWest,
+            (< 0f, < 0f) => CompassDirection.SouthWest,
+            (> 0f, _) => CompassDirection.East,
+            (< 0f, _) => CompassDirection.West,
+            (_, > 0f) => CompassDirection.North,
+            (_, < 0f) => CompassDirection.South,
+            _ => fallback
+        };
     }
 
-    // Things like wind will change the _moveSpeedsMultiplier
-    public void SetMoveSpeedMultiplier(CardinalVector newMultiplier)
+    private void UpdateMovementParameters()
     {
-        _moveSpeedsMultiplier = newMultiplier;
-    }
+        bool usingWheelbarrow = _wheelBarrow.IsHoldingWheelBarrow.Value;
+        WeightyObjectStack stack = usingWheelbarrow ? _wheelBarrow.WheelBarrowStack : _playerCarry.CarriedStack;
+        float baseSpeed = usingWheelbarrow ? _movementData.WheelbarrowMoveSpeed : _movementData.DefaultMoveSpeed;
+        float baseDriveForce = usingWheelbarrow ? _movementData.WheelbarrowDriveForce : _movementData.DriveForce;
+        float fullLoadSpeedMultiplier = usingWheelbarrow
+            ? _movementData.FullWheelbarrowSpeedMultiplier
+            : _movementData.FullLoadSpeedMultiplier;
+        float fullLoadForceMultiplier = usingWheelbarrow
+            ? _movementData.FullWheelbarrowForceMultiplier
+            : _movementData.FullLoadForceMultiplier;
 
-    private void CalculateAcceleration()
-    {
-        if (_wheelBarrow.IsHoldingWheelBarrow.Value)
-        {
-            int wheelbarrowCount = _wheelBarrow.WheelBarrowStack.StoredObjects.Count;
-            _currentAcceleration = _movementData.BaseWheelbarrowAcceleration - (wheelbarrowCount * _movementData.WheelbarrowPerObjectAccelReduction);
-            _currentDeceleration = _movementData.BaseWheelbarrowDeceleration;
-            _currentMaxMoveSpeed = _movementData.WheelbarrowMoveSpeed - (wheelbarrowCount * _movementData.WheelbarrowPerObjectMoveSpeedReduction);
-            _maxMoveSpeeds = new CardinalVector(_currentMaxMoveSpeed);
-        }
-        else if (_playerCarry.IsCarrying.Value)
-        {
-            int carriedCount = _playerCarry.CarriedStack.StoredObjects.Count;
-            _currentAcceleration = _movementData.BaseAcceleration - (carriedCount * _movementData.CarryingPerObjectAccelReduction);
-            _currentDeceleration = _movementData.BaseDeceleration;
-            _currentMaxMoveSpeed = _movementData.DefaultMoveSpeed - (carriedCount * _movementData.CarryingPerObjectMoveSpeedReduction);
-            _maxMoveSpeeds = new CardinalVector(_currentMaxMoveSpeed);
-        }
-        else
-        {
-            _currentAcceleration = _movementData.BaseAcceleration;
-            _currentDeceleration = _movementData.BaseDeceleration;
-            _currentMaxMoveSpeed = _movementData.DefaultMoveSpeed;
-            _maxMoveSpeeds = new CardinalVector(_movementData.DefaultMoveSpeed);
-        }
+        float load = PlayerMovementData.GetLoadFraction(stack.CurrentWeight, stack.Capacity);
+        float penaltyScale = _strength.CarryingPenaltyScale;
+
+        _currentMaxMoveSpeed = baseSpeed * PlayerMovementData.GetLoadMultiplier(load, fullLoadSpeedMultiplier, penaltyScale);
+        _currentDriveForce = baseDriveForce * PlayerMovementData.GetLoadMultiplier(load, fullLoadForceMultiplier, penaltyScale);
+        _currentBrakingForce = usingWheelbarrow ? _movementData.WheelbarrowBrakingForce : _movementData.BrakingForce;
     }
 }

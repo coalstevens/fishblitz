@@ -5,6 +5,7 @@ using Newtonsoft.Json;
 using ReactiveUnity;
 using Unity.Mathematics;
 using UnityEngine;
+using UnityEngine.Assertions;
 
 [RequireComponent(typeof(Rigidbody2D))]
 public class PlayerWheelBarrow : MonoBehaviour, ISaveable
@@ -24,6 +25,13 @@ public class PlayerWheelBarrow : MonoBehaviour, ISaveable
     private bool _suppressLiftSound;
 
     public WeightyObjectStack WheelBarrowStack => _wheelbarrowStack;
+
+    private void Awake()
+    {
+        Assert.IsNotNull(_stackConfig);
+        Assert.IsTrue(_stackConfig.WeightCapacity > 0);
+        _wheelbarrowStack.Capacity = _stackConfig.WeightCapacity;
+    }
 
     void OnEnable()
     {

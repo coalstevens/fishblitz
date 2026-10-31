@@ -18,9 +18,7 @@ public class Wind : MonoBehaviour
     [SerializeField] private float _spruceGustStrength = 0.5f;
     [SerializeField] private ParticleSystem _rain;
     [SerializeField] private ParticleSystemForceField _windForceField;
-    private PlayerMovement _playerMovementController;
     [SerializeField] private float _rainParticleRotationScalar = 0.1f;
-    [SerializeField] private float _playerMoveSpeedMultiplier = 0.4f;
 
     [Header("Fluctuation Settings")]
     [Range(0.0f, 1.0f)] public float _flucMagnitude = 0.5f;
@@ -54,7 +52,6 @@ public class Wind : MonoBehaviour
 
     void Start()
     {
-        _playerMovementController = PlayerMovement.Instance;
         _playerCamera = GameObject.FindGameObjectWithTag("MainCamera").transform;
         _unsubscribe = WindState.OnChange((prev, curr) => OnStateChange(prev, curr));
         _stopSoundCB = AudioManager.PlayLoopingSFX(_audioSource, _windSound);
@@ -124,26 +121,6 @@ public class Wind : MonoBehaviour
         // Add some slight rotation to the raindrops
         if (_rain != null)
             _rain.transform.localRotation = Quaternion.Euler(0, 0, -1 * _windXVector * _rainParticleRotationScalar);
-
-        // Update player speed limits
-        if (WindState.Value != WindStates.Fluctating)
-        {
-            CardinalVector _moveSpeedMultiplier;
-            _moveSpeedMultiplier.north = 1;
-            _moveSpeedMultiplier.south = 1;
-            // movespeed is reduced 1/3 when its a headwind 
-            _moveSpeedMultiplier.east = (_windXVector > 0) ?
-                                        1 + _windXVector * _windXVector * _playerMoveSpeedMultiplier / 3 :
-                                        1 + _windXVector * _windXVector * _playerMoveSpeedMultiplier;
-            _moveSpeedMultiplier.west = (_windXVector > 0) ?
-                                        1 - _windXVector * _windXVector * _playerMoveSpeedMultiplier :
-                                        1 - _windXVector * _windXVector * _playerMoveSpeedMultiplier / 3;
-            _playerMovementController.SetMoveSpeedMultiplier(_moveSpeedMultiplier);
-        }
-        else
-        {
-            _playerMovementController.SetMoveSpeedMultiplier(new CardinalVector(1));
-        }
     }
 
     /// <summary>
@@ -209,9 +186,6 @@ public class Wind : MonoBehaviour
 
     private void OnDestroy()
     {
-        // Reset multiplier when exiting scene
-        _playerMovementController.SetMoveSpeedMultiplier(new CardinalVector(1));
-
         ResetTreeMaterials();
     }
 
