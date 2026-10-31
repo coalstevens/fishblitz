@@ -17,7 +17,7 @@ public enum CompassDirection
 
 [RequireComponent(typeof(Rigidbody2D), typeof(PlayerSceneData), typeof(PlayerStrength))]
 [RequireComponent(typeof(PlayerWheelBarrow), typeof(PlayerCarry))]
-[RequireComponent(typeof(PlayerStateController), typeof(PhysicsMovementMotor2D))]
+[RequireComponent(typeof(PlayerState), typeof(PhysicsMovementMotor2D))]
 public class PlayerMovement : MonoBehaviour
 {
     private static PlayerMovement _instance;
@@ -46,13 +46,13 @@ public class PlayerMovement : MonoBehaviour
     private PlayerWheelBarrow _wheelBarrow;
     private PlayerCarry _playerCarry;
     private PlayerStrength _strength;
-    private PlayerStateController _stateController;
+    private PlayerState _stateController;
     private PhysicsMovementMotor2D _motor;
 
     private Vector2 _currentMotion;
 
     private bool HasMovementInput => _currentMotion.sqrMagnitude > 0f;
-    private bool CanMove => _stateController.PlayerState.Value.CanMove();
+    private bool CanMove => _stateController.CanMove();
 
     private void Awake()
     {
@@ -64,7 +64,7 @@ public class PlayerMovement : MonoBehaviour
         _wheelBarrow = GetComponent<PlayerWheelBarrow>();
         _playerCarry = GetComponent<PlayerCarry>();
         _strength = GetComponent<PlayerStrength>();
-        _stateController = GetComponent<PlayerStateController>();
+        _stateController = GetComponent<PlayerState>();
         _motor = GetComponent<PhysicsMovementMotor2D>();
     }
 
@@ -128,7 +128,7 @@ public class PlayerMovement : MonoBehaviour
             return;
         }
 
-        if (_stateController.PlayerState.Value == PlayerStates.BowCharging)
+        if (_stateController.Current.Value == PlayerStates.BowCharging)
         {
             Vector3 mouseWorld = Camera.main.ScreenToWorldPoint(Mouse.current.position.ReadValue());
             Direction.Value = mouseWorld.x > transform.position.x

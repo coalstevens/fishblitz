@@ -16,8 +16,8 @@ public class PlayerSoundManager : MonoBehaviour
     private void OnEnable()
     {
         _wheelBarrow = GetComponent<PlayerWheelBarrow>();
-        _unsubscribeStateCB = PlayerStateController.Instance.PlayerState.OnChange(_ => RefreshSounds());
-        _unsubscribeRunningCB = PlayerStateController.Instance.IsRunning.OnChange(_ => RefreshSounds());
+        _unsubscribeStateCB = PlayerState.Instance.Current.OnChange(_ => RefreshSounds());
+        _unsubscribeRunningCB = PlayerState.Instance.IsRunning.OnChange(_ => RefreshSounds());
         _unsubscribeWheelbarrowCB = _wheelBarrow.IsHoldingWheelBarrow.OnChange(_ => RefreshSounds());
     }
 
@@ -32,10 +32,10 @@ public class PlayerSoundManager : MonoBehaviour
 
     private void RefreshSounds()
     {
-        bool isRunning = PlayerStateController.Instance.IsRunning.Value
-                      && PlayerStateController.Instance.PlayerState.Value.CanMove();
-        bool shouldRoll = PlayerStateController.Instance.PlayerState.Value == PlayerStates.Barrowing
-                       && PlayerStateController.Instance.IsRunning.Value
+        bool isRunning = PlayerState.Instance.IsRunning.Value
+                      && PlayerState.Instance.CanMove();
+        bool shouldRoll = PlayerState.Instance.Current.Value == PlayerStates.Barrowing
+                       && PlayerState.Instance.IsRunning.Value
                        && _wheelBarrow.IsHoldingWheelBarrow.Value;
 
         if (isRunning && _stopFootstepSoundCB == null)

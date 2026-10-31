@@ -162,8 +162,8 @@ public class WeaponWielder : MonoBehaviour
         _view?.ShowWedge();
         _view?.UpdateWedge(_currentAngle);
 
-        if (_controlsPlayerState && !_weapon.AllowMovementWhileCharging && PlayerStateController.Instance != null)
-            PlayerStateController.Instance.TransitionTo(PlayerStates.BowCharging);
+        if (_controlsPlayerState && !_weapon.AllowMovementWhileCharging && PlayerState.Instance != null)
+            PlayerState.Instance.TransitionTo(PlayerStates.BowCharging);
 
         _logger.Info("Weapon charging started");
     }
@@ -238,10 +238,10 @@ public class WeaponWielder : MonoBehaviour
         _view?.HideWedge();
 
         if (_controlsPlayerState
-            && PlayerStateController.Instance != null
-            && PlayerStateController.Instance.PlayerState.Value == PlayerStates.BowCharging)
+            && PlayerState.Instance != null
+            && PlayerState.Instance.Current.Value == PlayerStates.BowCharging)
         {
-            PlayerStateController.Instance.TransitionTo(PlayerStates.Default);
+            PlayerState.Instance.TransitionTo(PlayerStates.Idle);
         }
     }
 

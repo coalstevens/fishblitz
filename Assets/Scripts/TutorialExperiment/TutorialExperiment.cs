@@ -100,8 +100,8 @@ public class TutorialExperiment : MonoBehaviour
         _previousHighlightEnabled = _highlight.enabled;
         _previousTooltipsEnabled = _tooltips.enabled;
         _previousInputActive = _input.inputIsActive;
-        PlayerStateController state = _movement.GetComponent<PlayerStateController>();
-        _previousPlayerState = state.PlayerState.Value;
+        PlayerState state = _movement.GetComponent<PlayerState>();
+        _previousPlayerState = state.Current.Value;
 
         _movement.transform.position = _playerStartPosition;
         Rigidbody2D body = _movement.GetComponent<Rigidbody2D>();
@@ -210,7 +210,7 @@ public class TutorialExperiment : MonoBehaviour
             _input.DeactivateInput();
             if (_movement.TryGetComponent(out WeaponWielder weapon))
                 weapon.AbortCharge();
-            _movement.GetComponent<PlayerStateController>().TransitionTo(PlayerStates.Celebrating);
+            _movement.GetComponent<PlayerState>().TransitionTo(PlayerStates.Celebrating);
             _movement.StopMovement();
             _movement.enabled = false;
             _movement.GetComponent<Rigidbody2D>().angularVelocity = 0f;
@@ -283,7 +283,7 @@ public class TutorialExperiment : MonoBehaviour
         if (_previousCarryState != null && _movement != null)
         {
             _movement.enabled = _previousMovementEnabled;
-            if (_movement.TryGetComponent(out PlayerStateController state))
+            if (_movement.TryGetComponent(out PlayerState state))
                 state.TransitionTo(_previousPlayerState);
             if (_highlight != null) _highlight.enabled = _previousHighlightEnabled;
             if (_input != null)

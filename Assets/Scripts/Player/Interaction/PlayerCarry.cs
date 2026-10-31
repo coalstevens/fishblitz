@@ -51,7 +51,7 @@ public class PlayerCarry : MonoBehaviour, ISaveable
     {
         if (HasEnoughSpace(objectToPickup.WeightyObject.Weight) == false)
             return false;
-        PlayerStateController.Instance.TransitionTo(PlayerStates.PickingUp);
+        PlayerState.Instance.TransitionTo(PlayerStates.PickingUp);
 
         StoredWeightyObject _objectToStore = new StoredWeightyObject(objectToPickup);
 

@@ -67,9 +67,9 @@ public class UseItemInput : MonoBehaviour
 
         if (EventSystem.current.IsPointerOverGameObject()) return;
 
-        PlayerStates state = PlayerStateController.Instance.PlayerState.Value;
+        PlayerState state = PlayerState.Instance;
 
-        if (state == PlayerStates.Barrowing)
+        if (state.Current.Value == PlayerStates.Barrowing)
         {
             _playerWheelBarrow.PutDownWheelBarrow();
             return;

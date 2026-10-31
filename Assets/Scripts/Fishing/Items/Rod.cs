@@ -10,15 +10,15 @@ public class Rod : Inventory.Item, UseItemInput.IUsableOnTileMap, PlayerEnergyMa
     public bool UseOnTileMap(Inventory.ItemInstanceData instanceData, string tilemapLayerName, Vector3Int cursorLocation)
     {
         // if fishing stop fishing
-        if (PlayerStateController.Instance.PlayerState.Value == PlayerStates.Fishing) {
-            PlayerStateController.Instance.TransitionTo(PlayerStates.Default);
+        if (PlayerState.Instance.Current.Value == PlayerStates.Fishing) {
+            PlayerState.Instance.TransitionTo(PlayerStates.Idle);
             FishingGame.Instance.ReelInLine();
             return true;
         }
 
         // if cursor is on water, start fishing
         if (tilemapLayerName == "Water") {
-            PlayerStateController.Instance.TransitionTo(PlayerStates.Fishing);
+            PlayerState.Instance.TransitionTo(PlayerStates.Fishing);
             FishingGame.Instance.CastForFish();
             return true;
         }

@@ -15,7 +15,7 @@ public class PlayerAimProvider : MonoBehaviour, IAimProvider
     private PlayerMovement _playerMovement;
     private PlayerCarry _playerCarry;
     private PlayerWheelBarrow _playerWheelBarrow;
-    private PlayerStateController _stateController;
+    private PlayerState _stateController;
 
     public bool WantsToAttack
     {
@@ -52,7 +52,7 @@ public class PlayerAimProvider : MonoBehaviour, IAimProvider
             if (_playerWheelBarrow != null && _playerWheelBarrow.IsHoldingWheelBarrow.Value)
                 return false;
 
-            if (_stateController != null && !_stateController.PlayerState.Value.CanUseItem())
+            if (_stateController != null && !_stateController.CanUseItem())
                 return false;
 
             return true;
@@ -65,7 +65,7 @@ public class PlayerAimProvider : MonoBehaviour, IAimProvider
         _playerMovement = GetComponentInParent<PlayerMovement>();
         _playerCarry = GetComponentInParent<PlayerCarry>();
         _playerWheelBarrow = GetComponentInParent<PlayerWheelBarrow>();
-        _stateController = GetComponentInParent<PlayerStateController>();
+        _stateController = GetComponentInParent<PlayerState>();
 
         if (_playerInput != null)
             _useItemAction = _playerInput.actions["UseItem"];

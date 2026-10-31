@@ -85,7 +85,7 @@ public class StaticWheelBarrow : MonoBehaviour, IWeightyObjectContainer, UseItem
         {
             _wheelBarrow.PickUpStaticWheelbarrow(_weightyContainer);
             _wheelBarrow.IsHoldingWheelBarrow.Value = true;
-            PlayerStateController.Instance.TransitionTo(PlayerStates.Barrowing);
+            PlayerState.Instance.TransitionTo(PlayerStates.Barrowing);
             Destroy(transform.gameObject);
             return true;
         }

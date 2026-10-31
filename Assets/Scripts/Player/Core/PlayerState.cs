@@ -1,9 +1,10 @@
 using ReactiveUnity;
 using UnityEngine;
+using UnityEngine.Serialization;
 
 public enum PlayerStates
 {
-    Default,
+    Idle,
     Fishing,
     Axing,
     Catching,
@@ -15,41 +16,39 @@ public enum PlayerStates
     Barrowing
 }
 
-public static class PlayerStateCapabilities
+public class PlayerState : MonoBehaviour
 {
-    public static bool CanMove(this PlayerStates state) =>
-        state is PlayerStates.Default or PlayerStates.Birding or PlayerStates.BowCharging or PlayerStates.Barrowing;
-
-    public static bool CanInteract(this PlayerStates state) => state is PlayerStates.Default;
-
-    public static bool CanCrouch(this PlayerStates state) => state is PlayerStates.Default;
-
-    public static bool IsBowCharging(this PlayerStates state) => state is PlayerStates.BowCharging;
-
-    public static bool CanUseItem(this PlayerStates state) =>
-        state is not (PlayerStates.Celebrating or PlayerStates.Catching or PlayerStates.Axing
-            or PlayerStates.PickingUp or PlayerStates.Birding or PlayerStates.BowCharging
-            or PlayerStates.Barrowing);
-}
-
-public class PlayerStateController : MonoBehaviour
-{
-    private static PlayerStateController _instance;
-    public static PlayerStateController Instance
+    private static PlayerState _instance;
+    public static PlayerState Instance
     {
         get
         {
             if (_instance == null)
-                _instance = FindFirstObjectByType<PlayerStateController>();
+                _instance = FindFirstObjectByType<PlayerState>();
             return _instance;
         }
     }
 
-    public Reactive<PlayerStates> PlayerState = new Reactive<PlayerStates>(PlayerStates.Default);
+    [FormerlySerializedAs("PlayerState")]
+    public Reactive<PlayerStates> Current = new Reactive<PlayerStates>(PlayerStates.Idle);
     public Reactive<bool> IsRunning = new Reactive<bool>(false);
 
-    private PlayerStates _playerState = PlayerStates.Default;
+    private PlayerStates _playerState = PlayerStates.Idle;
     private bool _transitioning;
+
+    public bool CanMove() =>
+        Current.Value is PlayerStates.Idle or PlayerStates.Birding or PlayerStates.BowCharging or PlayerStates.Barrowing;
+
+    public bool CanInteract() => Current.Value is PlayerStates.Idle;
+
+    public bool CanCrouch() => Current.Value is PlayerStates.Idle;
+
+    public bool IsBowCharging() => Current.Value is PlayerStates.BowCharging;
+
+    public bool CanUseItem() =>
+        Current.Value is not (PlayerStates.Celebrating or PlayerStates.Catching or PlayerStates.Axing
+            or PlayerStates.PickingUp or PlayerStates.Birding or PlayerStates.BowCharging
+            or PlayerStates.Barrowing);
 
     private void Awake()
     {
@@ -74,7 +73,7 @@ public class PlayerStateController : MonoBehaviour
 
     public void ResetPlayerState()
     {
-        TransitionTo(PlayerStates.Default);
+        TransitionTo(PlayerStates.Idle);
     }
 
     private void EnterState(PlayerStates next)
@@ -85,7 +84,7 @@ public class PlayerStateController : MonoBehaviour
         }
 
         _playerState = next;
-        PlayerState.Value = next;
+        Current.Value = next;
     }
 
     private void ExitState(PlayerStates current)

@@ -15,7 +15,7 @@ public class Axe : Inventory.Item, UseItemInput.IUsableOnWorldObject, UseItemInp
 
     public bool UseWithoutTarget(Inventory.ItemInstanceData instanceData)
     {
-        PlayerStateController.Instance.TransitionTo(PlayerStates.Axing);
+        PlayerState.Instance.TransitionTo(PlayerStates.Axing);
         return false;
     }
 
@@ -28,7 +28,7 @@ public class Axe : Inventory.Item, UseItemInput.IUsableOnWorldObject, UseItemInp
     {
         if (interactableWorldObject is IUseableWithAxe _worldObject)
         {
-            PlayerStateController.Instance.TransitionTo(PlayerStates.Axing);
+            PlayerState.Instance.TransitionTo(PlayerStates.Axing);
             _worldObject.OnUseAxe();
             return true;
         }

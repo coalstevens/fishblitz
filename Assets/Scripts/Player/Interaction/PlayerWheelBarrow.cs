@@ -41,11 +41,11 @@ public class PlayerWheelBarrow : MonoBehaviour, ISaveable
 
     public void PutDownWheelBarrow()
     {
-        if (PlayerStateController.Instance.PlayerState.Value != PlayerStates.Barrowing)
+        if (PlayerState.Instance.Current.Value != PlayerStates.Barrowing)
             return;
 
         IsHoldingWheelBarrow.Value = false;
-        PlayerStateController.Instance.TransitionTo(PlayerStates.Default);
+        PlayerState.Instance.TransitionTo(PlayerStates.Idle);
     }
 
     private void OnWheelBarrowingChange(bool isWheelBarrowing)
@@ -140,7 +140,7 @@ public class PlayerWheelBarrow : MonoBehaviour, ISaveable
 
         _suppressLiftSound = true;
         IsHoldingWheelBarrow.Value = _data.Holding;
-        PlayerStateController.Instance.TransitionTo(_data.Holding ? PlayerStates.Barrowing : PlayerStates.Default);
+        PlayerState.Instance.TransitionTo(_data.Holding ? PlayerStates.Barrowing : PlayerStates.Idle);
         _suppressLiftSound = false;
     }
 
@@ -148,6 +148,6 @@ public class PlayerWheelBarrow : MonoBehaviour, ISaveable
     {
         _wheelbarrowStack.Clear();
         IsHoldingWheelBarrow.Value = false;
-        PlayerStateController.Instance.TransitionTo(PlayerStates.Default);
+        PlayerState.Instance.TransitionTo(PlayerStates.Idle);
     }
 }

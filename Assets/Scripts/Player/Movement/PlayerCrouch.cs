@@ -26,18 +26,18 @@ public class PlayerCrouch : MonoBehaviour
 
     private void OnCrouchCanceled(InputAction.CallbackContext context)
     {
-        if (PlayerStateController.Instance.PlayerState.Value == PlayerStates.Crouched)
+        if (PlayerState.Instance.Current.Value == PlayerStates.Crouched)
         {
-            PlayerStateController.Instance.TransitionTo(PlayerStates.Default);
+            PlayerState.Instance.TransitionTo(PlayerStates.Idle);
             return;
         }
     }
 
     private void OnCrouchStarted(InputAction.CallbackContext context)
     {
-        if (PlayerStateController.Instance.PlayerState.Value.CanCrouch())
+        if (PlayerState.Instance.CanCrouch())
         {
-            PlayerStateController.Instance.TransitionTo(PlayerStates.Crouched);
+            PlayerState.Instance.TransitionTo(PlayerStates.Crouched);
             return;
         }
     }

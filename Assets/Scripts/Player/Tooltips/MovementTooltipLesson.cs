@@ -47,8 +47,8 @@ public class MovementTooltipLesson : TooltipLesson
         if (deltaTime <= 0f || IsComplete)
             return;
 
-        PlayerStateController stateController = PlayerStateController.Instance;
-        _canMove = stateController != null && stateController.PlayerState.Value.CanMove();
+        PlayerState stateController = PlayerState.Instance;
+        _canMove = stateController != null && stateController.CanMove();
         if (!_canMove)
         {
             _idleTime = 0f;

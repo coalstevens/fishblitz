@@ -44,7 +44,7 @@ public static class GameReset
             _playerWheelBarrow.WheelBarrowStack.Clear();
         }
 
-        var _playerState = Object.FindFirstObjectByType<PlayerStateController>();
+        var _playerState = Object.FindFirstObjectByType<PlayerState>();
         if (_playerState != null)
             _playerState.ResetPlayerState();
     }

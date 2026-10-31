@@ -25,7 +25,7 @@ Damage → PlayerHealth → drop carried load or lose health → respawn scene/s
 Weather + heat + game-minute ticks → wetness / temperature → sleep recovery
 ```
 
-- `PlayerStateController` owns action transitions; `PlayerStateCapabilities` defines shared permission checks. `IsRunning` is driven by permitted movement input, not measured Rigidbody speed.
+- `PlayerState` tracks what the player is doing and answers what that state allows. `Current` is reactive; capability checks such as `CanMove()` are instance methods. `IsRunning` is driven by permitted movement input, not measured Rigidbody speed.
 - [Combat](../Combat/README.md) owns the shared motor, damage contracts, weapons, and projectiles. Player movement supplies intent; it does not overwrite physical velocity.
 - Item-use input remains outside this folder (`UseItemInput`); item definitions live in their feature folders. Inventory and world-heavy-object stacks are separate systems.
 - [Scene](../Scene/README.md) owns transitions and scene-reference build validation. Player scene data provides saved position and pending-spawn handoff, not loading itself.

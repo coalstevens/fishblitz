@@ -28,7 +28,7 @@ public class InteractInput : MonoBehaviour
     private void OnInteract()
     {
         // returns if player is not idle or walking
-        if (!PlayerStateController.Instance.PlayerState.Value.CanInteract())
+        if (!PlayerState.Instance.CanInteract())
         {
             InteractAttempted?.Invoke("player_state_blocked");
             _logger.Info("Attempted to interact but player state does not allow.");

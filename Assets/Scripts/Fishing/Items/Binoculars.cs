@@ -13,12 +13,12 @@ public class Binoculars : Inventory.Item, UseItemInput.IUsableWithoutTarget, Pla
 
     public bool UseWithoutTarget(Inventory.ItemInstanceData instanceData)
     {
-        if (PlayerStateController.Instance.PlayerState.Value == PlayerStates.Birding)
+        if (PlayerState.Instance.Current.Value == PlayerStates.Birding)
         {
             return false;
         }
 
-        PlayerStateController.Instance.TransitionTo(PlayerStates.Birding);
+        PlayerState.Instance.TransitionTo(PlayerStates.Birding);
         BirdingGame.Instance.Play(this);
         return true;
     }

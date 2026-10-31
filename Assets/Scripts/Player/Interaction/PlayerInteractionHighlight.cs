@@ -47,8 +47,8 @@ public class PlayerInteractionHighlight : MonoBehaviour
 
     private WorldObjectOutline FindOutline()
     {
-        PlayerStateController state = PlayerStateController.Instance;
-        if (state == null || !state.PlayerState.Value.CanInteract() || !_cursor.isActiveAndEnabled)
+        PlayerState state = PlayerState.Instance;
+        if (state == null || !state.CanInteract() || !_cursor.isActiveAndEnabled)
             return null;
 
         // Match InteractInput's query, then filter. Querying IWeighty directly would

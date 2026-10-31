@@ -8,7 +8,7 @@
 - Each FixedUpdate selects hand-carry or wheelbarrow settings, calculates load/strength modifiers, and submits desired velocity/driving force to `PhysicsMovementMotor2D`. Restricted states or no input request zero velocity with bounded braking, leaving the actor pushable.
 - Desired velocity is normalized input times current speed. Movement does not write Rigidbody velocity, clamp external impacts, or apply wind modifiers. Wind only affects environmental visuals/particles/audio.
 - `PlayerMovementData`: base speeds, driving/braking limits, separate full-load speed/force multipliers for carrying and wheelbarrows, and load interpolation helpers/validation. Force limits are authored in Newtons.
-- `PlayerCrouch`: subscribes to the PlayerInput `Crouch` action. Starts crouch only when capabilities permit; cancel returns to Default only if still Crouched.
+- `PlayerCrouch`: subscribes to the PlayerInput `Crouch` action. Starts crouch only when capabilities permit; cancel returns to Idle only if still Crouched.
 - `CompassDirection` remains declared in `PlayerMovement.cs`; consumers include targeting and animation.
 
 ## Load and strength invariants

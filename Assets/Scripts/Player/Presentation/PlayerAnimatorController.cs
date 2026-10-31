@@ -44,13 +44,13 @@ public class PlayerAnimatorController : MonoBehaviour
         _playerCarry = GetComponentInParent<PlayerCarry>();
         _carriedObjects = _playerCarry.CarriedStack;
 
-        _unsubscribeHooks.Add(PlayerStateController.Instance.PlayerState.OnChange(curr => OnStateChange(curr)));
-        _unsubscribeHooks.Add(PlayerStateController.Instance.IsRunning.OnChange(_ => OnStateChange(PlayerStateController.Instance.PlayerState.Value)));
-        _unsubscribeHooks.Add(_carriedObjects.StoredObjects.OnChange(_ => OnStateChange(PlayerStateController.Instance.PlayerState.Value)));
-        _unsubscribeHooks.Add(_playerMovementController.Direction.OnChange(_ => OnStateChange(PlayerStateController.Instance.PlayerState.Value)));
-        _unsubscribeHooks.Add(_wheelBarrow.IsHoldingWheelBarrow.OnChange(_ => OnStateChange(PlayerStateController.Instance.PlayerState.Value)));
-        _unsubscribeHooks.Add(_playerCarry.IsCarrying.OnChange(_ => OnStateChange(PlayerStateController.Instance.PlayerState.Value)));
-        _unsubscribeHooks.Add(_inventory.ActiveItemSlot.OnChange(_ => OnStateChange(PlayerStateController.Instance.PlayerState.Value)));
+        _unsubscribeHooks.Add(PlayerState.Instance.Current.OnChange(curr => OnStateChange(curr)));
+        _unsubscribeHooks.Add(PlayerState.Instance.IsRunning.OnChange(_ => OnStateChange(PlayerState.Instance.Current.Value)));
+        _unsubscribeHooks.Add(_carriedObjects.StoredObjects.OnChange(_ => OnStateChange(PlayerState.Instance.Current.Value)));
+        _unsubscribeHooks.Add(_playerMovementController.Direction.OnChange(_ => OnStateChange(PlayerState.Instance.Current.Value)));
+        _unsubscribeHooks.Add(_wheelBarrow.IsHoldingWheelBarrow.OnChange(_ => OnStateChange(PlayerState.Instance.Current.Value)));
+        _unsubscribeHooks.Add(_playerCarry.IsCarrying.OnChange(_ => OnStateChange(PlayerState.Instance.Current.Value)));
+        _unsubscribeHooks.Add(_inventory.ActiveItemSlot.OnChange(_ => OnStateChange(PlayerState.Instance.Current.Value)));
     }
 
     private void OnDisable()
@@ -110,11 +110,11 @@ public class PlayerAnimatorController : MonoBehaviour
             transform.localScale = new Vector2(-1, 1);
         }
 
-        bool isRunning = PlayerStateController.Instance.IsRunning.Value;
+        bool isRunning = PlayerState.Instance.IsRunning.Value;
 
         switch (curr)
         {
-            case PlayerStates.Default:
+            case PlayerStates.Idle:
                 if (isRunning)
                     HandleRunning();
                 else
@@ -160,7 +160,7 @@ public class PlayerAnimatorController : MonoBehaviour
     {
         ShowBarrowingSprite();
 
-        if (PlayerStateController.Instance.IsRunning.Value)
+        if (PlayerState.Instance.IsRunning.Value)
             PlayRunningBarrow();
         else
             HandleBarrowIdle();
@@ -339,7 +339,7 @@ public class PlayerAnimatorController : MonoBehaviour
 
     private void SetPlayerIdle()
     {
-        PlayerStateController.Instance.TransitionTo(PlayerStates.Default);
+        PlayerState.Instance.TransitionTo(PlayerStates.Idle);
     }
 
     private void HandleBarrowIdle()

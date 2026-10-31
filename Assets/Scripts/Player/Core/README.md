@@ -1,33 +1,40 @@
 # Player core — system map
 
-[Player overview](../README.md). Shared action state, scene/spawn state, and player health.
+[← Player overview](../README.md)
 
-## Ownership and flow
+Three responsibilities grouped together: action state, health, and scene/spawn data. Movement and scene loading live elsewhere.
 
-- `PlayerStateController`: reactive `PlayerState` and `IsRunning`, guarded `TransitionTo`, and reset to `Default`. Exiting `BowCharging` aborts the current `WeaponWielder` charge. Transition side effects should go through this API rather than writing the reactive state directly.
-- `PlayerStateCapabilities`: shared movement, interaction, crouch, bow-charge, and item-use predicates. Movement is permitted in Default/Birding/BowCharging/Barrowing; Interact and crouch entry require Default. Item-use has its own exclusion list, not simply the inverse of movement permission.
-- `PlayerSceneData`: position/scene persistence plus static pending-spawn handoff. Scene-changing callers set `PendingSpawnPosition`/`HasPendingSpawn`; `PlayerMovement.Start` consumes it once and updates `SceneSpawnPosition`.
-- `PlayerHealth`: `IDamageable` implementation. Rejects damage while disabled, dead, or invulnerable; claims invulnerability before drop/health notifications. First tries to absorb a hit by dropping carried load (hand-carry takes priority over wheelbarrow), then reduces health if no drop succeeds. Losing health flashes the active sprite; lethal damage initiates respawn once.
-- Death sets the configured pending spawn and calls `LevelChanger`. `RespawnAtDeathPosition` additionally stages current health in static fields for the next health lifecycle.
+## Ownership
 
-## Wiring and invariants
+| Component | Owns |
+| --- | --- |
+| `PlayerState` | Tracks what the player is doing (e.g. Idle, Birding, Fishing) and answers what that state allows (`CanMove`, `CanInteract`, `CanCrouch`). |
+| `PlayerHealth` | Damage consequences, invulnerability, load-drop protection, respawn requests |
+| `PlayerSceneData` | Saved position/scene key and pending-spawn handoff |
 
-- Core components live on `Assets/Core/Player/Player.prefab`. Health requires carry/wheelbarrow and looks up the child animation controller for flash renderers.
-- Health tuning and respawn destination/position are serialized on the prefab. `_respawnScene` is `[RequireSceneInBuild]`; see [scene validation](../../Scene/README.md).
-- Disable stops health coroutines, clears temporary invulnerability, and restores interrupted flash colors. Enable clears death state and initializes health from the staged respawn value or configured maximum.
-- Action completion is not wholly owned here: [animation](../Presentation/README.md) schedules resets after pickup, chopping, and celebration; other feature controllers also drive transitions.
-- `IsRunning` reflects allowed movement input, not actual displacement. Do not use it as physical-speed telemetry.
-- Shared hit eligibility/knockback belongs to [Combat damage](../../Combat/Damage/README.md), not player health.
+API: `PlayerState.Instance.Current.Value` reads the state; `PlayerState.Instance.CanMove()` (likewise `CanInteract`, `CanCrouch`, `CanUseItem`) checks what it allows.
 
-## Persistence
+## Connections
 
-- `PlayerScene` saves world XYZ and `SceneOnAwake`; restore updates transform, spawn position, and scene key. Its `ResetState()` is currently a no-op.
-- Pending spawn and staged respawn health are transient static handoffs, not serialized save fields.
-- Action state/running and `PlayerHealth` are not `ISaveable` components. Health enable initializes a new lifecycle; do not assume normal save restore supplies health.
+```text
+Action controllers → PlayerState → gameplay checks + animation/sound
+Combat hits → health → drop load OR lose health → respawn request
+Scene-changing caller → pending spawn → PlayerMovement.Start positions player
+```
 
-## Verification
+- [Movement](../Movement/README.md): locomotion, running flag, pending-spawn consumption.
+- [Interaction](../Interaction/README.md): carried loads and wheelbarrows.
+- [Presentation](../Presentation/README.md): animation, damage-flash sprite selection, sound.
+- [Combat damage](../../Combat/Damage/README.md): hit detection and knockback.
+- [Scene](../../Scene/README.md): loading and destination validation.
 
-- Check state-gated movement/Interact/crouch and bow-charge cancellation on state exit.
-- Hit while carrying, holding a loaded wheelbarrow, and empty-handed; also block available drop tiles to exercise health loss.
-- Repeated overlapping hits respect invulnerability; lethal multi-collider hits transition once. Disable during a flash and re-enable: no stale color, invulnerability, or death flag.
-- Restore a saved position and enter through a pending-spawn transition; confirm the handoff is consumed once. Verify death and explicit respawn destinations/health behavior separately.
+## Non-obvious rules
+
+- Use `TransitionTo`, not direct state writes; leaving BowCharging aborts the weapon charge.
+- Animation still schedules action resets after pickup, chopping, and celebration.
+- Idle is the neutral action state, including while walking. `IsRunning` means permitted movement input, not physical velocity.
+- A successful load drop absorbs damage; a blocked drop does not.
+- `PlayerScene` saves position/scene key. Pending spawn and staged respawn health are transient; action state and health have no save payload. Scene-data reset is a no-op.
+- Health re-enable starts a fresh lifecycle: maximum health unless explicitly staged by `RespawnAtDeathPosition()`.
+
+Wiring/tuning: `Assets/Core/Player/Player.prefab`. Check damage/drop behavior and death/spawn handoffs when changing these connections.

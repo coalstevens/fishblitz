@@ -107,7 +107,7 @@ public class FishingGame : MonoBehaviour
     {
         _logger.Info("New game started.");
         _stopReelingSFXCB = AudioManager.PlayLoopingSFX(_audioSource, _reelingInSound);
-        PlayerStateController.Instance.TransitionTo(PlayerStates.Catching);
+        PlayerState.Instance.TransitionTo(PlayerStates.Catching);
         _fishType = GetRandomValidFishType();
         _gameStartPeriod = GameClock.Instance.GameDayPeriod;
         _gameStartSeason = GameClock.Instance.GameSeason;
@@ -182,7 +182,7 @@ public class FishingGame : MonoBehaviour
     }
 
     private void HandleGameWin() {
-        PlayerStateController.Instance.TransitionTo(PlayerStates.Celebrating);
+        PlayerState.Instance.TransitionTo(PlayerStates.Celebrating);
         AudioManager.PlaySFX(_audioSource, _caughtSound);
         _inventory.AddItemOrDrop(_fishType.CaughtItem, 1, _playerCollider);
         _captureLogs.FishingLog.AddToLog(_fishType.CaughtItem.ItemLabel);
@@ -211,7 +211,7 @@ public class FishingGame : MonoBehaviour
         LaunchFishCursor();
         _stopReelingSFXCB();
         yield return new WaitForSeconds(1.5f);
-        PlayerStateController.Instance.TransitionTo(PlayerStates.Default);
+        PlayerState.Instance.TransitionTo(PlayerStates.Idle);
         EndGame();
     }
 
@@ -228,8 +228,8 @@ public class FishingGame : MonoBehaviour
     /// </summary>
     private void OnUseItem()
     {
-        if (PlayerStateController.Instance.PlayerState.Value != PlayerStates.Fishing &&
-            PlayerStateController.Instance.PlayerState.Value != PlayerStates.Catching)
+        if (PlayerState.Instance.Current.Value != PlayerStates.Fishing &&
+            PlayerState.Instance.Current.Value != PlayerStates.Catching)
             return;
 
         // ignore if lost already
