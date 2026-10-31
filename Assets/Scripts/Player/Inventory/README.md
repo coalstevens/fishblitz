@@ -1,32 +1,45 @@
 # Player inventory and capture records — system map
 
-[Player overview](../README.md). Item slots and collection records; these are separate from [heavy-object carrying](../Interaction/README.md).
+[← Player overview](../README.md)
 
-## Ownership and flow
+Two separate responsibilities: item slots (e.g. selecting an axe or bow) and capture history (which birds/fish were caught and when). Heavy objects carried by hand or wheelbarrow belong to [Interaction](../Interaction/README.md), not this inventory.
 
-- `Inventory`: shared ScriptableObject containing ten slots, stack quantities, optional per-item instance data, reactive `ActiveItemSlot`, and `SlotUpdated` events. Adds merge stacks then fill empty slots; removes consume smallest stacks first. Failed capacity/quantity checks leave normal add/remove operations unchanged. `AddItemOrDrop` spawns world items if the full addition cannot fit.
-- `HUDInputManager`: maps numbered selection to zero-based slots and wraps left/right hotbar movement. Updates the inventory asset; it does not own item state or use actions.
-- Item definitions derive from `Inventory.Item`; items that implement `IInstancedItem<T>` create per-stack instance data. Definitions remain in feature folders and `Assets/Resources/Items/`.
-- Inventory selection feeds item-use adapters, [weapon binding](../../Combat/Weapons/README.md), and player animation. Keep those consumers wired to the same Inventory asset.
-- `CaptureLog`: timestamped entries and queries for totals, unique names, counts, and seasonal/week tables, using `GameClock` when adding records.
-- `PlayerCaptureLogs`: owns separate birding/fishing logs and implements their player-save capture/restore. Capture records are not inventory stacks.
+## Ownership
 
-## Wiring and identity
+| Component | Owns |
+| --- | --- |
+| `Inventory` | Shared inventory asset: ten item slots, stack quantities, selected slot, and optional per-stack data (e.g. weapon ammo). |
+| `HUDInputManager` | Selects hotbar slots from number keys or left/right input. |
+| `PlayerCaptureLogs` | The player's separate birding/fishing logs and their save/restore. |
+| `CaptureLog` | Timestamped capture entries and counts (e.g. first capture, total catches, seasonal history). |
 
-- Assign the shared Inventory asset to HUD input, interaction, animation, weapon binder, and relevant UI. Slots are indices 0–9; item callbacks/selection operate on that convention.
-- Items resolve by asset name under `Resources/Items/{name}`. Names/resource paths are persistence keys, not cosmetic labels; renaming requires migration consideration.
-- Per-instance data is serialized as JSON and reconstructed using the definition's instance-data type. Preserve serialized fields/type contracts.
+Item definitions derive from `Inventory.Item`; their behavior lives in feature scripts, not the inventory itself.
 
-## Persistence and current caveats
+## Connections
 
-- Inventory is **not `ISaveable`**. It writes `Application.persistentDataPath/InventoryData.json`, independently of player save slots/reset.
-- OnEnable loads that file only when `_newInventoryOnLoad` is false; otherwise starts empty. Starting stacks are added afterward in either case, so re-enabling/loading can add them again.
-- Add, ordinary remove, and swap paths save immediately. `TryRemoveActiveItem` currently emits `SlotUpdated` without writing the file. Active slot selection is not persisted. These asymmetries are existing behavior, not corrected by this organization pass.
-- `PlayerLogs` saves birding/fishing entry lists through normal player persistence. Restore replaces those lists; `ResetState()` is currently a no-op.
+```text
+Hotbar input / UI → Inventory selection → item use + weapon binding + animation
+Item gains / consumption → Inventory contents → slot UI + weapon binding
 
-## Verification
+Bird/fish capture → PlayerCaptureLogs → CaptureLog → journal
+```
 
-- Fill/merge/split stacks, reject an oversized addition without partial changes, remove across stacks, swap occupied/empty slots, and exercise overflow drops.
-- Select slots 1–10 and wrap in both directions; animation, item use, and equipped weapon must agree with the selected slot.
-- Reload inventory with `_newInventoryOnLoad` both true and false; distinguish auto-save operations from the active-item removal caveat. Test instance-data round trips.
-- Record bird/fish captures and verify timestamps/count tables after player save/restore. Do not assume player reset clears capture logs or the separate inventory file.
+- `UseItemInput` (in `Base Systems/`) uses the selected item.
+- [Weapons](../../Combat/Weapons/README.md): binds the selected bow and its per-stack ammo/reload data.
+- [Presentation](../Presentation/README.md): chooses item-dependent animations.
+- `ItemSlot` / `Journal` (in `UI/`): display inventory slots and capture history respectively.
+
+## Non-obvious rules
+
+- **Share the same Inventory asset.** Hotbar input, item use, weapon binding, animation, and slot UI must agree on which inventory they read.
+- **Selection and contents change separately.** `ActiveItemSlot` reports selection; `SlotUpdated` reports contents. Replacing an item in the selected slot must also refresh consumers such as weapon binding.
+- **Item names are save keys.** Definitions resolve under `Resources/Items/{asset name}`. Renaming an asset can break saved-item lookup; its display label is separate.
+- **Starting items are added on every inventory enable**, even after loading saved contents; re-enabling can grant them again.
+
+## Persistence
+
+- Inventory writes `Application.persistentDataPath/InventoryData.json`, independently of player save slots. It loads that file only when `_newInventoryOnLoad` is false; otherwise starts fresh.
+- Adds, ordinary removals, and swaps save immediately. `TryRemoveActiveItem` currently changes contents without saving. Selected slot is not saved.
+- Capture records use normal player persistence under `PlayerLogs`. Their `ResetState()` is currently a no-op; do not assume player reset clears capture history.
+
+Check slot selection against item use/equipped weapon, save/reload per-stack data, and journal history after capture-log restore. Inventory-file persistence and player-log persistence need separate checks.
