@@ -12,6 +12,10 @@ public class PlayerCarry : MonoBehaviour, ISaveable
     public string SaveableId => "PlayerCarry";
 
     public Reactive<bool> IsCarrying = new Reactive<bool>(false);
+    public event System.Action ItemPickedUp;
+    public event System.Action ItemPutDown;
+    public event System.Action<StoredWeightyObject, Vector3Int> ItemPlaced;
+    public event System.Action<string> PutDownAttempted;
 
     [SerializeField] private WeightyObjectStack _carriedStack = new();
     [SerializeField] private WeightyObjectStackConfig _stackConfig;
@@ -75,6 +79,7 @@ public class PlayerCarry : MonoBehaviour, ISaveable
         if (_stackConfig != null && _stackConfig.InsertSound != null)
             PlayerAudioManager.Instance.PlayOneShot(_stackConfig.InsertSound);
         _playerStrength.RegisterPickup(objectToStore.Record.PersistentID);
+        ItemPickedUp?.Invoke();
     }
 
     public void PutDown()
@@ -82,11 +87,18 @@ public class PlayerCarry : MonoBehaviour, ISaveable
         Assert.IsTrue(IsCarrying.Value);
 
         if (!_playerCursor.TryGetUnoccupiedTileNearPlayer(out Vector3Int _spawnPosition))
+        {
+            PutDownAttempted?.Invoke("no_unoccupied_tile");
             return;
+        }
 
-        InstantiateWeightyObject(_carriedStack.Pop(), _spawnPosition);
+        StoredWeightyObject placedObject = _carriedStack.Pop();
+        InstantiateWeightyObject(placedObject, _spawnPosition);
         PlayerAudioManager.Instance.PlayOneShot(_putDownSound);
         IsCarrying.Value = !_carriedStack.IsEmpty();
+        ItemPutDown?.Invoke();
+        PutDownAttempted?.Invoke("placed");
+        ItemPlaced?.Invoke(placedObject, _spawnPosition);
     }
 
     public StoredWeightyObject Pop()

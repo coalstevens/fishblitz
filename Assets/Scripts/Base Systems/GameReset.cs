@@ -16,11 +16,13 @@ public static class GameReset
         var _dryingManager = Object.FindFirstObjectByType<PlayerDryingManager>();
         var _temperatureManager = Object.FindFirstObjectByType<PlayerTemperatureManager>();
         var _strengthManager = Object.FindFirstObjectByType<PlayerStrength>();
+        var _playerTooltips = Object.FindFirstObjectByType<PlayerTooltips>();
 
         if (_energyManager != null) _energyManager.ResetState();
         if (_dryingManager != null) _dryingManager.ResetState();
         if (_temperatureManager != null) _temperatureManager.ResetState();
         if (_strengthManager != null) _strengthManager.ResetState();
+        if (_playerTooltips != null) _playerTooltips.ResetState();
 
         if (TheWayNorth.Instance != null)
             TheWayNorth.Instance.ResetState();

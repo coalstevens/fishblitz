@@ -6,6 +6,13 @@
 - If I break video game design or Unity/C# standard conventions, let me know.
 - Do not ask me multiple-choice or option-selection questions.
 
+## System Maps
+
+- Read the relevant map before investigating or changing a system; verify details in source as needed.
+- Maps live beside their scripts. Update them when ownership, flow, persistence, or invariants change.
+- Player tooltips: `Assets/Scripts/Player/Tooltips/README.md`
+- Combat: `Assets/Scripts/Combat/README.md` (links to weapons, projectiles, damage, and enemies)
+
 ## Patterns Used
 
 ### Reactive Properties (ReactiveUnity)

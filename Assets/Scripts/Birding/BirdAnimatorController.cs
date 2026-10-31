@@ -1,6 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
-using NUnit.Framework;
+using UnityEngine.Assertions;
 using UnityEngine;
 
 [RequireComponent(typeof(BirdBrain))]

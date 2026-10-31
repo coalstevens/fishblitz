@@ -4,7 +4,7 @@ using UnityEngine;
 public class LevelChanger : MonoBehaviour, InteractInput.IInteractable
 {
     [SerializeField] bool OnInteract = false;
-    [SerializeField] private SceneReference _toScene;
+    [SerializeField, RequireSceneInBuild] private SceneReference _toScene;
     [SerializeField] private Vector3 _spawnLocation;
     [SerializeField] private SoundData _sound;
     [SerializeField] private AudioSource _audioSource;

@@ -15,6 +15,7 @@ GameObject:
   - component: {fileID: 8592401369660824388}
   - component: {fileID: 6992120622727927300}
   - component: {fileID: 5286495596841434486}
+  - component: {fileID: 7324165603902481002}
   m_Layer: 18
   m_Name: Wet Log
   m_TagString: Untagged
@@ -22,6 +23,21 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!114 &7324165603902481002
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7660174396687660849}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 95b2290b77c94ef0aaf80d4922163fbe, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::WorldObjectOutline
+  _outlineMaterial: {fileID: 2100000, guid: 0596aa4b844247c38c169e659800659c, type: 2}
+  _renderers:
+  - {fileID: 5559378772390245027}
 --- !u!4 &7551759784432743768
 Transform:
   m_ObjectHideFlags: 0

@@ -18,7 +18,7 @@ public class Maron : MonoBehaviour, InteractInput.IInteractable, ISaveable
     [SerializeField] private bool _isSawmillMaron;
     [SerializeField] private float _viewRange = 5f;
     [SerializeField] private float _minWaitBeforeWarpSecs = 1f;
-    [SerializeField] private SceneReference _warpScene;
+    [SerializeField, RequireSceneInBuild] private SceneReference _warpScene;
     [SerializeField] private Vector3 _warpPosition = Vector3.zero;
     [SerializeField] private bool _useTwnWarp;
     [SerializeField] private TwnTarget _warpTarget = new TwnTarget();

@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
-using NUnit.Framework;
+using UnityEngine.Assertions;
 using UnityEngine;
 
 public class ObjectPooling : MonoBehaviour
@@ -33,10 +33,15 @@ public class ObjectPooling : MonoBehaviour
 
         GameObject spawnableObj = pool.InactiveObjects.FirstOrDefault();
 
+        // Scene loads destroy pooled instances while the static list survives; drop
+        // those entries before trusting the pool.
+        pool.InactiveObjects.RemoveAll(o => o == null);
+
         if (spawnableObj == null)
         {
             _logger.Info($"Instantiating new {prefab.name} in pool: ");
-            spawnableObj = Instantiate(prefab, position, rotation, _container);
+            Transform parent = _container != null ? _container : null;
+            spawnableObj = Instantiate(prefab, position, rotation, parent);
         }
         else
         {
@@ -53,16 +58,21 @@ public class ObjectPooling : MonoBehaviour
 
     public static void ReturnObjectToPool(GameObject obj)
     {
-        string _name = obj.name.Substring(0, obj.name.IndexOf("(Clone)"));
-        PooledObjectInfo pool = Pools.Find(p => p.LookupString == _name);
-        if (pool != null)
+        if (obj == null)
+            return;
+
+        string lookupName = obj.name.Replace("(Clone)", string.Empty);
+        PooledObjectInfo pool = Pools.Find(p => p.LookupString == lookupName);
+        if (pool == null)
         {
-            pool.InactiveObjects.Add(obj);
-            obj.SetActive(false);
+            Debug.LogWarning($"Object {lookupName} not found in pool.");
+            return;
         }
-        else
-        {
-            Debug.LogWarning($"Object {_name} not found in pool.");
-        }
+
+        if (pool.InactiveObjects.Contains(obj))
+            return;
+
+        pool.InactiveObjects.Add(obj);
+        obj.SetActive(false);
     }
 }

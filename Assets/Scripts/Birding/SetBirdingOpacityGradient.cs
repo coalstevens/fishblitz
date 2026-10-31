@@ -1,4 +1,4 @@
-using NUnit.Framework;
+using UnityEngine.Assertions;
 using UnityEngine;
 
 public class SetBirdingOpacityGradient : MonoBehaviour

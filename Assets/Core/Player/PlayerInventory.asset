@@ -12,11 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d93c4c7fbd2ad42b6abd668f11ab7137, type: 3}
   m_Name: PlayerInventory
   m_EditorClassIdentifier: 
-  _startingItemStacks:
-  - Quantity: 1
-    Item: {fileID: 11400000, guid: 5e97eecbb8c39494bb26f1ba4d1143a5, type: 2}
-  - Quantity: 1
-    Item: {fileID: 11400000, guid: 851f8c555a52d4e8985a6eaf7c3d1bcc, type: 2}
+  _startingItemStacks: []
   _logger:
     _info: 0
     _verbose: 0
@@ -25,4 +21,4 @@ MonoBehaviour:
   _newInventoryOnLoad: 1
   _addItemSound: {fileID: 0}
   ActiveItemSlot:
-    _val: 0
+    _val: 1

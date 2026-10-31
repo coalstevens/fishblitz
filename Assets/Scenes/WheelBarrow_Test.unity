@@ -94730,6 +94730,7 @@ GameObject:
   - component: {fileID: 5125267666875561826}
   - component: {fileID: 9008586620626439160}
   - component: {fileID: 9008586620626439159}
+  - component: {fileID: 9090909090909090911}
   m_Layer: 23
   m_Name: Player
   m_TagString: Player
@@ -95473,6 +95474,8 @@ GameObject:
   - component: {fileID: 2729558532934605628}
   - component: {fileID: 4446297908112649313}
   - component: {fileID: 6517985684182804808}
+  - component: {fileID: 9090909090909090901}
+  - component: {fileID: 9090909090909090902}
   m_Layer: 0
   m_Name: PlayerWeapon
   m_TagString: Untagged
@@ -96762,9 +96765,8 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 3f44e88b411644d829917ac47b8b8cce, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerWeaponStateBinder
   _playerInventory: {fileID: 11400000, guid: bb05bba148edf495b8bd16e44a2260f0, type: 2}
-  _projectileSpawnRadius: 1.5
 --- !u!61 &4613646259058328712
 BoxCollider2D:
   m_ObjectHideFlags: 0
@@ -107008,8 +107010,6 @@ MonoBehaviour:
     _val: {fileID: 0}
   ActiveWeaponData:
     _val:
-      ProjectileSpawnCenter: {fileID: 0}
-      ProjectileSpawnRadius: 0
       IsReloading:
         _val: 0
       IsCoolingDown:
@@ -107017,7 +107017,6 @@ MonoBehaviour:
       ReloadElapsed: 0
       CoolDownElapsed: 0
       CurrentClipCount: 0
-      TargetCollider: {fileID: 0}
 --- !u!114 &6824085871802866590
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -107027,7 +107026,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1008788345125317137}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 8d9200d5dd7f9436ba9003f97c1033e2, type: 3}
+  m_Script: {fileID: 11500000, guid: 067c839e0fd816f37fc0799be6d73304, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   IsCovered:
@@ -113087,3 +113086,54 @@ SceneRoots:
   - {fileID: 923350169}
   - {fileID: 56381742}
   - {fileID: 375321882}
+--- !u!114 &9090909090909090901
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2284175440305922008}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: be428f98ac24740dc4a7a72f68569233, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::WeaponWielder
+  _defaultWeapon: {fileID: 0}
+  _firePoint: {fileID: 2729558532934605628}
+  _projectileSpawnRadius: 1.5
+  _fireOnRelease: 1
+  _controlsPlayerState: 1
+  _logger:
+    _info: 0
+    _verbose: 0
+    _prefix: 
+    _color: cyan
+
+--- !u!114 &9090909090909090902
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2284175440305922008}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4dadf2b32729e8552cb086997ab4d152, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerAimProvider
+  _stationaryVelocityThreshold: 0.01
+
+--- !u!114 &9090909090909090911
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1329671984136362844}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 29727e81d84fd271b3aed9dcac8298c7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FactionMember
+  _faction: 1
+

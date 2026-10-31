@@ -5,7 +5,7 @@ using UnityEngine.Assertions;
 using UnityEngine.SceneManagement;
 
 [RequireComponent(typeof(PlayerTemperatureManager), typeof(PlayerSceneData))]
-public class PlayerEnergyManager : MonoBehaviour, ISaveable
+public class PlayerEnergyManager : MonoBehaviour, ISaveable, IEnergyUser
 {
     public interface IEnergyDepleting
     {
@@ -28,7 +28,7 @@ public class PlayerEnergyManager : MonoBehaviour, ISaveable
     public const float NUTRIENTS_REQUIRED_DAILY = 100;
 
     [Header("Sleep")]
-    [SerializeField] private SceneReference _sleepScene;
+    [SerializeField, RequireSceneInBuild] private SceneReference _sleepScene;
     public bool IsPlayerSleeping = false;
     public int LastPlayerSleepTime = 0;
 
@@ -61,6 +61,10 @@ public class PlayerEnergyManager : MonoBehaviour, ISaveable
         LastPlayerSleepTime = GameClock.Instance.GameMinutesElapsed;
         LevelChanger.ChangeLevel(_sleepScene);
     }
+
+    public bool CanSpend(int amount) => CurrentEnergy.Value >= amount;
+
+    public void Spend(int amount) => DepleteEnergy(amount);
 
     public void DepleteEnergy(int energy)
     {

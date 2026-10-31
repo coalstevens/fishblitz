@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using NUnit.Framework;
+using UnityEngine.Assertions;
 using Unity.Mathematics;
 using UnityEngine;
 

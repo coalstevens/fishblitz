@@ -17,6 +17,7 @@ public class InteractInput : MonoBehaviour
     [SerializeField] private Logger _logger = new();
     private PlayerCursor _playerCursor;
     private PlayerCarry _playerCarry;
+    public event System.Action<string> InteractAttempted;
 
     private void OnEnable()
     {
@@ -29,6 +30,7 @@ public class InteractInput : MonoBehaviour
         // returns if player is not idle or walking
         if (!PlayerStateController.Instance.PlayerState.Value.CanInteract())
         {
+            InteractAttempted?.Invoke("player_state_blocked");
             _logger.Info("Attempted to interact but player state does not allow.");
             return;
         }
@@ -37,21 +39,26 @@ public class InteractInput : MonoBehaviour
         IInteractable interactable = _playerCursor.FindTarget<IInteractable>();
         if (interactable == null)
         {
+            InteractAttempted?.Invoke("no_target");
             _logger.Info("Attempted to interact but there is no item under cursor.");
+            return;
         }
         string name = interactable is MonoBehaviour mb ? mb.gameObject.name : "";
 
         // Player can't interact except for weighty interactables
         if (_playerCarry.IsCarrying.Value && interactable is not IWeighty && interactable is not IWeightyObjectContainer)
         {
+            InteractAttempted?.Invoke("carrying_restriction");
             _logger.Info($"Can't interact with {name} while carrying.");
             return;
         }
 
         if (interactable?.CursorInteract(_playerCursor.ResolvePoint) == true)
         {
+            InteractAttempted?.Invoke("accepted");
             _logger.Info($"Interacting with {name}");
             return;
         }
+        InteractAttempted?.Invoke("target_rejected");
     }
 }

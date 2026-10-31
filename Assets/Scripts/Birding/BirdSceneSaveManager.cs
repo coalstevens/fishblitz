@@ -1,7 +1,7 @@
 using UnityEngine;
 using System.Collections.Generic;
 using Newtonsoft.Json;
-using NUnit.Framework;
+using UnityEngine.Assertions;
 
 [CreateAssetMenu(fileName = "NewBirdSceneSaveManager", menuName = "Birding/BirdSceneSaveManager")]
 public class BirdSceneSaveManager : ScriptableObject

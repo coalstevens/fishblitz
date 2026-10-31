@@ -32,7 +32,6 @@ public class DynamicPixelPerfectCamera : MonoBehaviour
         _lastWidth = Screen.width;
         _lastHeight = Screen.height;
         UpdateOrthoSize();
-        Screen.fullScreen = true;
 
         GameObject worldObj = GameObject.FindGameObjectWithTag("World");
         if (worldObj != null)
@@ -68,7 +67,6 @@ public class DynamicPixelPerfectCamera : MonoBehaviour
 
     private void Update()
     {
-        if (Screen.width != _lastWidth || Screen.height != _lastHeight)
         {
             _lastWidth = Screen.width;
             _lastHeight = Screen.height;

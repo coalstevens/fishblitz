@@ -15,6 +15,7 @@ GameObject:
   - component: {fileID: 20735497768754530}
   - component: {fileID: 6536654321060335105}
   - component: {fileID: 3524011940596819402}
+  - component: {fileID: 5342503823845262811}
   m_Layer: 27
   m_Name: SingleShot
   m_TagString: Untagged
@@ -78,7 +79,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ProjectileFiringEnemy
   _firingPattern: 0
-  _projectilePrefab: {fileID: 4808849940970867615, guid: 40963209cc1cd44a7afa1fa48574a552, type: 3}
+  _projectilePrefab: {fileID: 4808849940970867615, guid: 54b4ea13ccdf446bc82905344b725469, type: 3}
   _fireRate: 1.5
   _projectileSpawnRadius: 0.5
   _projectileSpawnOffset: {x: 0, y: 1}
@@ -96,7 +97,7 @@ MonoBehaviour:
   _detectionInterval: 0.5
   _obstacleLayers:
     serializedVersion: 2
-    m_Bits: 8388608
+    m_Bits: 4195328
   _idleSpeed: 1.5
   _engageSpeed: 3
   _wanderRadius: 5
@@ -257,7 +258,7 @@ GameObject:
   - component: {fileID: 3294168148604999529}
   - component: {fileID: 8850248974255148065}
   - component: {fileID: 6070505551042796804}
-  m_Layer: 15
+  m_Layer: 14
   m_Name: Hurtbox
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -288,9 +289,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 2199793628775051595}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 0211a338fb27041b285bb425e26b212f, type: 3}
+  m_Script: {fileID: 11500000, guid: 067c839e0fd816f37fc0799be6d73304, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::EnemyHurtbox
+  m_EditorClassIdentifier: Assembly-CSharp::Hurtbox
 --- !u!61 &6070505551042796804
 BoxCollider2D:
   m_ObjectHideFlags: 0
@@ -337,3 +338,17 @@ BoxCollider2D:
   m_AutoTiling: 0
   m_Size: {x: 0.6252113, y: 2.02756}
   m_EdgeRadius: 0
+--- !u!114 &5342503823845262811
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1117322210927235031}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 29727e81d84fd271b3aed9dcac8298c7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FactionMember
+  _faction: 2
+

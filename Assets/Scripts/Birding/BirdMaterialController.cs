@@ -1,7 +1,7 @@
 using System;
 using System.Collections;
 using DG.Tweening.Plugins.Options;
-using NUnit.Framework;
+using UnityEngine.Assertions;
 using UnityEngine;
 using UnityEngine.UI;
 

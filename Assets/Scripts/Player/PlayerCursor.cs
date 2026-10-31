@@ -40,6 +40,9 @@ public class PlayerCursor : MonoBehaviour
     private Collider2D _resolveCollider;
     private int _queryFrame = -1;
 
+    public float InteractRadius => _interactRadius;
+    public LayerMask TargetingMask => _targetingMask;
+
     public Vector3Int GridPosition => _grid.WorldToCell(ResolvePoint);
 
     public Vector3 ResolvePoint

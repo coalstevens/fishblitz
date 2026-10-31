@@ -8,7 +8,7 @@ public class TwnDetour : MonoBehaviour, InteractInput.IInteractable
     [SerializeField] private Mode _mode = Mode.Enter;
 
     [Header("Enter")]
-    [SerializeField] private SceneReference _detourScene;
+    [SerializeField, RequireSceneInBuild] private SceneReference _detourScene;
     [SerializeField] private Vector3 _detourSpawn;
     [SerializeField] private Vector3 _returnSpawn;
 

@@ -1,24 +1,27 @@
 using System.Text;
-using UnityEditor;
 using UnityEditor.Build;
-using UnityEditor.Build.Reporting;
+using UnityEngine;
 
-public class SceneReferenceBuildGuard : IPreprocessBuildWithReport
+// BuildPlayerContext supplies the actual scene list, including profile overrides
+// and BuildPipeline.BuildPlayer calls that do not use EditorBuildSettings.scenes.
+public class SceneReferenceBuildGuard : BuildPlayerProcessor
 {
-    public int callbackOrder => 0;
-
-    public void OnPreprocessBuild(BuildReport report)
+    public override void PrepareForBuild(BuildPlayerContext context)
     {
-        var issues = SceneReferenceEditorUtility.SyncAll();
-        AssetDatabase.SaveAssets();
-
-        if (issues.Count == 0) return;
-
-        var sb = new StringBuilder();
-        sb.AppendLine("Build blocked: stale or invalid SceneReference(s) detected.");
+        var issues = SceneReferenceEditorUtility.ValidateBuild(context.BuildPlayerOptions.scenes);
+        var errors = new StringBuilder();
         foreach (var issue in issues)
-            sb.AppendLine($"  {issue.AssetPath} ({issue.FieldPath}): name='{issue.SceneName}' guid='{issue.SceneGuid}' — {issue.Reason}");
+        {
+            string description = SceneReferenceEditorUtility.Describe(issue);
+            if (issue.IsBuildBlocking)
+                errors.AppendLine(description);
+            else
+                Debug.LogWarning("Scene Reference lookup warning: " + description);
+        }
+        if (errors.Length == 0)
+            return;
 
-        throw new BuildFailedException(sb.ToString());
+        throw new BuildFailedException(
+            "Build blocked: invalid scene-loading destinations in included content.\n" + errors);
     }
 }

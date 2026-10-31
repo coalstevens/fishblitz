@@ -1,7 +1,6 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 using ReactiveUnity;
-using NUnit.Framework;
 using UnityEngine.Playables;
 public enum CompassDirection
 {
@@ -88,6 +87,15 @@ public class PlayerMovement : MonoBehaviour
     public void OnMove(InputValue value)
     {
         _currentMotion = value.Get<Vector2>();
+    }
+
+    public void StopMovement()
+    {
+        _currentMotion = Vector2.zero;
+        _targetVelocity = Vector2.zero;
+        _currentVelocity = Vector2.zero;
+        _rb.linearVelocity = Vector2.zero;
+        _stateController.SetRunning(false);
     }
 
     private void Update()

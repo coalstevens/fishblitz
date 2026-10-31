@@ -93,8 +93,8 @@ public class PlayerStateController : MonoBehaviour
         switch (current)
         {
             case PlayerStates.BowCharging:
-                if (FindFirstObjectByType<BowChargeController>() is { } controller)
-                    controller.AbortCharge();
+                if (FindFirstObjectByType<WeaponWielder>() is { } wielder)
+                    wielder.AbortCharge();
                 break;
         }
     }

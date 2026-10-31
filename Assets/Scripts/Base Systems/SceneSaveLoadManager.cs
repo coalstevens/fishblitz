@@ -31,12 +31,23 @@ public class SceneSaveLoadManager : MonoBehaviour {
         }
     }
 
+    // Scene-local experiments can opt out without deleting or replacing normal saves.
+    private static readonly HashSet<int> TransientScenes = new();
+    public static bool IsCurrentSceneTransient => TransientScenes.Contains(SceneManager.GetActiveScene().handle);
+    public static void RegisterTransientScene(Scene scene) => TransientScenes.Add(scene.handle);
+    public static void UnregisterTransientScene(Scene scene) => TransientScenes.Remove(scene.handle);
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetTransientScenes() => TransientScenes.Clear();
+
     private static SceneSaveLoadManager _instance;
     private static bool? _isFirstVisit = null;
     public static string SceneSaveSuffix { get; set; } = "";
 
     public static bool IsFirstVisit {
         get {
+            if (IsCurrentSceneTransient)
+                return true;
             if (_instance == null) {
                 Debug.LogError("No SceneSaveLoadManager in scene — cannot determine IsFirstVisit.");
                 return false;
@@ -90,6 +101,7 @@ public class SceneSaveLoadManager : MonoBehaviour {
     // --- World Object Save/Load (per-scene) ---
 
     public void SaveScene() {
+        if (IsCurrentSceneTransient) return;
         SceneSaveData _sceneSaveData = new();
         _sceneSaveData.Records = GatherChildRecords(ImpermanentContainer);
         _sceneSaveData.SceneExitGameTime = GameClock.Instance.GameMinutesElapsed;
@@ -98,6 +110,7 @@ public class SceneSaveLoadManager : MonoBehaviour {
     }
 
     private void LoadScene() {
+        if (IsCurrentSceneTransient) return;
         string _fileName = GetSceneFileName();
         string _sceneName = SceneManager.GetActiveScene().name;
 
@@ -122,6 +135,7 @@ public class SceneSaveLoadManager : MonoBehaviour {
     // --- Player Component Save/Load (global, persists across scenes) ---
 
     public static void SavePlayerComponents() {
+        if (IsCurrentSceneTransient) return;
         var _saveables = FindAllSaveables();
         if (_saveables.Count == 0) return;
 
@@ -140,7 +154,21 @@ public class SceneSaveLoadManager : MonoBehaviour {
         JsonPersistence.PersistJson(_saveData, PLAYER_SAVE_FILE);
     }
 
+#if UNITY_EDITOR
+    // Debug tooling: remove only one component's progress, preserving all other player data.
+    public static void ClearPlayerComponentSave(string saveableId) {
+        if (IsCurrentSceneTransient) return;
+        if (!JsonPersistence.JsonExists(PLAYER_SAVE_FILE)) return;
+
+        var saveData = JsonPersistence.FromJson<PlayerComponentsSaveData>(PLAYER_SAVE_FILE);
+        if (saveData?.ComponentStates == null || !saveData.ComponentStates.Remove(saveableId)) return;
+
+        JsonPersistence.PersistJson(saveData, PLAYER_SAVE_FILE);
+    }
+#endif
+
     private void LoadPlayerComponents() {
+        if (IsCurrentSceneTransient) return;
         if (!JsonPersistence.JsonExists(PLAYER_SAVE_FILE)) {
             _logger.Info("No player component save found.");
             return;

@@ -4,14 +4,14 @@ using UnityEngine;
 using UnityEngine.Assertions;
 
 [RequireComponent(typeof(PlayerCarry), typeof(PlayerWheelBarrow))]
-public class PlayerHealth : MonoBehaviour
+public class PlayerHealth : MonoBehaviour, IDamageable
 {
     [SerializeField] private float _maxHealth = 5f;
     [SerializeField] private float _invulnerabilityDuration = 1.5f;
     [SerializeField] private float _flashDuration = 0.1f;
 
     [Header("Death Respawn")]
-    [SerializeField] private SceneReference _respawnScene;
+    [SerializeField, RequireSceneInBuild] private SceneReference _respawnScene;
     [SerializeField] private Vector3 _respawnPosition = Vector3.zero;
 
     [Header("Debug")]
@@ -27,6 +27,8 @@ public class PlayerHealth : MonoBehaviour
 
     public Reactive<float> CurrentHealth = new Reactive<float>(0f);
     public Reactive<bool> IsInvulnerable = new Reactive<bool>(false);
+
+    public bool IsVulnerable => !IsInvulnerable.Value;
 
     public SceneReference RespawnScene => _respawnScene;
     public Vector3 RespawnPosition => _respawnPosition;
@@ -51,6 +53,11 @@ public class PlayerHealth : MonoBehaviour
             CurrentHealth.Value = _maxHealth;
             _logger.Info($"Player health set to max: {CurrentHealth.Value}");
         }
+    }
+
+    public void TakeDamage(in Damage damage)
+    {
+        TakeDamage(damage.Amount);
     }
 
     public void TakeDamage(float damage)

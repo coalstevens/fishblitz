@@ -49,17 +49,17 @@ public class SceneReferenceDrawer : PropertyDrawer
         }
         EditorGUI.EndProperty();
 
-        if (!string.IsNullOrEmpty(nameProp.stringValue) && !IsInBuildSettings(nameProp.stringValue))
+        string warning = SceneReferenceEditorUtility.GetInspectorWarning(property);
+        if (warning != null)
         {
             Rect warningRect = new Rect(position.x, position.y + EditorGUIUtility.singleLineHeight + 2f, position.width, WarningHeight);
-            EditorGUI.HelpBox(warningRect, $"'{nameProp.stringValue}' is not in Build Settings and will fail to load at runtime.", MessageType.Warning);
+            EditorGUI.HelpBox(warningRect, warning, MessageType.Warning);
         }
     }
 
     public override float GetPropertyHeight(SerializedProperty property, GUIContent label)
     {
-        SerializedProperty nameProp = property.FindPropertyRelative("_sceneName");
-        if (!string.IsNullOrEmpty(nameProp.stringValue) && !IsInBuildSettings(nameProp.stringValue))
+        if (SceneReferenceEditorUtility.GetInspectorWarning(property) != null)
             return EditorGUIUtility.singleLineHeight + WarningHeight + 2f;
         return EditorGUIUtility.singleLineHeight;
     }
@@ -86,13 +86,4 @@ public class SceneReferenceDrawer : PropertyDrawer
         return null;
     }
 
-    private static bool IsInBuildSettings(string sceneName)
-    {
-        foreach (EditorBuildSettingsScene scene in EditorBuildSettings.scenes)
-        {
-            if (Path.GetFileNameWithoutExtension(scene.path) == sceneName)
-                return true;
-        }
-        return false;
-    }
 }

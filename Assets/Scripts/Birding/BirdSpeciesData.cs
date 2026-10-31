@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using UnityEditor.Animations;
 using UnityEngine;
 
 [CreateAssetMenu(fileName = "NewBirdSpecies", menuName = "Birding/BirdSpecies")]
@@ -20,7 +19,7 @@ public class BirdSpeciesData : ScriptableObject
     public BirdBehaviourConfig BehaviourConfig;
 
     [Header("Animation")]
-    public AnimatorController BaseAnimatorController;
+    public RuntimeAnimatorController BaseAnimatorController;
     public List<ClipOverride> AnimationClips = new();
 
     [Header("Birding Game")]
