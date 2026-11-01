@@ -1,20 +1,17 @@
 using UnityEngine;
+using UnityEngine.Assertions;
 
 [RequireComponent(typeof(Rigidbody2D), typeof(EnemyHealth), typeof(PhysicsMovementMotor2D))]
 public class FlyingChaser : MonoBehaviour
 {
     private enum ChaserState { Wandering, Chasing }
 
+    [SerializeField] private FlyingChaserMovementData _movementData;
+
     [Header("Wander")]
-    [SerializeField] private float _wanderSpeed = 2f;
-    [SerializeField] private float _wanderSteerForce = 1.5f;
     [SerializeField] private float _wanderRingDistance = 3f;
     [SerializeField] private float _wanderRingRadius = 2f;
     [SerializeField] private float _wanderForceUpdateInterval = 1f;
-
-    [Header("Chase")]
-    [SerializeField] private float _chaseSpeed = 5f;
-    [SerializeField] private float _chaseSteerForce = 3f;
 
     [Header("Detection")]
     [SerializeField] private float _viewRadius = 8f;
@@ -50,6 +47,9 @@ public class FlyingChaser : MonoBehaviour
     {
         _rb = GetComponent<Rigidbody2D>();
         _motor = GetComponent<PhysicsMovementMotor2D>();
+        Assert.IsNotNull(_movementData);
+        _movementData.ValidateConfiguration();
+        _motor.Configure(_movementData.Motor);
         _enemyHealth = GetComponent<EnemyHealth>();
         _factionMember = GetComponent<FactionMember>();
         _lastHealth = _enemyHealth.CurrentHealth.Value;
@@ -119,8 +119,8 @@ public class FlyingChaser : MonoBehaviour
             _wanderTarget = _wanderRingCenter + Random.insideUnitCircle.normalized * _wanderRingRadius;
         }
 
-        _wanderForce = (_wanderTarget - _rb.position).normalized * _wanderSpeed;
-        DriveWithAvoidance(_wanderForce, _wanderSpeed, _wanderSteerForce);
+        _wanderForce = (_wanderTarget - _rb.position).normalized * _movementData.WanderSpeed;
+        DriveWithAvoidance(_wanderForce, _movementData.WanderSpeed, _movementData.WanderDriveForce);
     }
 
     private void UpdateChasing()
@@ -131,8 +131,8 @@ public class FlyingChaser : MonoBehaviour
             return;
         }
 
-        Vector2 desired = ((Vector2)_target.transform.position - _rb.position).normalized * _chaseSpeed;
-        DriveWithAvoidance(desired, _chaseSpeed, _chaseSteerForce);
+        Vector2 desired = ((Vector2)_target.transform.position - _rb.position).normalized * _movementData.ChaseSpeed;
+        DriveWithAvoidance(desired, _movementData.ChaseSpeed, _movementData.ChaseDriveForce);
     }
 
     private void DriveWithAvoidance(Vector2 desired, float speed, float forceLimit)

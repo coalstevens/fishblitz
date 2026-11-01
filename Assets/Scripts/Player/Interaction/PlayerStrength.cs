@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Newtonsoft.Json;
+using ReactiveUnity;
 using UnityEngine;
 using UnityEngine.Assertions;
 
@@ -11,7 +12,9 @@ public class PlayerStrength : MonoBehaviour, ISaveable
     [SerializeField] private StrengthData _strengthData;
     public StrengthData StrengthData => _strengthData;
     public int CurrentLevel => _currentLevel;
-    public float CarryingPenaltyScale => _strengthData.GetCarryingPenaltyScale(_currentLevel);
+    private readonly Reactive<float> _carryingPenaltyScale = new(1f);
+    public ReactiveBase<float> ReactiveCarryingPenaltyScale => _carryingPenaltyScale;
+    public float CarryingPenaltyScale => _carryingPenaltyScale.Value;
     public int TotalPickupCount = 0;
 
     private WeightyObjectStack _carryStack;
@@ -29,6 +32,7 @@ public class PlayerStrength : MonoBehaviour, ISaveable
     {
         Assert.IsNotNull(_strengthData);
         _strengthData.ValidateConfiguration();
+        RefreshLevel();
     }
 
     private void Start()
@@ -53,6 +57,7 @@ public class PlayerStrength : MonoBehaviour, ISaveable
             if (!string.IsNullOrEmpty(message))
                 Narrator.Instance.PostMessage(message);
             ApplyCarryCapacity();
+            _carryingPenaltyScale.Value = _strengthData.GetCarryingPenaltyScale(_currentLevel);
         }
     }
 
@@ -61,6 +66,7 @@ public class PlayerStrength : MonoBehaviour, ISaveable
         _currentLevel = _strengthData.GetLevel(TotalPickupCount);
         if (_carryStack != null)
             ApplyCarryCapacity();
+        _carryingPenaltyScale.Value = _strengthData.GetCarryingPenaltyScale(_currentLevel);
     }
 
     private void ApplyCarryCapacity()

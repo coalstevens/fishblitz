@@ -4,15 +4,25 @@ using UnityEngine.Assertions;
 [CreateAssetMenu(fileName = "PlayerMovementData", menuName = "Player/MovementData")]
 public class PlayerMovementData : ScriptableObject
 {
+    public event System.Action ConfigurationChanged;
+
     [Header("Move Speeds")]
     public float DefaultMoveSpeed = 3.5f;
     public float WheelbarrowMoveSpeed = 3.5f;
 
-    [Header("Motor Force Limits (N)")]
-    public float DriveForce = 16f;
-    public float BrakingForce = 6f;
-    public float WheelbarrowDriveForce = 12f;
-    public float WheelbarrowBrakingForce = 6f;
+    [Header("Motor Settings")]
+    public PhysicsMovementSettings Walking = new()
+    {
+        DriveForce = 16f,
+        BrakingForce = 6f,
+        VelocityGain = 8f
+    };
+    public PhysicsMovementSettings Wheelbarrow = new()
+    {
+        DriveForce = 12f,
+        BrakingForce = 6f,
+        VelocityGain = 8f
+    };
 
     [Header("Carrying at Full Load (before strength)")]
     [Range(0.01f, 1f)] public float FullLoadSpeedMultiplier = 0.7f;
@@ -40,13 +50,17 @@ public class PlayerMovementData : ScriptableObject
     public void ValidateConfiguration()
     {
         Assert.IsTrue(DefaultMoveSpeed > 0f && WheelbarrowMoveSpeed > 0f);
-        Assert.IsTrue(DriveForce > 0f && BrakingForce > 0f);
-        Assert.IsTrue(WheelbarrowDriveForce > 0f && WheelbarrowBrakingForce > 0f);
+        Walking.ValidateConfiguration();
+        Wheelbarrow.ValidateConfiguration();
         GetLoadMultiplier(1f, FullLoadSpeedMultiplier, 1f);
         GetLoadMultiplier(1f, FullLoadForceMultiplier, 1f);
         GetLoadMultiplier(1f, FullWheelbarrowSpeedMultiplier, 1f);
         GetLoadMultiplier(1f, FullWheelbarrowForceMultiplier, 1f);
     }
 
-    private void OnValidate() => ValidateConfiguration();
+    private void OnValidate()
+    {
+        ValidateConfiguration();
+        ConfigurationChanged?.Invoke();
+    }
 }

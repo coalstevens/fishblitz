@@ -2666,9 +2666,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 36a88df704e94ee6995a5d78080c68b7, type: 3}
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::PhysicsMovementMotor2D
-  _driveForce: 16
-  _brakingForce: 6
-  _velocityGain: 8
 --- !u!50 &2778073009492266943
 Rigidbody2D:
   serializedVersion: 5
@@ -2709,9 +2706,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   _movementData: {fileID: 11400000, guid: a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6, type: 2}
-  _currentAcceleration: 0
-  _currentDeceleration: 0
-  _currentMaxMoveSpeed: 0
   Direction:
     _val: 6
 --- !u!114 &4119854413235931055

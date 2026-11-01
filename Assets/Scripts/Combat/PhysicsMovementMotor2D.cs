@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Assertions;
 
 /// <summary>
 /// Bounded force-based locomotion. Controllers submit intent each FixedUpdate;
@@ -9,10 +10,19 @@ using UnityEngine;
 [RequireComponent(typeof(Rigidbody2D))]
 public class PhysicsMovementMotor2D : MonoBehaviour
 {
-    [SerializeField, Min(0f)] private float _driveForce = 12f;
-    [SerializeField, Min(0f)] private float _brakingForce = 6f;
-    [Tooltip("Corrective force per unit of velocity error; mass is not compensated.")]
-    [SerializeField, Min(0f)] private float _velocityGain = 8f;
+    private PhysicsMovementSettings _settings;
+    public bool IsConfigured { get; private set; }
+    public float DriveForce => _settings.DriveForce;
+    public float BrakingForce => _settings.BrakingForce;
+    public float VelocityGain => _settings.VelocityGain;
+
+    /// <summary>Resolved data settings, retained across missing requests and disable/re-enable.</summary>
+    public void Configure(PhysicsMovementSettings settings)
+    {
+        settings.ValidateConfiguration();
+        _settings = settings;
+        IsConfigured = true;
+    }
 
     private Rigidbody2D _body;
     private Vector2 _desiredVelocity;
@@ -24,26 +34,37 @@ public class PhysicsMovementMotor2D : MonoBehaviour
         _body = GetComponent<Rigidbody2D>();
     }
 
+    private void Start()
+    {
+        Assert.IsTrue(IsConfigured, $"{nameof(PhysicsMovementMotor2D)} on {name} requires data-backed configuration in Awake.");
+    }
+
     /// <summary>Call once per physics tick. No request means bounded idle braking.</summary>
     public void Drive(Vector2 desiredVelocity, float forceLimit = -1f)
     {
         _desiredVelocity = desiredVelocity;
         _requestedForce = forceLimit < 0f
-            ? (desiredVelocity.sqrMagnitude > 0f ? _driveForce : _brakingForce)
+            ? (desiredVelocity.sqrMagnitude > 0f ? DriveForce : BrakingForce)
             : forceLimit;
         _hasRequest = true;
     }
 
     private void FixedUpdate()
     {
+        if (!IsConfigured)
+        {
+            _hasRequest = false;
+            return; // Missing setup must not introduce hidden locomotion forces.
+        }
+
         Vector2 desired = _hasRequest ? _desiredVelocity : Vector2.zero;
-        float forceLimit = _hasRequest ? _requestedForce : _brakingForce;
+        float forceLimit = _hasRequest ? _requestedForce : BrakingForce;
         _hasRequest = false;
 
         Vector2 error = desired - _body.linearVelocity;
         // Also cap at the force needed to close the error in one tick, so very
         // light bodies do not oscillate. Never clamp the body's actual velocity.
-        float gain = Mathf.Min(_velocityGain, _body.mass / Time.fixedDeltaTime);
+        float gain = Mathf.Min(VelocityGain, _body.mass / Time.fixedDeltaTime);
         _body.AddForce(Vector2.ClampMagnitude(error * gain, Mathf.Max(0f, forceLimit)));
     }
 

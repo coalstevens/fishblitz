@@ -36,9 +36,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 36a88df704e94ee6995a5d78080c68b7, type: 3}
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::PhysicsMovementMotor2D
-  _driveForce: 12
-  _brakingForce: 6
-  _velocityGain: 8
 --- !u!4 &6633167924462954675
 Transform:
   m_ObjectHideFlags: 0
@@ -112,8 +109,7 @@ MonoBehaviour:
   _obstacleLayers:
     serializedVersion: 2
     m_Bits: 4195328
-  _idleSpeed: 1.5
-  _engageSpeed: 3
+  _movementData: {fileID: 11400000, guid: ca51f6f834d04648bb27be732853c538, type: 2}
   _wanderRadius: 5
   _idleWaitMin: 1
   _idleWaitMax: 3

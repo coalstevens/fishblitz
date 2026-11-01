@@ -18,6 +18,7 @@ public static class PhysicsMovementChecks
         CheckPrefabs();
         CheckCarryingMovement();
         CheckPlayerFacing();
+        CheckReactivePlayerMovement();
         Scene scene = UnityEditor.SceneManagement.EditorSceneManager.NewPreviewScene();
         try
         {
@@ -27,6 +28,20 @@ public static class PhysicsMovementChecks
             Rigidbody2D heavy = CreateBody(scene, "Heavy", new Vector2(0, 10), 4f);
             PhysicsMovementMotor2D lightMotor = light.GetComponent<PhysicsMovementMotor2D>();
             PhysicsMovementMotor2D heavyMotor = heavy.GetComponent<PhysicsMovementMotor2D>();
+
+            Rigidbody2D unconfigured = CreateBody(scene, "Unconfigured", new Vector2(0, 20), 1f, false);
+            var unconfiguredMotor = unconfigured.GetComponent<PhysicsMovementMotor2D>();
+            unconfigured.linearVelocity = Vector2.right;
+            unconfiguredMotor.Drive(Vector2.left * 10f, 100f);
+            Step(unconfiguredMotor);
+            physics.Simulate(Time.fixedDeltaTime);
+            Require(!unconfiguredMotor.IsConfigured && Mathf.Approximately(unconfigured.linearVelocity.x, 1f),
+                "An unconfigured motor must not apply driving or hidden braking forces.");
+            unconfiguredMotor.Configure(new PhysicsMovementSettings { DriveForce = 12f, BrakingForce = 6f, VelocityGain = 8f });
+            Step(unconfiguredMotor);
+            physics.Simulate(Time.fixedDeltaTime);
+            Require(unconfigured.linearVelocity.x > 0f && unconfigured.linearVelocity.x < 1f,
+                "Configuration must not replay a drive request submitted before setup.");
 
             lightMotor.Drive(Vector2.right * 4f, 12f);
             heavyMotor.Drive(Vector2.right * 4f, 12f);
@@ -77,6 +92,16 @@ public static class PhysicsMovementChecks
             physics.Simulate(Time.fixedDeltaTime);
             Require(light.linearVelocity == Vector2.zero, "Disable must clear pending movement intent.");
 
+            // Controller-owned defaults survive missing requests and lifecycle intent clearing.
+            lightMotor.Configure(new PhysicsMovementSettings { DriveForce = 30f, BrakingForce = 60f, VelocityGain = 8f });
+            light.linearVelocity = Vector2.right * 4f;
+            Step(lightMotor);
+            physics.Simulate(Time.fixedDeltaTime);
+            Require(light.linearVelocity.x < 3.5f, "Idle braking must use the current resolved settings.");
+            typeof(PhysicsMovementMotor2D).GetMethod("OnDisable", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(lightMotor, null);
+            Require(lightMotor.DriveForce == 30f && lightMotor.BrakingForce == 60f && lightMotor.VelocityGain == 8f,
+                "Disabling a motor must retain its controller configuration.");
+
             // A solid collision must transfer momentum without a damage hitbox.
             light.position = new Vector2(0, 0);
             heavy.position = new Vector2(1.1f, 0);
@@ -96,7 +121,7 @@ public static class PhysicsMovementChecks
         }
     }
 
-    private static Rigidbody2D CreateBody(Scene scene, string name, Vector2 position, float mass)
+    private static Rigidbody2D CreateBody(Scene scene, string name, Vector2 position, float mass, bool configure = true)
     {
         var go = new GameObject(name);
         SceneManager.MoveGameObjectToScene(go, scene);
@@ -108,6 +133,12 @@ public static class PhysicsMovementChecks
         var motor = go.AddComponent<PhysicsMovementMotor2D>();
         // Edit-mode components do not automatically receive runtime Awake.
         AwakeMotor.Invoke(motor, null);
+        if (configure)
+        {
+            var data = AssetDatabase.LoadAssetAtPath<PhysicsMovementData>("Assets/Combat/StationaryMovementData.asset");
+            Require(data != null, "Physics checks require explicit motor data.");
+            motor.Configure(data.Motor);
+        }
         return body;
     }
 
@@ -135,7 +166,29 @@ public static class PhysicsMovementChecks
             Rigidbody2D body = actor.GetComponent<Rigidbody2D>();
             Require(body != null && body.bodyType == RigidbodyType2D.Dynamic && body.gravityScale == 0f, $"Dynamic zero-gravity body required: {path}");
             Require((body.constraints & RigidbodyConstraints2D.FreezeRotation) != 0, $"Frozen rotation required: {path}");
-            Require(actor.GetComponent<PhysicsMovementMotor2D>() != null, $"Missing motor: {path}");
+            var motor = actor.GetComponent<PhysicsMovementMotor2D>();
+            Require(motor != null, $"Missing motor: {path}");
+            var motorSerialized = new SerializedObject(motor);
+            Require(motorSerialized.FindProperty("_driveForce") == null && motorSerialized.FindProperty("_brakingForce") == null &&
+                motorSerialized.FindProperty("_velocityGain") == null, $"Motor must not author tuning: {path}");
+            Component[] owners = { actor.GetComponent<PlayerMovement>(), actor.GetComponent<FlyingChaser>(),
+                actor.GetComponent<ProjectileFiringEnemy>(), actor.GetComponent<PhysicsMovementSetup>() };
+            int ownerCount = 0;
+            foreach (Component owner in owners)
+            {
+                if (owner == null)
+                    continue;
+                ownerCount++;
+                var ownerData = new SerializedObject(owner).FindProperty("_movementData").objectReferenceValue;
+                Require(ownerData != null, $"Motor owner requires movement data: {path}");
+                if (ownerData is PlayerMovementData playerData)
+                    playerData.ValidateConfiguration();
+                else if (ownerData is PhysicsMovementData physicsData)
+                    physicsData.ValidateConfiguration();
+                else
+                    Require(false, $"Unexpected movement data type: {path}");
+            }
+            Require(ownerCount == 1, $"Exactly one data-backed motor owner required: {path}");
             Require(actor.GetComponent<IDamageable>() != null, $"Missing health: {path}");
             Require(actor.GetComponentsInChildren<Hurtbox>(true).Length > 0, $"Missing hurtbox: {path}");
             bool hasSolidBody = false;
@@ -232,6 +285,131 @@ public static class PhysicsMovementChecks
             Require(PlayerMovementData.GetLoadMultiplier(load, movement.FullWheelbarrowSpeedMultiplier, 1f) > 0f, "Full wheelbarrow must remain movable.");
             Require(PlayerMovementData.GetLoadMultiplier(load, movement.FullWheelbarrowForceMultiplier, 1f) > 0f, "Full wheelbarrow must retain driving force.");
         }
+    }
+
+    private static void CheckReactivePlayerMovement()
+    {
+        GameObject player = PrefabUtility.LoadPrefabContents("Assets/Core/Player/Player.prefab");
+        var type = ScriptableObject.CreateInstance<WeightyObjectType>();
+        PlayerMovementData data = null;
+        var movement = player.GetComponent<PlayerMovement>();
+        var instanceField = typeof(PlayerMovement).GetField("_instance", BindingFlags.NonPublic | BindingFlags.Static);
+        object previousInstance = instanceField.GetValue(null);
+        bool subscribed = false;
+        try
+        {
+            var dataField = typeof(PlayerMovement).GetField("_movementData", BindingFlags.NonPublic | BindingFlags.Instance);
+            data = UnityEngine.Object.Instantiate((PlayerMovementData)dataField.GetValue(movement));
+            dataField.SetValue(movement, data);
+            var strength = player.GetComponent<PlayerStrength>();
+            var carry = player.GetComponent<PlayerCarry>();
+            var barrow = player.GetComponent<PlayerWheelBarrow>();
+            var motor = player.GetComponent<PhysicsMovementMotor2D>();
+            WeightyObjectStack hand = carry.CarriedStack;
+            WeightyObjectStack wheel = barrow.WheelBarrowStack;
+            hand.Clear();
+            wheel.Clear();
+            type.Weight = 1;
+            var item = new StoredWeightyObject(type, null);
+
+            // Exercise controller Awake before the other dependencies initialize.
+            InvokeLifecycle(movement, "Awake");
+            InvokeLifecycle(motor, "Awake");
+            InvokeLifecycle(barrow, "Awake");
+            InvokeLifecycle(strength, "Awake");
+            InvokeLifecycle(strength, "Start");
+            InvokeLifecycle(movement, "OnEnable");
+            subscribed = true;
+            InvokeLifecycle(movement, "FixedUpdate");
+            Require(movement.CurrentMaxMoveSpeed == data.DefaultMoveSpeed, "Initial empty movement must use data tuning.");
+
+            hand.Capacity = 4;
+            hand.Push(item);
+            hand.Push(item);
+            Require(movement.CurrentMaxMoveSpeed == data.DefaultMoveSpeed, "Stack callbacks must coalesce until the physics tick.");
+            InvokeLifecycle(movement, "FixedUpdate");
+            float expected = data.DefaultMoveSpeed * PlayerMovementData.GetLoadMultiplier(0.5f, data.FullLoadSpeedMultiplier, strength.CarryingPenaltyScale);
+            Require(Mathf.Approximately(movement.CurrentMaxMoveSpeed, expected), "Partial hand loads must update without an IsCarrying transition.");
+            Require(Mathf.Approximately(data.Walking.DriveForce, motor.DriveForce / PlayerMovementData.GetLoadMultiplier(0.5f, data.FullLoadForceMultiplier, strength.CarryingPenaltyScale)),
+                "Resolving a load must not mutate shared authored settings.");
+            hand.Pop();
+            InvokeLifecycle(movement, "FixedUpdate");
+            Require(movement.CurrentMaxMoveSpeed > expected, "Removing an item while still carrying must refresh movement.");
+            float beforeCapacity = movement.CurrentMaxMoveSpeed;
+            hand.Capacity = 8;
+            InvokeLifecycle(movement, "FixedUpdate");
+            Require(movement.CurrentMaxMoveSpeed > beforeCapacity, "Capacity-only changes must refresh movement.");
+
+            bool clearedWeightObserved = false;
+            Action unsubscribeClear = hand.StoredObjects.OnChange(_ => clearedWeightObserved = hand.CurrentWeight == 0);
+            hand.Clear();
+            unsubscribeClear();
+            Require(clearedWeightObserved, "Clear callbacks must observe zero weight.");
+            InvokeLifecycle(movement, "FixedUpdate");
+            Require(movement.CurrentMaxMoveSpeed == data.DefaultMoveSpeed, "Clearing a load must restore base speed.");
+
+            wheel.Push(item);
+            barrow.IsHoldingWheelBarrow.Value = true;
+            InvokeLifecycle(movement, "FixedUpdate");
+            Require(movement.CurrentBrakingForce == data.Wheelbarrow.BrakingForce, "Wheelbarrow mode must select data-owned braking.");
+            float beforeWheelPush = movement.CurrentMaxMoveSpeed;
+            wheel.Push(item);
+            InvokeLifecycle(movement, "FixedUpdate");
+            Require(movement.CurrentMaxMoveSpeed < beforeWheelPush, "Wheelbarrow content changes must refresh movement.");
+            float beforeStrength = movement.CurrentMaxMoveSpeed;
+            int lastThreshold = strength.StrengthData.GetLevelConfig(strength.StrengthData.LevelCount - 1).PickupsRequired;
+            strength.RestoreState("{\"TotalPickupCount\":" + lastThreshold + "}");
+            InvokeLifecycle(movement, "FixedUpdate");
+            float wheelLoad = PlayerMovementData.GetLoadFraction(wheel.CurrentWeight, wheel.Capacity);
+            expected = data.WheelbarrowMoveSpeed * PlayerMovementData.GetLoadMultiplier(wheelLoad, data.FullWheelbarrowSpeedMultiplier, strength.CarryingPenaltyScale);
+            Require(Mathf.Approximately(movement.CurrentMaxMoveSpeed, expected) && movement.CurrentMaxMoveSpeed >= beforeStrength,
+                "Strength restore must refresh penalties even in wheelbarrow mode.");
+            strength.ResetState();
+            InvokeLifecycle(movement, "FixedUpdate");
+            Require(Mathf.Approximately(movement.CurrentMaxMoveSpeed, beforeStrength), "Strength reset must restore movement penalties.");
+
+            // A transfer can change several dependencies before the next physics tick.
+            hand.Capacity = 4;
+            while (!wheel.IsEmpty())
+                hand.Push(wheel.Pop());
+            barrow.IsHoldingWheelBarrow.Value = false;
+            InvokeLifecycle(movement, "FixedUpdate");
+            Require(motor.BrakingForce == data.Walking.BrakingForce && motor.DriveForce == movement.CurrentDriveForce,
+                "Transfers must leave motor configuration consistent with the final movement mode.");
+            carry.ResetState();
+            InvokeLifecycle(movement, "FixedUpdate");
+            Require(movement.CurrentMaxMoveSpeed == data.DefaultMoveSpeed, "Carry reset must refresh movement.");
+
+            data.Walking.VelocityGain = 12f;
+            data.Walking.BrakingForce = 70f;
+            InvokeLifecycle(data, "OnValidate");
+            InvokeLifecycle(movement, "FixedUpdate");
+            Require(motor.VelocityGain == 12f && motor.BrakingForce == 70f, "Live data validation must invalidate motor tuning.");
+            InvokeLifecycle(movement, "OnDisable");
+            subscribed = false;
+            hand.Push(item);
+            var dirty = typeof(PlayerMovement).GetField("_movementParametersDirty", BindingFlags.NonPublic | BindingFlags.Instance);
+            Require(!(bool)dirty.GetValue(movement), "Disabled controllers must unsubscribe from load changes.");
+            InvokeLifecycle(movement, "OnEnable");
+            subscribed = true;
+            InvokeLifecycle(movement, "FixedUpdate");
+            Require(movement.CurrentMaxMoveSpeed < data.DefaultMoveSpeed, "Re-enable must refresh changes missed while disabled.");
+        }
+        finally
+        {
+            if (subscribed)
+                InvokeLifecycle(movement, "OnDisable");
+            instanceField.SetValue(null, previousInstance);
+            PrefabUtility.UnloadPrefabContents(player);
+            UnityEngine.Object.DestroyImmediate(type);
+            if (data != null)
+                UnityEngine.Object.DestroyImmediate(data);
+        }
+    }
+
+    private static void InvokeLifecycle(object target, string method)
+    {
+        target.GetType().GetMethod(method, BindingFlags.NonPublic | BindingFlags.Instance).Invoke(target, null);
     }
 
     private static void Require(bool condition, string message)

@@ -42,6 +42,7 @@ Stack weight + capacity + strength → movement penalties
 - **Not every interactable outlines.** Containers and wheelbarrows do not; heavy targets also need available carry capacity and an allowed player state.
 - **Pickup storage and action completion are separate.** Carry stores the object after a delay; animation schedules the return to Idle.
 - **Manual placement is not a damage drop.** `ItemPlaced` reports a successful manual putdown's record and destination cell; hit-driven drops do not emit it. A blocked putdown leaves the object carried.
+- **Stack notifications observe updated weight.** `WeightyObjectStack.StoredObjects.OnChange` reports push/pop/clear; `ReactiveCapacity` reports capacity changes. `Clear` resets weight before notifying. Movement observes these plus strength's read-only `ReactiveCarryingPenaltyScale`, not item-count polling.
 - **Strength improves both capacity and movement penalties.** Pickup credit is deduplicated by persistent object ID within the runtime seen-ID set, not awarded on every repeated pickup.
 - **Held and parked wheelbarrows must share capacity tuning.** Transferring between them must preserve stored object records.
 

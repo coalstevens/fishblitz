@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using ReactiveUnity;
 using UnityEngine;
 using UnityEngine.Assertions;
@@ -34,10 +36,15 @@ public class PlayerMovement : MonoBehaviour
 
     [SerializeField] private PlayerMovementData _movementData;
 
-    [Header("Observation")]
-    [SerializeField] private float _currentDriveForce;
-    [SerializeField] private float _currentBrakingForce;
-    [SerializeField] private float _currentMaxMoveSpeed;
+    public float CurrentDriveForce => _currentDriveForce;
+    public float CurrentBrakingForce => _currentBrakingForce;
+    public float CurrentMaxMoveSpeed => _currentMaxMoveSpeed;
+
+    private float _currentDriveForce;
+    private float _currentBrakingForce;
+    private float _currentMaxMoveSpeed;
+    private bool _movementParametersDirty = true;
+    private readonly List<Action> _unsubscribeHooks = new();
 
     public Reactive<CompassDirection> Direction = new(CompassDirection.SouthEast);
     public Vector2 CurrentMotion => _currentMotion;
@@ -66,6 +73,26 @@ public class PlayerMovement : MonoBehaviour
         _strength = GetComponent<PlayerStrength>();
         _stateController = GetComponent<PlayerState>();
         _motor = GetComponent<PhysicsMovementMotor2D>();
+        // Safe before other components finish initializing; load-dependent tuning follows in FixedUpdate.
+        _motor.Configure(_movementData.Walking);
+    }
+
+    private void OnEnable()
+    {
+        _movementData.ConfigurationChanged += InvalidateMovementParameters;
+        _unsubscribeHooks.Add(() => _movementData.ConfigurationChanged -= InvalidateMovementParameters);
+        _unsubscribeHooks.Add(_wheelBarrow.IsHoldingWheelBarrow.OnChange(_ => InvalidateMovementParameters()));
+        _unsubscribeHooks.Add(_playerCarry.CarriedStack.StoredObjects.OnChange(_ => InvalidateMovementParameters()));
+        _unsubscribeHooks.Add(_wheelBarrow.WheelBarrowStack.StoredObjects.OnChange(_ => InvalidateMovementParameters()));
+        _unsubscribeHooks.Add(_playerCarry.CarriedStack.ReactiveCapacity.OnChange(_ => InvalidateMovementParameters()));
+        _unsubscribeHooks.Add(_wheelBarrow.WheelBarrowStack.ReactiveCapacity.OnChange(_ => InvalidateMovementParameters()));
+        _unsubscribeHooks.Add(_strength.ReactiveCarryingPenaltyScale.OnChange(_ => InvalidateMovementParameters()));
+        InvalidateMovementParameters();
+    }
+
+    private void InvalidateMovementParameters()
+    {
+        _movementParametersDirty = true;
     }
 
     private void Start()
@@ -89,22 +116,31 @@ public class PlayerMovement : MonoBehaviour
 
     private void FixedUpdate()
     {
-        UpdateMovementParameters();
+        if (_movementParametersDirty)
+        {
+            UpdateMovementParameters();
+            _movementParametersDirty = false;
+        }
 
         // Braking stops intentional movement without cancelling external physics.
         if (!CanMove || !HasMovementInput)
         {
-            _motor.Drive(Vector2.zero, _currentBrakingForce);
+            _motor.Drive(Vector2.zero);
             return;
         }
 
         Vector2 desiredVelocity = _currentMotion.normalized * _currentMaxMoveSpeed;
-        _motor.Drive(desiredVelocity, _currentDriveForce);
+        _motor.Drive(desiredVelocity);
     }
 
     private void OnDisable()
     {
+        foreach (var unsubscribe in _unsubscribeHooks)
+            unsubscribe();
+        _unsubscribeHooks.Clear();
         _currentMotion = Vector2.zero;
+        // Replace any unconsumed drive request with data-owned braking.
+        _motor.Drive(Vector2.zero);
     }
 
     public void OnMove(InputValue value)
@@ -158,7 +194,7 @@ public class PlayerMovement : MonoBehaviour
         bool usingWheelbarrow = _wheelBarrow.IsHoldingWheelBarrow.Value;
         WeightyObjectStack stack = usingWheelbarrow ? _wheelBarrow.WheelBarrowStack : _playerCarry.CarriedStack;
         float baseSpeed = usingWheelbarrow ? _movementData.WheelbarrowMoveSpeed : _movementData.DefaultMoveSpeed;
-        float baseDriveForce = usingWheelbarrow ? _movementData.WheelbarrowDriveForce : _movementData.DriveForce;
+        PhysicsMovementSettings settings = usingWheelbarrow ? _movementData.Wheelbarrow : _movementData.Walking;
         float fullLoadSpeedMultiplier = usingWheelbarrow
             ? _movementData.FullWheelbarrowSpeedMultiplier
             : _movementData.FullLoadSpeedMultiplier;
@@ -170,7 +206,9 @@ public class PlayerMovement : MonoBehaviour
         float penaltyScale = _strength.CarryingPenaltyScale;
 
         _currentMaxMoveSpeed = baseSpeed * PlayerMovementData.GetLoadMultiplier(load, fullLoadSpeedMultiplier, penaltyScale);
-        _currentDriveForce = baseDriveForce * PlayerMovementData.GetLoadMultiplier(load, fullLoadForceMultiplier, penaltyScale);
-        _currentBrakingForce = usingWheelbarrow ? _movementData.WheelbarrowBrakingForce : _movementData.BrakingForce;
+        settings.DriveForce *= PlayerMovementData.GetLoadMultiplier(load, fullLoadForceMultiplier, penaltyScale);
+        _currentDriveForce = settings.DriveForce;
+        _currentBrakingForce = settings.BrakingForce;
+        _motor.Configure(settings);
     }
 }

@@ -14,10 +14,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerMovementData
   DefaultMoveSpeed: 4
   WheelbarrowMoveSpeed: 3.5
-  DriveForce: 20
-  BrakingForce: 60
-  WheelbarrowDriveForce: 12
-  WheelbarrowBrakingForce: 6
+  Walking:
+    DriveForce: 20
+    BrakingForce: 60
+    VelocityGain: 8
+  Wheelbarrow:
+    DriveForce: 12
+    BrakingForce: 6
+    VelocityGain: 8
   FullLoadSpeedMultiplier: 0.7
   FullLoadForceMultiplier: 0.6
   FullWheelbarrowSpeedMultiplier: 0.8

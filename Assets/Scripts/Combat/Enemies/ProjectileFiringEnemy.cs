@@ -1,5 +1,6 @@
 using System.Collections;
 using UnityEngine;
+using UnityEngine.Assertions;
 
 [RequireComponent(typeof(Rigidbody2D), typeof(SpriteRenderer), typeof(EnemyHealth))]
 [RequireComponent(typeof(PhysicsMovementMotor2D))]
@@ -52,8 +53,7 @@ public class ProjectileFiringEnemy : MonoBehaviour
     [SerializeField] private int _ringCount = 8;
 
     [SerializeField] private LayerMask _obstacleLayers;
-    [SerializeField] private float _idleSpeed = 1.5f;
-    [SerializeField] private float _engageSpeed = 3f;
+    [SerializeField] private ProjectileFiringEnemyMovementData _movementData;
     [SerializeField] private float _wanderRadius = 5f;
     [SerializeField] private float _idleWaitMin = 1f;
     [SerializeField] private float _idleWaitMax = 3f;
@@ -88,6 +88,9 @@ public class ProjectileFiringEnemy : MonoBehaviour
     private void Awake()
     {
         _motor = GetComponent<PhysicsMovementMotor2D>();
+        Assert.IsNotNull(_movementData);
+        _movementData.ValidateConfiguration();
+        _motor.Configure(_movementData.Motor);
         _spriteRenderer = GetComponent<SpriteRenderer>();
         _enemyHealth = GetComponent<EnemyHealth>();
         _factionMember = GetComponent<FactionMember>();
@@ -208,7 +211,7 @@ public class ProjectileFiringEnemy : MonoBehaviour
         }
 
         Vector2 direction = (_wanderTarget - currentPos).normalized;
-        _motor.Drive(direction * _idleSpeed);
+        _motor.Drive(direction * _movementData.IdleSpeed);
     }
 
     private IEnumerator IdleWaitCoroutine()
@@ -261,7 +264,7 @@ public class ProjectileFiringEnemy : MonoBehaviour
         else
             direction = ((Vector2)_playerTransform.position - (Vector2)transform.position).normalized;
 
-        _motor.Drive(direction * _engageSpeed);
+        _motor.Drive(direction * _movementData.EngageSpeed);
     }
 
     private void UpdateFiringMovement()

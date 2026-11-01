@@ -13,12 +13,19 @@ public class WeightyObjectStack
 {
     public ReactiveStack<StoredWeightyObject> StoredObjects = new ReactiveStack<StoredWeightyObject>();
     public int CurrentWeight { get; private set; }
-    public int Capacity { get; set; }
+    private readonly Reactive<int> _capacity = new(0);
+    public ReactiveBase<int> ReactiveCapacity => _capacity;
+    public int Capacity
+    {
+        get => _capacity.Value;
+        set => _capacity.Value = value;
+    }
 
     public void Clear()
     {
-        StoredObjects.Clear();
+        // Collection callbacks must observe the final weight, including on restore/reset.
         CurrentWeight = 0;
+        StoredObjects.Clear();
     }
 
     public bool Push(StoredWeightyObject storedObject)
