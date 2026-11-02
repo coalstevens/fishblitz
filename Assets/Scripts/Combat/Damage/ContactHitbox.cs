@@ -18,6 +18,7 @@ public class ContactHitbox : MonoBehaviour
 
     private Rigidbody2D _parentRb;
     private FactionMember _ownerFaction;
+    private Projectile _projectile;
     private Damage _payload;
     private bool _hasPayload;
 
@@ -27,6 +28,7 @@ public class ContactHitbox : MonoBehaviour
     {
         _parentRb = GetComponentInParent<Rigidbody2D>();
         _ownerFaction = GetComponentInParent<FactionMember>();
+        _projectile = GetComponentInParent<Projectile>();
     }
 
     /// <summary>Carries the attacker's payload through a pooled projectile.</summary>
@@ -84,6 +86,9 @@ public class ContactHitbox : MonoBehaviour
 
         Damage damage = BuildDamage(attackerFaction, other);
         if (!damage.IsValid)
+            return;
+
+        if (_projectile != null && !_projectile.CanHitTarget(other))
             return;
 
         _logger.Info($"Dealt {damage.Amount} damage to {other.name}");

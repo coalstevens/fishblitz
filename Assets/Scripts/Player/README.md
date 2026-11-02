@@ -42,5 +42,5 @@ Weather + heat + game-minute ticks → wetness / temperature → sleep recovery
 ## Verification after structural changes
 
 - Let Unity reimport; confirm no compile errors or missing scripts on the player prefab and its children/UI.
-- Run **Tools → Combat → Check Physics Movement**; then smoke-test movement/crouch, targeting/pickup/putdown, wheelbarrow transfer, hotbar/item use, menu switching, and tooltips.
+- In Play Mode, smoke-test movement/crouch, targeting/pickup/putdown, wheelbarrow transfer, hotbar/item use, menu switching, and tooltips.
 - Exercise damage/respawn and sleep/return transitions; save/reload carrying, strength, survival state, and capture logs. Inventory reload is a separate check.

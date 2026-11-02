@@ -5,8 +5,9 @@ Faction-independent projectiles shared by weapons, pattern-firing enemies, and t
 ## Lifecycle
 
 1. `ProjectileEmitter.Fire` gets an instance from `ObjectPooling`, positions/orients it, and supplies direction plus a `Damage` payload to `Projectile.Launch`.
-2. `Projectile` initializes its child `ContactHitbox`, sets velocity, and checks its travelled path against `ObstacleQuery`.
-3. An accepted hit, obstacle, or expired lifespan returns it to the pool. Return stops motion, clears the hitbox payload, and resets its tint.
+2. `Projectile` initializes its child `ContactHitbox`, records the launched hit-collider center, sets velocity, and checks its travelled path against `ObstacleQuery`.
+3. Before a target hit, `CanHitTarget` checks the latest obstacle segment and optional `IProjectileProtection`. [Crouch cover](../Cover/README.md) uses the actual straight hit-collider path, not a ray aimed at the target center. Protected arrows continue without damage, knockback, or a hit event.
+4. An accepted hit, obstacle, or expired lifespan returns it to the pool. Return/external disable stops motion, clears the hitbox payload and shot context, and resets its tint. Every launch records a fresh origin.
 
 ## Wiring and change points
 

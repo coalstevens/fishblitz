@@ -10,7 +10,7 @@ Turns movement input into facing, running state, and movement requests. The shar
 | --- | --- |
 | `PlayerMovement` | Reads movement input, chooses facing, publishes running state, and requests movement based on action state and carried load. Also positions the player on pending-spawn arrival. |
 | `PlayerMovementData` | Sole player controller tuning: walking/wheelbarrow speeds, driving/braking forces, velocity gain, and full-load penalties. |
-| `PlayerCrouch` | Starts crouching when allowed; returns to Idle on release only if still Crouched. |
+| `PlayerCrouch` | Owns crouch input and player-side projectile protection; reads posture from PlayerState and proximity from the Rigidbody position. |
 
 `PhysicsMovementMotor2D` (in Combat) applies forces; `CompassDirection` is declared in `PlayerMovement.cs` and shared with targeting/animation.
 
@@ -25,6 +25,7 @@ Movement input + PlayerState permissions + load/strength
 
 Pending spawn → PlayerMovement → player position
 Crouch input → PlayerCrouch → PlayerState
+Projectile hit → PlayerCrouch → CoverObject geometry → accept hit or pass overhead
 ```
 
 - [Core](../Core/README.md): owns action permissions and pending-spawn data.
@@ -34,6 +35,7 @@ Crouch input → PlayerCrouch → PlayerState
 
 ## Non-obvious rules
 
+- **Crouching is not invulnerability.** [Cover](../../Combat/Cover/README.md) protects against straight projectiles only when their actual path crosses nearby active cover. Melee and exposed-side shots still hit. Release/disable clears Crouched only; starting a bow charge exposes the player, and charging prevents re-crouching. The player prefab enables crouch; input is Left Shift.
 - **Input is not physical motion.** `CurrentMotion` is input; `IsRunning` means movement is allowed and input is held. Pushing against a wall can still count as running.
 - **Ordinary stops brake; they don't erase impacts.** No input or a restricted state requests braking, leaving the player pushable. `StopMovement()` is the explicit immediate stop used by the tutorial experiment; disabling movement clears input but does not hard-stop the body.
 - **Refresh is event-driven.** Wheelbarrow mode, both stack collections/capacities, strength penalty, and data validation invalidate cached parameters. The next physics tick recalculates once against final state; ordinary ticks only submit intent. Hooks are removed on disable; re-enable forces a refresh. `IsCarrying` is not a load dependency.
@@ -47,4 +49,4 @@ Crouch input → PlayerCrouch → PlayerState
 
 Wiring: `Assets/Core/Player/Player.prefab`. Movement tuning: `Assets/Core/Player/PlayerMovementData.asset` (forces in Newtons); strength tuning: `Assets/Core/Player/StrengthData.asset`.
 
-**Tools → Combat → Check Physics Movement** checks motor behavior, load math, reactive load/capacity/strength refresh, lifecycle and retained configuration, and prefab/capacity wiring. In Play Mode, check release/reverse, crouch, bow facing, full hand/wheelbarrow loads, pushes/impacts, and tutorial hard stops. Level-ups and save restore should immediately affect load penalties.
+In Play Mode, check release/reverse, crouch, bow facing, full hand/wheelbarrow loads, pushes/impacts, and tutorial hard stops. Level-ups and save restore should immediately affect load penalties.

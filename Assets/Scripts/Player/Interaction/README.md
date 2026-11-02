@@ -58,4 +58,4 @@ Player wiring: `Assets/Core/Player/Player.prefab`. Strength tuning: `Assets/Core
 
 Heavy-object prefabs under `Assets/Resources/WorldObjects/` need `WorldObjectOutline` with visible sprites assigned, excluding shadows/effects. Material: `Assets/Shaders/Outline/WorldObjectHighlight.mat`.
 
-Check competing targets, full capacity, blocked putdown tiles, damage drops, and loaded wheelbarrow transfers. Save/reload loads and strength; confirm outlines clear on scene changes. **Tools → Combat → Check Physics Movement** checks load math and matching wheelbarrow capacities.
+Check competing targets, full capacity, blocked putdown tiles, damage drops, and loaded wheelbarrow transfers. Save/reload loads and strength; confirm outlines clear on scene changes. Verify load penalties and matching held/parked wheelbarrow capacities in Play Mode.

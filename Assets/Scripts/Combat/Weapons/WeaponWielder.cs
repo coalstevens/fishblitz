@@ -157,6 +157,12 @@ public class WeaponWielder : MonoBehaviour
 
     private void StartCharge()
     {
+        // Moving-charge weapons otherwise stay in Idle/Crouched. Attacking must
+        // expose the player even when the weapon allows movement while charging.
+        if (_controlsPlayerState && PlayerState.Instance != null
+            && PlayerState.Instance.Current.Value == PlayerStates.Crouched)
+            PlayerState.Instance.TransitionTo(PlayerStates.Idle);
+
         _isCharging = true;
         _currentAngle = _weapon.WideAngleDegrees;
         _view?.ShowWedge();

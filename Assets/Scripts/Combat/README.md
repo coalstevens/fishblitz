@@ -17,6 +17,7 @@ ContactHitbox → Hurtbox → IDamageable (PlayerHealth / EnemyHealth)
 - [Weapons](Weapons/README.md): aim/input adapters, charging, weapon data, reloads, and weapon UI.
 - [Projectiles](Projectiles/README.md): pooled spawning, flight, and return lifecycle.
 - [Damage](Damage/README.md): hit detection, damage payloads, defensive colliders, and knockback.
+- [Cover](Cover/README.md): directional low-cover protection for crouched players, TargetRange playtest wiring, and temporary cover / enemy counterplay TODOs.
 - [Enemies](Enemies/README.md): movement, firing patterns, enemy health, and traps.
 
 ## Shared rules
@@ -46,8 +47,7 @@ Each actor has exactly one configuration owner. Enemy motor settings are configu
 
 ## Verification
 
-- Run **Tools → Combat → Check Physics Movement**, or Unity batch mode with `-executeMethod PhysicsMovementChecks.Run -quit`. Checks also cover reactive player load/capacity/strength/data updates, clear ordering, re-enable refresh, retained controller configuration, data-backed prefab owners, and force-free behavior before configuration. Physics checks use an isolated preview physics scene: mass-dependent motor acceleration/impulses, preserved high-speed impacts, gradual braking/rest, reset/lifecycle intent clearing, solid momentum transfer, and actor prefab wiring/collision layers.
-- The same check command validates player carrying/strength math and held/parked wheelbarrow capacity configuration. See [player movement](../Player/Movement/README.md) for load/strength ownership and tuning.
+- Verify player load/strength updates and matching held/parked wheelbarrow capacities in Play Mode. See [player movement](../Player/Movement/README.md) for load/strength ownership and tuning.
 - Play Mode feel checks: walk/release/reverse; carry/use wheelbarrow; push idle and moving enemies; hit player/enemies with arrows while moving, charging, waiting, and firing. Strong impacts may exceed authored walking speed and should decay rather than disappear in one tick. Verify tutorial hard stops still stop immediately. Tune force limits/mass/damping for feel.
 
 ## Wiring

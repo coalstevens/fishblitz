@@ -16,8 +16,10 @@ public class Projectile : MonoBehaviour
 
     private Rigidbody2D _rb;
     private ContactHitbox _hitbox;
+    private Collider2D _hitCollider;
     private SpriteRenderer _spriteRenderer;
     private Vector2 _previousPosition;
+    private Vector2 _shotOrigin;
     private Coroutine _lifespanTimeoutCoroutine;
     private bool _isFlying;
 
@@ -28,7 +30,10 @@ public class Projectile : MonoBehaviour
         _hitbox = GetComponentInChildren<ContactHitbox>();
 
         if (_hitbox != null)
+        {
+            _hitCollider = _hitbox.GetComponent<Collider2D>();
             _hitbox.OnHit += OnHitTarget;
+        }
 
         ObstacleQuery.FillDefaultIfEmpty(ref _obstacleLayers);
     }
@@ -56,6 +61,7 @@ public class Projectile : MonoBehaviour
         _rb.position = transform.position;
         _rb.angularVelocity = 0f;
         _previousPosition = _rb.position;
+        _shotOrigin = ShotPosition;
         _rb.linearVelocity = direction.normalized * _speed * speedMultiplier;
 
         _lifespanTimeoutCoroutine = StartCoroutine(DisableProjectileAfterLifespan());
@@ -77,6 +83,28 @@ public class Projectile : MonoBehaviour
         _previousPosition = currentPosition;
     }
 
+    private Vector2 ShotPosition => _hitCollider != null
+        ? (Vector2)_hitCollider.transform.TransformPoint(_hitCollider.offset)
+        : _rb.position;
+
+    /// <summary>Called before damage, knockback, or the hit event that returns this arrow.</summary>
+    public bool CanHitTarget(Collider2D target)
+    {
+        if (!isActiveAndEnabled || !_isFlying)
+            return false;
+
+        // Trigger callbacks can arrive before the next FixedUpdate sweep. Check
+        // the latest physics movement so tall obstacles still win over actor hits.
+        if (ObstacleQuery.IsBlocked(_previousPosition, _rb.position, _obstacleLayers))
+        {
+            DisableProjectile();
+            return false;
+        }
+
+        var protection = target.GetComponentInParent<IProjectileProtection>();
+        return protection == null || !protection.IsProtectedFromProjectile(_shotOrigin, ShotPosition);
+    }
+
     private void OnHitTarget(IHurtbox _)
     {
         DisableProjectile();
@@ -93,6 +121,14 @@ public class Projectile : MonoBehaviour
         if (!_isFlying)
             return;
 
+        ResetFlight();
+        ObjectPooling.ReturnObjectToPool(gameObject);
+    }
+
+    private void OnDisable() => ResetFlight();
+
+    private void ResetFlight()
+    {
         if (_lifespanTimeoutCoroutine != null)
         {
             StopCoroutine(_lifespanTimeoutCoroutine);
@@ -100,6 +136,8 @@ public class Projectile : MonoBehaviour
         }
 
         _isFlying = false;
+        _shotOrigin = default;
+        _previousPosition = default;
 
         if (_rb != null)
             _rb.linearVelocity = Vector2.zero;
@@ -108,6 +146,5 @@ public class Projectile : MonoBehaviour
             _spriteRenderer.color = Color.white;
 
         _hitbox?.ClearPayload();
-        ObjectPooling.ReturnObjectToPool(gameObject);
     }
 }

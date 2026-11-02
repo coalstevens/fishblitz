@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.Assertions;
 
 public class PlayerAnimatorController : MonoBehaviour
 {
@@ -18,10 +19,12 @@ public class PlayerAnimatorController : MonoBehaviour
     private Animator _defaultAnimator;
     private Animator _barrowAnimator;
     private Animator _carryAnimator;
+    private Animator _crouchAnimator;
     [SerializeField] private Inventory _inventory;
     [SerializeField] private GameObject _DefaultSprite;
     [SerializeField] private GameObject _BarrowingSprite;
     [SerializeField] private GameObject _CarryingSprite;
+    [SerializeField] private GameObject _CrouchSprite;
     private PlayerMovement _playerMovementController;
     private PlayerWheelBarrow _wheelBarrow;
     private PlayerCarry _playerCarry;
@@ -36,9 +39,10 @@ public class PlayerAnimatorController : MonoBehaviour
 
     private void OnEnable()
     {
-        _defaultAnimator = _DefaultSprite.GetComponent<Animator>();
-        _barrowAnimator = _BarrowingSprite.GetComponent<Animator>();
-        _carryAnimator = _CarryingSprite.GetComponent<Animator>();
+        _defaultAnimator = GetSpriteAnimator(_DefaultSprite);
+        _barrowAnimator = GetSpriteAnimator(_BarrowingSprite);
+        _carryAnimator = GetSpriteAnimator(_CarryingSprite);
+        _crouchAnimator = GetSpriteAnimator(_CrouchSprite);
         _playerMovementController = GetComponentInParent<PlayerMovement>();
         _wheelBarrow = GetComponentInParent<PlayerWheelBarrow>();
         _playerCarry = GetComponentInParent<PlayerCarry>();
@@ -51,6 +55,16 @@ public class PlayerAnimatorController : MonoBehaviour
         _unsubscribeHooks.Add(_wheelBarrow.IsHoldingWheelBarrow.OnChange(_ => OnStateChange(PlayerState.Instance.Current.Value)));
         _unsubscribeHooks.Add(_playerCarry.IsCarrying.OnChange(_ => OnStateChange(PlayerState.Instance.Current.Value)));
         _unsubscribeHooks.Add(_inventory.ActiveItemSlot.OnChange(_ => OnStateChange(PlayerState.Instance.Current.Value)));
+
+        OnStateChange(PlayerState.Instance.Current.Value);
+    }
+
+    private static Animator GetSpriteAnimator(GameObject sprite)
+    {
+        Assert.IsNotNull(sprite, "Player sprite roots must be assigned.");
+        Animator animator = sprite.GetComponent<Animator>();
+        Assert.IsNotNull(animator, $"Player sprite root {sprite.name} requires an Animator.");
+        return animator;
     }
 
     private void OnDisable()
@@ -61,35 +75,33 @@ public class PlayerAnimatorController : MonoBehaviour
     }
 
     public GameObject ActiveSprite =>
+        _CrouchSprite.activeSelf ? _CrouchSprite :
         _BarrowingSprite.activeSelf ? _BarrowingSprite :
         _CarryingSprite.activeSelf ? _CarryingSprite :
         _DefaultSprite;
 
     private Animator CurrentAnimator =>
+        _CrouchSprite.activeSelf ? _crouchAnimator :
         _BarrowingSprite.activeSelf ? _barrowAnimator :
         _CarryingSprite.activeSelf ? _carryAnimator :
         _defaultAnimator;
 
-    private void ShowDefaultSprite()
+    private void ShowSprite(GameObject selected)
     {
-        _DefaultSprite.SetActive(true);
-        _BarrowingSprite.SetActive(false);
-        _CarryingSprite.SetActive(false);
+        // Disable the old root before enabling the new one; the authored roots
+        // also own body/hurtbox colliders, not just renderers.
+        if (_DefaultSprite != selected) _DefaultSprite.SetActive(false);
+        if (_BarrowingSprite != selected) _BarrowingSprite.SetActive(false);
+        if (_CarryingSprite != selected) _CarryingSprite.SetActive(false);
+        if (_CrouchSprite != selected) _CrouchSprite.SetActive(false);
+        selected.SetActive(true);
     }
 
-    private void ShowBarrowingSprite()
-    {
-        _DefaultSprite.SetActive(false);
-        _BarrowingSprite.SetActive(true);
-        _CarryingSprite.SetActive(false);
-    }
+    private void ShowDefaultSprite() => ShowSprite(_DefaultSprite);
 
-    private void ShowCarryingSprite()
-    {
-        _DefaultSprite.SetActive(false);
-        _BarrowingSprite.SetActive(false);
-        _CarryingSprite.SetActive(true);
-    }
+    private void ShowBarrowingSprite() => ShowSprite(_BarrowingSprite);
+
+    private void ShowCarryingSprite() => ShowSprite(_CarryingSprite);
 
     private void OnStateChange(PlayerStates curr)
     {
@@ -367,14 +379,8 @@ public class PlayerAnimatorController : MonoBehaviour
     
     private void HandleCrouched()
     {
-        ShowDefaultSprite();
-        switch (AnimationDirection)
-        {
-            case CompassDirection.SouthEast:
-            case CompassDirection.SouthWest:
-                CurrentAnimator.Play("S_Crouch");
-                break;
-        }
+        ShowSprite(_CrouchSprite);
+        CurrentAnimator.Play("Crouch");
     }
 
     private void HandleCelebrating()

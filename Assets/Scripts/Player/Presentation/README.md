@@ -4,7 +4,7 @@
 
 ## Ownership and flow
 
-- `PlayerAnimatorController`: listens to action/running state, movement direction, carry stack/holding state, wheelbarrow holding, and inventory selection. Chooses default/carry/barrow sprite roots and named animator states. Converts facing into mirrored south-east/south-west presentation; `ActiveSprite` is consumed by health flashing.
+- `PlayerAnimatorController`: listens to action/running state, movement direction, carry stack/holding state, wheelbarrow holding, and inventory selection. Chooses mutually exclusive default/carry/barrow/crouch sprite roots and named animator states. Applies the current gameplay state immediately on enable. Converts facing into mirrored south-east/south-west presentation; `ActiveSprite` is consumed by health flashing.
 - **Gameplay coupling:** animation handling schedules `SetPlayerIdle` for celebration (1.5s), pickup (0.06s × 8), and chopping (0.610s). Pickup storage uses a separate delay in `PlayerCarry`. Do not remove/disable this controller assuming gameplay is unaffected; action completion ownership needs a separate behavioral refactor.
 - `CarriedObjectsAnimatorController`: observes the parent's carried stack and assigns each stored object's carry sprite to authored child renderers, hiding unused children.
 - `AsepriteEventListener`: named animation-event callbacks apply authored position/rotation/scale offsets to affected objects relative to captured local transforms. No gameplay targeting or stack ownership.
@@ -17,7 +17,9 @@
 ## Wiring and invariants
 
 - Main wiring: `Assets/Core/Player/Player.prefab` and its sprite/Tooltips/UI hierarchy. UI adapters can also live on scene UI; preserve their existing component locations when moving scripts.
-- Animator controller needs all three sprite roots with Animators, a shared Inventory asset, and parent movement/carry/wheelbarrow components. Animator state strings and animation event method names are contracts with imported/authored clips.
+- Animator controller needs all four sprite roots with Animators, a shared Inventory asset, and parent movement/carry/wheelbarrow components. Root/Animator references are asserted. Animator state strings and animation event method names are contracts with imported/authored clips.
+- `CrouchSprite` uses the generated controller inside `Assets/Art/Main Character/Crouch_Main.aseprite`, playing its `Crouch` state on the root SpriteRenderer. It inherits left/right mirroring from the shared parent. The prefab starts with FlatSprite active and CrouchSprite inactive; current gameplay state overrides this on enable.
+- Sprite roots also own authored body colliders and child hurtboxes. Selection disables other roots before enabling the chosen one; crouch retains its authored shorter hurtbox. `ActiveSprite` follows the selected root for health flashing. [Cover protection](../../Combat/Cover/README.md) remains a separate gameplay query, not an animation event.
 - Carried-object view requires **more child slots than stored objects**, per its current assertion. Children used for items need SpriteRenderers; keep visuals sufficient for maximum carry capacity.
 - Aseprite effects require assigned affected transforms and authored offsets. Original transforms are currently appended on each enable; repeated-enable lifecycle cleanup is a separate concern, unchanged here.
 - Audio playback needs an assigned source root; movement sounds need walking/rolling SoundData. Consumers must invoke returned loop-stop callbacks when finished.
@@ -26,7 +28,7 @@
 
 ## Verification
 
-- Switch idle/run, facing, active item, hand-carry, wheelbarrow, crouch, bow charge, fishing, pickup, chopping, and celebration. Confirm sprite roots and action completion remain correct.
+- Switch idle/run, facing, active item, hand-carry, wheelbarrow, crouch, bow charge, fishing, pickup, chopping, and celebration. Confirm exactly one sprite root is active and action completion remains correct. In TargetRange, hold/release Left Shift, charge the bow out of crouch, check both facing directions and feet alignment, and take an exposed hit while crouched to verify its renderers flash.
 - Check carried sprite count and animation-event offsets; disable/re-enable sprite roots and inspect for offset drift.
 - Walk/release, start/stop wheelbarrowing, disable player: loops start/stop without leaks. Overlap one-shots to exercise source reuse/growth.
 - Change energy and re-enable its UI: correct width and no duplicate subscription. Exercise player dialogue separately from Narrator.
