@@ -252,10 +252,35 @@ public class SceneSaveLoadManager : MonoBehaviour {
     }
 
     private string GetSceneFileName() {
-        string _sceneName = SceneManager.GetActiveScene().name;
-        string suffix = string.IsNullOrEmpty(SceneSaveSuffix) ? "" : "_" + SceneSaveSuffix;
-        return _sceneName + suffix + "_savedData.json";
+        return GetSceneSaveFileName(SceneManager.GetActiveScene().name, SceneSaveSuffix);
     }
+
+    public static string GetSceneSaveFileName(string sceneName, string suffix = "") {
+        string suffixPart = string.IsNullOrEmpty(suffix) ? "" : "_" + suffix;
+        return sceneName + suffixPart + "_savedData.json";
+    }
+
+#if UNITY_EDITOR
+    // Editor tooling deletes persisted world objects only, never global player data.
+    public static bool DeleteSceneSave(string sceneName, string suffix = "") {
+        if (Application.isPlaying)
+            throw new System.InvalidOperationException("Delete scene saves outside Play Mode.");
+        if (string.IsNullOrWhiteSpace(sceneName))
+            throw new System.ArgumentException("A scene name is required.", nameof(sceneName));
+
+        string fileName = GetSceneSaveFileName(sceneName, suffix);
+        if (fileName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
+            fileName.Contains('/') || fileName.Contains('\\'))
+            throw new System.ArgumentException("Scene name and suffix must form a filename, not a path.");
+
+        if (!JsonPersistence.JsonExists(fileName)) return false;
+        JsonPersistence.DeleteFile(fileName);
+        if (SceneManager.GetActiveScene().name == sceneName &&
+            string.Equals(SceneSaveSuffix ?? "", suffix ?? "", System.StringComparison.Ordinal))
+            _isFirstVisit = null;
+        return true;
+    }
+#endif
 
     public static void ClearTWNSaves(HashSet<string> twnSceneNames) {
         string[] files = Directory.GetFiles(Application.persistentDataPath, "*_savedData.json");
