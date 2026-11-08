@@ -22,4 +22,21 @@
 - Deletion has no Undo and does not modify scene objects. The next scene entry without a save uses authored objects; saving loaded objects again would recreate the file.
 - `ClearTWNSaves` separately clears numbered variants for a supplied set of scene names.
 
+## Display-aware game camera
+
+| Owner | Responsibility |
+| --- | --- |
+| `DynamicPixelPerfectCamera` on `Assets/Core/AllScenes/Main Camera.prefab` | Follow the player, constrain to world bounds, select display scale, and size the orthographic view. |
+| `DisplayPixelScale` | Pure integer-scale policy: DPI first, full display resolution fallback. |
+| `AdditiveUIScaler` / legacy `UIScalerSync` in `../UI` | Apply the camera's integer scale to root screen-space UI; standalone menus use the same display resolver/default calibration. |
+
+- Startup and every 0.5 unscaled seconds → `Screen.mainWindowDisplayInfo` → integer scale. Monitor moves and display mode changes are handled without persisting settings.
+- Defaults: 122 DPI → 2×; otherwise nearest integer physical-size match, clamped to 1–8×. Invalid DPI (non-finite or outside 50–1000) → full display height / 1440 × 2. Missing resolution → reference scale. Reference values and maximum are prefab settings, not monitor-specific branches.
+- Per-display DPI is used on desktop; mobile can fall back to `Screen.dpi`. Plausible but inaccurate OS reports cannot be detected. Retina support is enabled in Player Settings; validate native builds because Editor Game View pixels/display reporting may differ.
+- Window height → orthographic size = height / (2 × PPU × scale). Resizing never selects scale: it reveals/hides world while retaining artwork pixel size. No minimum-height clamp. Aspect ratio stays dynamic.
+- `ScaleFactor` is the resolved runtime value; `referenceScale` controls calibration. This policy preserves integer artwork scaling, not full pixel-perfect rendering (camera/transform snapping is separate).
+- Root screen-space UI uses Constant Pixel Size, applying the resolved scale to both CanvasScaler and Canvas in LateUpdate. This prevents resolution-based CanvasScaler settings from overriding pixel scale. Overlay/camera render modes are preserved; nested canvases inherit root scale and world-space UI is untouched.
+- Wiring: HUD and Narrator scenes, title/sleep menus, and the player prefab's screen-space HUD/menu/dialogue canvases. Standalone menus without a gameplay camera use `DisplayPixelScale.ResolveCurrentDisplay()` defaults; gameplay canvases prefer the camera's calibration and retry camera lookup after additive loads.
+- Higher density displays can show less world/UI layout space at the same window resolution. No player override yet.
+
 See also [scene references/build validation](../Scene/README.md) and [player systems](../Player/README.md).

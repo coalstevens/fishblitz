@@ -1,48 +1,42 @@
-using System;
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
+[RequireComponent(typeof(Camera))]
 public class DynamicPixelPerfectCamera : MonoBehaviour
 {
     [Header("Pixel Perfect")]
-    [SerializeField] private float pixelsPerUnit = 32f;
-    [SerializeField] private int scaleFactor = 1;
-    [SerializeField] private int minimumWidth = 960;
-    [SerializeField] private int minimumHeight = 540;
-    private Transform _tracked;
+    [SerializeField, Min(1f)] private float pixelsPerUnit = 32f;
+    [SerializeField, Min(1)] private int scaleFactor = 2;
 
+    [Header("Automatic Display Scaling")]
+    [Tooltip("Artwork scale at the reference display density/resolution.")]
+    [SerializeField, Min(1)] private int referenceScale = 2;
+    [SerializeField, Min(1f)] private float referenceDpi = 122f;
+    [Tooltip("Full display height used only when DPI is unavailable. Never the window height.")]
+    [SerializeField, Min(1)] private int referenceDisplayHeight = 1440;
+    [SerializeField, Min(1)] private int maximumScale = 8;
+
+    private Transform _tracked;
     public float PixelsPerUnit => pixelsPerUnit;
     public int ScaleFactor => scaleFactor;
 
     private Camera _camera;
     private Collider2D _worldCollider;
-    private int _lastWidth;
-    private int _lastHeight;
-    private List<Action> _unsubscribeHooks = new();
+    private float _nextDisplayCheck;
 
     private void Awake()
     {
         _camera = GetComponent<Camera>();
+        UpdateDisplayScale();
+        UpdateOrthoSize();
     }
 
     private void Start()
     {
         _tracked = GameObject.FindGameObjectWithTag("Player")?.transform;
-        _lastWidth = Screen.width;
-        _lastHeight = Screen.height;
-        UpdateOrthoSize();
 
         GameObject worldObj = GameObject.FindGameObjectWithTag("World");
         if (worldObj != null)
             _worldCollider = worldObj.GetComponent<Collider2D>();
-    }
-
-    private void OnDisable()
-    {
-        foreach (var hook in _unsubscribeHooks)
-            hook();
-        _unsubscribeHooks.Clear();
     }
 
     private void LateUpdate()
@@ -67,19 +61,27 @@ public class DynamicPixelPerfectCamera : MonoBehaviour
 
     private void Update()
     {
+        // Poll infrequently to handle monitor moves, hot-plugging, and display mode changes.
+        // Only display properties select the scale; ordinary window resizing cannot change it.
+        if (Time.unscaledTime >= _nextDisplayCheck)
         {
-            _lastWidth = Screen.width;
-            _lastHeight = Screen.height;
-            UpdateOrthoSize();
+            _nextDisplayCheck = Time.unscaledTime + 0.5f;
+            UpdateDisplayScale();
         }
+
+        UpdateOrthoSize();
+    }
+
+    private void UpdateDisplayScale()
+    {
+        scaleFactor = DisplayPixelScale.ResolveCurrentDisplay(referenceDpi,
+            referenceDisplayHeight, referenceScale, maximumScale);
     }
 
     private void UpdateOrthoSize()
     {
-        // int width = Mathf.Max(Screen.width, minimumWidth);
-        int height = Mathf.Max(Screen.height, minimumHeight);
-
-        float orthoSize = height / 2f / (pixelsPerUnit * scaleFactor);
-        _camera.orthographicSize = orthoSize;
+        // Do not clamp to a minimum window height: that changes artwork size in small windows.
+        _camera.orthographicSize = Mathf.Max(1, Screen.height) /
+            (2f * Mathf.Max(1f, pixelsPerUnit) * scaleFactor);
     }
 }

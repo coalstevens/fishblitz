@@ -17043,6 +17043,18 @@ SpriteRenderer:
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
+--- !u!114 &9000000000000000101
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3061382152314247228}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 089ebee2056644a66bcde44e6094e62a, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::AdditiveUIScaler
 --- !u!1 &3061382152314247228
 GameObject:
   m_ObjectHideFlags: 0
@@ -17055,6 +17067,7 @@ GameObject:
   - component: {fileID: 8273025226747624091}
   - component: {fileID: 7239451259814277268}
   - component: {fileID: 3059914158119746395}
+  - component: {fileID: 9000000000000000101}
   m_Layer: 5
   m_Name: HUD
   m_TagString: Untagged
@@ -23425,6 +23438,18 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &9000000000000000102
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4162883816813211251}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 089ebee2056644a66bcde44e6094e62a, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::AdditiveUIScaler
 --- !u!1 &4162883816813211251
 GameObject:
   m_ObjectHideFlags: 0
@@ -23439,6 +23464,7 @@ GameObject:
   - component: {fileID: 2416565928523651261}
   - component: {fileID: 4702991477731443057}
   - component: {fileID: 3947121898181644491}
+  - component: {fileID: 9000000000000000102}
   m_Layer: 5
   m_Name: GameMenu
   m_TagString: Untagged
@@ -35499,6 +35525,18 @@ SpriteRenderer:
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
+--- !u!114 &9000000000000000103
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6129395467240517050}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 089ebee2056644a66bcde44e6094e62a, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::AdditiveUIScaler
 --- !u!1 &6129395467240517050
 GameObject:
   m_ObjectHideFlags: 0
@@ -35511,6 +35549,7 @@ GameObject:
   - component: {fileID: 1741840575304012249}
   - component: {fileID: 5545448902450967244}
   - component: {fileID: 7334148160767308288}
+  - component: {fileID: 9000000000000000103}
   - component: {fileID: 6524632786625695905}
   m_Layer: 5
   m_Name: Narrator

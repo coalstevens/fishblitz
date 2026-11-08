@@ -17,6 +17,7 @@
 ## Wiring and invariants
 
 - Main wiring: `Assets/Core/Player/Player.prefab` and its sprite/Tooltips/UI hierarchy. UI adapters can also live on scene UI; preserve their existing component locations when moving scripts.
+- Player screen-space canvases use `AdditiveUIScaler` to follow the game camera's display-aware integer pixel scale. World-space canvases retain their authored world sizing; nested canvases inherit root scaling. See [display scaling](../../Base%20Systems/README.md#display-aware-game-camera).
 - Animator controller needs all four sprite roots with Animators, a shared Inventory asset, and parent movement/carry/wheelbarrow components. Root/Animator references are asserted. Animator state strings and animation event method names are contracts with imported/authored clips.
 - `CrouchSprite` uses the generated controller inside `Assets/Art/Main Character/Crouch_Main.aseprite`, playing its `Crouch` state on the root SpriteRenderer. It inherits left/right mirroring from the shared parent. The prefab starts with FlatSprite active and CrouchSprite inactive; current gameplay state overrides this on enable.
 - Sprite roots also own authored body colliders and child hurtboxes. Selection disables other roots before enabling the chosen one; crouch retains its authored shorter hurtbox. `ActiveSprite` follows the selected root for health flashing. [Cover protection](../../Combat/Cover/README.md) remains a separate gameplay query, not an animation event.
