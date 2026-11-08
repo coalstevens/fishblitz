@@ -64,7 +64,44 @@ public static class SceneReferenceEditorUtility
         paths.UnionWith(roots);
         // A SceneAsset used as editor data does not itself add a scene to a build.
         paths.RemoveWhere(path => path.EndsWith(".unity", StringComparison.Ordinal) && !scenes.Contains(path));
-        return Scan(paths, null, scenes, false);
+        List<ValidationIssue> issues = Scan(paths, null, scenes, false);
+        // Only an explicitly self-contained, single-scene build can omit destinations.
+        // Unresolved/stale references remain errors; normal builds stay strict.
+        if (scenes.Count == 1 && IsStandaloneBuildScene(new List<string>(scenes)[0]))
+            issues.RemoveAll(issue => issue.IsBuildBlocking &&
+                issue.Reason == "loading destination is not in this build's enabled scene list" &&
+                ResolveGuid(issue.SceneGuid, issue.SceneName, out string resolvedName) != null &&
+                issue.SceneName == resolvedName);
+        return issues;
+    }
+
+    private static bool IsStandaloneBuildScene(string path)
+    {
+        Scene activeScene = SceneManager.GetActiveScene();
+        Scene scene = SceneManager.GetSceneByPath(path);
+        bool openedHere = !scene.IsValid() || !scene.isLoaded;
+        if (openedHere)
+            scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Additive);
+        try
+        {
+            Bootstrapper bootstrapper = null;
+            foreach (GameObject root in scene.GetRootGameObjects())
+                foreach (Bootstrapper candidate in root.GetComponentsInChildren<Bootstrapper>(true))
+                {
+                    if (!candidate.isActiveAndEnabled) continue;
+                    // Ambiguous/mixed bootstrap wiring must not relax validation.
+                    if (bootstrapper != null) return false;
+                    bootstrapper = candidate;
+                }
+            return bootstrapper != null && bootstrapper.StandaloneScene;
+        }
+        finally
+        {
+            if (openedHere)
+                EditorSceneManager.CloseScene(scene, true);
+            if (activeScene.IsValid() && activeScene.isLoaded)
+                SceneManager.SetActiveScene(activeScene);
+        }
     }
 
     [MenuItem("Tools/Scene References/Validate")]

@@ -56,6 +56,12 @@ public class PlayerEnergyManager : MonoBehaviour, ISaveable, IEnergyUser
 
     public void Sleep()
     {
+        if (Bootstrapper.IsStandaloneScene)
+        {
+            RecoverEnergy(MaxEnergy);
+            return;
+        }
+
         _playerTemperatureManager.TryUpdatePlayerTempInstantly(true);
         _playerSceneData.SceneOnAwake = SceneManager.GetActiveScene().name;
         LastPlayerSleepTime = GameClock.Instance.GameMinutesElapsed;

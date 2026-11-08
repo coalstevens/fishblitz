@@ -25,6 +25,7 @@ public class WeaponWielder : MonoBehaviour
 
     private Reloader _reloader;
     private IAimProvider _aimProvider;
+    private IAIWeaponControl _aiControl;
     private WedgeBowView _view;
     private FactionMember _factionMember;
     private IEnergyUser _energyUser;
@@ -36,6 +37,8 @@ public class WeaponWielder : MonoBehaviour
     private float _currentAngle;
     private Vector2 _aimPoint;
 
+    public event System.Action ShotFired;
+    public bool IsReadyForShot => _weapon != null && _weaponData != null && CanFireNow();
     public RangedWeaponItem Weapon => _weapon;
     public RangedWeaponItem.InstanceData WeaponData => _weaponData;
     public bool IsCharging => _isCharging;
@@ -61,6 +64,9 @@ public class WeaponWielder : MonoBehaviour
 
         if (_aimProvider == null)
             _aimProvider = GetComponent<IAimProvider>();
+
+        if (_aiControl == null)
+            _aiControl = GetComponent<IAIWeaponControl>();
 
         if (_view == null)
             _view = GetComponent<WedgeBowView>();
@@ -104,6 +110,15 @@ public class WeaponWielder : MonoBehaviour
         if (_weapon == null || _weaponData == null || _aimProvider == null)
             return;
 
+        // Eligibility can change during a charge (pickup, wheelbarrow, UI,
+        // action lock). Cancel rather than allowing a release shot through it.
+        if (!_aimProvider.CanUseWeapon)
+        {
+            if (_isCharging)
+                EndCharge();
+            return;
+        }
+
         if (!_aimProvider.TryGetAimPoint(out _aimPoint))
         {
             if (_isCharging)
@@ -118,7 +133,7 @@ public class WeaponWielder : MonoBehaviour
 
         if (!_isCharging)
         {
-            if (!_aimProvider.WantsToAttack || !_aimProvider.CanUseWeapon)
+            if (!_aimProvider.WantsToAttack)
                 return;
 
             if (!CanFireNow())
@@ -140,7 +155,7 @@ public class WeaponWielder : MonoBehaviour
             ? !_aimProvider.WantsToAttack
             : Mathf.Abs(_currentAngle - GetTargetAngle()) <= 0.01f;
 
-        if (shouldFire)
+        if (shouldFire && (_fireOnRelease || _aiControl == null || _aiControl.CanReleaseShot))
             Fire();
     }
 
@@ -224,7 +239,8 @@ public class WeaponWielder : MonoBehaviour
             _weapon.KnockbackForce,
             fireDirection);
 
-        ProjectileEmitter.Fire(_weapon.ProjectilePrefab, spawnPosition, fireDirection, damage);
+        ProjectileEmitter.Fire(_weapon.ProjectilePrefab, spawnPosition, fireDirection, damage,
+            _weapon.ProjectileSpeedMultiplier);
 
         _weaponData.RecordShot();
         if (_weapon.EnergyCost > 0)
@@ -232,7 +248,13 @@ public class WeaponWielder : MonoBehaviour
 
         _logger.Info($"Weapon fired with angle {_currentAngle:F1}°");
         EndCharge();
+        ShotFired?.Invoke();
     }
+
+    private void OnDisable() => EndCharge();
+
+    /// <summary>Cancel without firing; usable by tactical AI and reset owners.</summary>
+    public void CancelCharge() => EndCharge();
 
     private void EndCharge()
     {

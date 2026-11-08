@@ -1,14 +1,31 @@
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
+[DefaultExecutionOrder(-2000)]
 public class Bootstrapper : MonoBehaviour
 {
     public enum SceneType { Inside, Outside }
 
     [SerializeField] private BootstrapperConfig _config;
     [SerializeField] private SceneType _sceneType;
+    [Tooltip("Self-contained test scene: block scene transitions, use local death/sleep behavior, and skip scene/player-component saves. Single-scene builds may omit campaign destinations.")]
+    [SerializeField] private bool _standaloneScene;
+
+    public bool StandaloneScene => _standaloneScene;
+    private static int _standaloneSceneHandle = -1;
+    public static bool IsStandaloneScene => _standaloneSceneHandle == SceneManager.GetActiveScene().handle;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStandaloneScene() => _standaloneSceneHandle = -1;
 
     private void Awake()
     {
+        if (_standaloneScene)
+        {
+            _standaloneSceneHandle = gameObject.scene.handle;
+            SceneSaveLoadManager.RegisterTransientScene(gameObject.scene);
+            PlayerSceneData.HasPendingSpawn = false;
+        }
         InstantiatePrefabs(_config.PersistentPrefabs, persistent: true);
         InstantiatePrefabs(_config.AllScenePrefabs);
         InstantiatePrefabs(_sceneType == SceneType.Inside ? _config.InsidePrefabs : _config.OutsidePrefabs);

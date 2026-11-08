@@ -16,6 +16,8 @@ public class RangedWeaponItem : Inventory.Item, Inventory.IInstancedItem<RangedW
     public float ReloadTime = 3f;
     public int ClipSize = 1;
     public GameObject ProjectilePrefab;
+    [Tooltip("Multiplies the projectile prefab's speed for this weapon only.")]
+    [Min(0.01f)] public float ProjectileSpeedMultiplier = 1f;
 
     [Header("Damage")]
     public float Damage = 1f;

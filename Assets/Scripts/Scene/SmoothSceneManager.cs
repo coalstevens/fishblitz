@@ -14,6 +14,13 @@ namespace OysterUtils
 
         public static void LoadScene(string toSceneName, string loadSuffix = "")
         {
+            if (Bootstrapper.IsStandaloneScene)
+            {
+                PlayerSceneData.HasPendingSpawn = false;
+                Debug.LogWarning($"Standalone scene: transition to '{toSceneName}' blocked.");
+                return;
+            }
+
             SceneSaveLoadManager _saveLoadManager = GameObject.FindFirstObjectByType<SceneSaveLoadManager>();
             if (_saveLoadManager != null) {
                 _saveLoadManager.SaveScene();

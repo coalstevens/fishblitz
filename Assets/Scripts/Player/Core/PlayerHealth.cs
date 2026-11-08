@@ -9,6 +9,10 @@ public class PlayerHealth : MonoBehaviour, IDamageable
     [SerializeField] private float _maxHealth = 5f;
     [SerializeField] private float _invulnerabilityDuration = 1.5f;
     [SerializeField] private float _flashDuration = 0.1f;
+    [SerializeField] private Color _invulnerabilityTint = new(0.65f, 0.95f, 1f, 1f);
+
+    [Tooltip("Opacity multiplier while crouched in cover from all visible targeting archers.")]
+    [SerializeField, Range(0f, 1f)] private float _coverOpacity = 0.75f;
 
     [Header("Death Respawn")]
     [SerializeField, RequireSceneInBuild] private SceneReference _respawnScene;
@@ -20,9 +24,15 @@ public class PlayerHealth : MonoBehaviour, IDamageable
     private PlayerCarry _playerCarry;
     private PlayerWheelBarrow _playerWheelBarrow;
     private PlayerAnimatorController _animatorController;
+    private PlayerCrouch _crouch;
     private bool _hasDied;
-    private SpriteRenderer[] _flashingRenderers;
-    private Color[] _preFlashColors;
+    private bool _processingHit;
+    private SpriteRenderer[] _tintedRenderers;
+    private Color[] _preTintColors;
+    private GameObject _tintedSprite;
+    private bool _hitInvulnerability;
+    private bool _isFlashing;
+    private bool _damageFlashRed;
 
     private static bool _restoreHealthOnRespawn;
     private static float _healthOnRespawn;
@@ -30,7 +40,20 @@ public class PlayerHealth : MonoBehaviour, IDamageable
     public Reactive<float> CurrentHealth = new Reactive<float>(0f);
     public Reactive<bool> IsInvulnerable = new Reactive<bool>(false);
 
-    public bool IsVulnerable => isActiveAndEnabled && !_hasDied && CurrentHealth.Value > 0f && !IsInvulnerable.Value;
+    public bool IsVulnerable => isActiveAndEnabled && !_hasDied && !_processingHit
+        && CurrentHealth.Value > 0f && !IsInvulnerable.Value;
+
+    /// <summary>Scene-owned death replacement; null preserves normal campaign respawn.</summary>
+    public System.Action DeathOverride { get; set; }
+
+    public void ResetForEncounter(bool invulnerable = false)
+    {
+        StopAllCoroutines();
+        ResetDamageVisuals();
+        _hasDied = false;
+        CurrentHealth.Value = _maxHealth;
+        IsInvulnerable.Value = invulnerable;
+    }
 
     public SceneReference RespawnScene => _respawnScene;
     public Vector3 RespawnPosition => _respawnPosition;
@@ -40,10 +63,12 @@ public class PlayerHealth : MonoBehaviour, IDamageable
         _playerCarry = GetComponent<PlayerCarry>();
         _playerWheelBarrow = GetComponent<PlayerWheelBarrow>();
         _animatorController = GetComponentInChildren<PlayerAnimatorController>();
+        TryGetComponent(out _crouch);
     }
 
     private void OnEnable()
     {
+        ResetDamageVisuals();
         _hasDied = false;
         IsInvulnerable.Value = false;
         if (_restoreHealthOnRespawn)
@@ -63,7 +88,7 @@ public class PlayerHealth : MonoBehaviour, IDamageable
     {
         StopAllCoroutines();
         IsInvulnerable.Value = false;
-        RestoreFlashColors();
+        ResetDamageVisuals();
     }
 
     public void TakeDamage(in Damage damage)
@@ -79,14 +104,21 @@ public class PlayerHealth : MonoBehaviour, IDamageable
         Assert.IsTrue(damage > 0);
         if (!(damage > 0f)) return;
 
-        // Claim the hit before drop/health notifications can trigger another hit.
-        IsInvulnerable.Value = true;
-        if (TryAbsorbDamageByDropping())
+        // Prevent reentrant drop notifications, without granting post-hit protection.
+        _processingHit = true;
+        try
         {
-            StartCoroutine(InvulnerabilityFrames());
-            return;
+            if (TryAbsorbDamageByDropping())
+                return;
+        }
+        finally
+        {
+            _processingHit = false;
         }
 
+        // Only health-loss hits earn invulnerability and its visual cue.
+        IsInvulnerable.Value = true;
+        _hitInvulnerability = true;
         _logger.Info($"Player took {damage} damage, health now {CurrentHealth.Value - damage}");
         CurrentHealth.Value = Mathf.Max(0f, CurrentHealth.Value - damage);
         if (CurrentHealth.Value <= 0)
@@ -114,56 +146,73 @@ public class PlayerHealth : MonoBehaviour, IDamageable
     {
         IsInvulnerable.Value = true;
         yield return new WaitForSeconds(_invulnerabilityDuration);
+        _hitInvulnerability = false;
         IsInvulnerable.Value = false;
     }
 
     private IEnumerator FlashRedTwice()
     {
         // A short invulnerability duration can allow a new hit mid-flash.
-        if (_flashingRenderers != null)
+        if (_isFlashing)
             yield break;
 
-        _flashingRenderers = GetActiveSpriteRenderers();
-        _preFlashColors = new Color[_flashingRenderers.Length];
-        for (int i = 0; i < _flashingRenderers.Length; i++)
-            _preFlashColors[i] = _flashingRenderers[i].color;
-
+        _isFlashing = true;
         for (int i = 0; i < 2; i++)
         {
-            for (int j = 0; j < _flashingRenderers.Length; j++)
-                if (_flashingRenderers[j] != null)
-                    _flashingRenderers[j].color = Color.red;
+            _damageFlashRed = true;
             yield return new WaitForSeconds(_flashDuration);
-
-            RestoreFlashColors(clear: false);
+            _damageFlashRed = false;
             yield return new WaitForSeconds(_flashDuration);
         }
-
-        RestoreFlashColors();
+        _isFlashing = false;
     }
 
-    private void RestoreFlashColors(bool clear = true)
+    private void LateUpdate()
     {
-        if (_flashingRenderers == null)
+        // Only hit-earned protection is tinted, not arena announcements or other invulnerability.
+        bool showTint = _hitInvulnerability && IsInvulnerable.Value && !_hasDied;
+        bool showCover = !_hasDied && _crouch != null && _crouch.HasCoverProtection;
+        GameObject sprite = (showTint || showCover) && _animatorController != null
+            ? _animatorController.ActiveSprite : null;
+        if (sprite != _tintedSprite)
+            RestoreSpriteColors();
+        if (sprite == null)
             return;
 
-        for (int i = 0; i < _flashingRenderers.Length; i++)
-            if (_flashingRenderers[i] != null)
-                _flashingRenderers[i].color = _preFlashColors[i];
-
-        if (clear)
+        if (_tintedRenderers == null)
         {
-            _flashingRenderers = null;
-            _preFlashColors = null;
+            _tintedSprite = sprite;
+            _tintedRenderers = sprite.GetComponentsInChildren<SpriteRenderer>(true);
+            _preTintColors = new Color[_tintedRenderers.Length];
+            for (int i = 0; i < _tintedRenderers.Length; i++)
+                _preTintColors[i] = _tintedRenderers[i].color;
         }
+
+        Color tint = showTint ? (_damageFlashRed ? Color.red : _invulnerabilityTint) : Color.white;
+        if (showCover)
+            tint.a *= _coverOpacity;
+        for (int i = 0; i < _tintedRenderers.Length; i++)
+            if (_tintedRenderers[i] != null)
+                _tintedRenderers[i].color = _preTintColors[i] * tint;
     }
 
-    private SpriteRenderer[] GetActiveSpriteRenderers()
+    private void ResetDamageVisuals()
     {
-        if (_animatorController == null || _animatorController.ActiveSprite == null)
-            return System.Array.Empty<SpriteRenderer>();
+        _hitInvulnerability = false;
+        _isFlashing = false;
+        _damageFlashRed = false;
+        RestoreSpriteColors();
+    }
 
-        return _animatorController.ActiveSprite.GetComponentsInChildren<SpriteRenderer>(true);
+    private void RestoreSpriteColors()
+    {
+        if (_tintedRenderers != null)
+            for (int i = 0; i < _tintedRenderers.Length; i++)
+                if (_tintedRenderers[i] != null)
+                    _tintedRenderers[i].color = _preTintColors[i];
+        _tintedSprite = null;
+        _tintedRenderers = null;
+        _preTintColors = null;
     }
 
     private void Die()
@@ -171,6 +220,17 @@ public class PlayerHealth : MonoBehaviour, IDamageable
         if (_hasDied)
             return;
         _hasDied = true;
+        if (DeathOverride != null)
+        {
+            DeathOverride();
+            return;
+        }
+
+        if (Bootstrapper.IsStandaloneScene)
+        {
+            ResetForEncounter();
+            return;
+        }
 
         Narrator.Instance?.PostMessage("i'm hurt bad...");
         PlayerSceneData.PendingSpawnPosition = _respawnPosition;
@@ -180,6 +240,12 @@ public class PlayerHealth : MonoBehaviour, IDamageable
 
     public void RespawnAtDeathPosition()
     {
+        if (Bootstrapper.IsStandaloneScene)
+        {
+            ResetForEncounter();
+            return;
+        }
+
         _restoreHealthOnRespawn = true;
         _healthOnRespawn = CurrentHealth.Value;
         PlayerSceneData.PendingSpawnPosition = _respawnPosition;

@@ -1,0 +1,41 @@
+# TargetRange combat simulation — system map
+
+Standalone practice scene: `Assets/Scenes/TargetRange.unity`. Enter Play Mode directly; no campaign setup or scene reload is needed.
+
+| Owner | Responsibility |
+| --- | --- |
+| `TargetRangeSimulation` on **World** | Five-level loop, fixed player spawn, seeded placement, wave cleanup, death replacement, temporary loadout, HUD and boundaries |
+| `PlayerHealth` | Normal hit rules; scene-owned `DeathOverride` replaces campaign respawn; `ResetForEncounter` restores health/flash/invulnerability state |
+| `Inventory.BeginTemporaryLoadout` | Fresh bow/ammo slots in memory, no inventory writes, exact original-slot restoration on cleanup |
+| `WedgeBowEnemyController` / `FlyingChaser` | Autonomous archer tactics / flying contact pursuit; simulation selects prefabs, not shared AI/weapon balance |
+
+```text
+Transient registration → bootstrap player → reset player + place level → announcement → combat
+  all enemies dead → next level
+  player dead → same level, same layout
+  level 5 cleared → "You win!" → level 1 with new layout seed
+```
+
+## Wiring and invariants
+
+- Set **Start Level** on World's `TargetRangeSimulation` before entering Play Mode (1-based, default **1**, clamped to configured levels at startup). This only selects the first attempt: deaths retry that level, progression continues normally, and winning still loops to level 1. Changes during Play Mode do not jump levels.
+- Levels: **1 basic / 2 basic / 1 flank / 1 flank + 1 basic / 1 flying chaser**, **12/14/16/18/20 cover objects**. Tune `_levels` on World: `Enemies` is the total; `FlankEnemies` and `ChaserEnemies` are non-overlapping subsets using `_flankEnemyPrefab` and `_chaserEnemyPrefab`; the remainder use `_enemyPrefab` (BasicBowEnemy). Both archer prefabs share the enemy weapon asset; FlyingChaserEnemy is a half-size, orange flying contact attacker with no weapon runtime. Enemy bow arrows travel at 28 units/s (1.4× the shared arrow's base 20); player arrows remain at 20. Enemy damage, draw/aim commitment, and reload timing are unchanged. Archers initially detect visible targets within 24 units; basic archers retain known visible targets out to 80 units and can pursue left across the arena. They prefer 14-unit spacing and only try closing distance beyond 22 units; minimum retreat range stays 4. Flank archers prioritize reaching the player's left side over ordinary range-based approach; their wider leash and encounter-scale bypass navigation are configured in `FlankBowEnemyData.asset` (see [enemy tactics](../Enemies/README.md)).
+- Player health/input/body/motor/state are on the movement object; `WeaponWielder` is resolved from its children (the prefab's **Weapon** child). The HUD uses an explicitly assigned TMP font, not implicit default-font initialization. Configure font/layout while inactive, then activate text before setting outline properties: TMP's outline setters require its Awake-initialized CanvasRenderer/material.
+- Player always returns to **(-31, 17)**, on the left of the existing Background tilemap. Full health, energy and fresh bow ammo every attempt. Practice bow is `Assets/Combat/SimulationBow.asset` (2 damage, 6s reload, 1.2s focus-time setting—twice the previous aim-convergence duration); campaign bow balance is untouched. A stationary archer's 1.8s reload plus 0.8s draw and 0.25s aim commitment yields roughly a 2.9s shot cycle, allowing two shots during the player's reload. Repositioning/lost sight can reduce its actual firing rate.
+- Occupied Background bounds define the arena; four runtime WorldBorder colliders stop actors/arrows leaving it. Enemies start in the rightmost third. Footprints reserve open space around cover/actors and the player start; bounded placement fails visibly instead of starting an incomplete wave.
+- **Carrying practice:** `_dryLogPrefab` uses the real `Assets/Resources/WorldObjects/Dry Log.prefab`; `_logsPerWave` defaults to **8** on World. Logs scatter after enemies/cover using the same seeded, padded placement checks. Box and circle footprints are supported; logs snap to normal world-object grid/spawn offsets and retain normal pickup, load penalties, putdown, and hit-drop behavior. Existing carrying restrictions still apply (including no bow use while carrying).
+- Layout seed stays fixed across death retries, changes by level, and rerolls after winning/new Play session. Cover, enemies, and logs reset. Wave cleanup cancels pending player pickup pushes and clears the carried stack; simulation-assigned log IDs follow pickup/putdown/hit drops so logs outside the wave hierarchy are also deactivated/destroyed. Unrelated world objects are not deleted.
+- Normal marker-tile SceneSpawners are disabled. Original hand-placed cover/enemy instances are retained but inactive. No unrelated world/bird spawns should participate in wave completion.
+- Announcements lock movement/input/weapons; enemies activate afterward. Wave reset immediately deactivates old actors/cover, returns active scene projectiles to their pools, then waits for deferred destruction before placing replacements. No arrows carry into the next attempt.
+- Simultaneous player/last-enemy death retries the current level. Real health/death governs wave completion; there is no survival timer.
+- Execution order -1000 registers transient persistence before bootstrap/save-load initialization and discards pending campaign spawn. Scene/player saves are neither loaded nor written. Inventory has its own temporary-write guard; original slots/selection are restored on cleanup. No arena progression is saved.
+- Intended for single-scene play, not additive campaign play. Disable/unload cleans up and restores controls/death handling/loadout; re-enabling the component is not a restart command.
+
+## Verification
+
+- **Tools → Combat → Run Target Range Simulation Checks**, outside Play Mode: references/font, player prefab dependency hierarchy, actual TMP HUD construction/material initialization, player hit tint/red-flash priority/sprite-swap/reset restoration, exact basic/flank/chaser compositions, half-size chaser sprite/body/hurtbox and contact hitbox, chaser sight/alert/memory/cleanup behavior, locked fly-by overshoot and timed hit/miss recovery with contact-damage gating, disabled world spawners, left/right spawns, temporary inventory restoration, and 100 seeded footprint layouts including circular Dry Log footprints/grid alignment in an isolated physics scene. Does not save source scenes.
+- Play Mode: set Start Level to 5 to verify one half-size flying chaser, contact damage through crouch/low cover, arrow damage, same-layout death retry, and win → level 1. Sidestep its close-range fly-by: it should overshoot the locked point by 8 units, then recover harmlessly for 2.75 seconds (1 second after a confirmed hit): coast for 0.6s, then arc around the locked observation so the next approach comes from a different angle. Visible approach has a small sideways bias; charge direction stays locked. Orbit/attack tuning lives in `ChaserMovementData.asset`. Set Start Level to 3 before starting; verify level 3 opens with one flank archer, death retries level 3, clearing advances to level 4, and winning loops to level 1. Check out-of-range start values clamp to available levels. Verify initial left spawn and selected bow; all five counts; no enemy fire during announcement; every kill advances only after the last enemy; death retries current level with restored cover/positions/ammo/health; death plus final kill retries; win banner loops to level 1.
+- Pick up several scattered logs; compare movement under load, try bow use while carrying, put logs down, and take a hit to test load-drop protection. Die during pickup and while carrying; retry must restore exactly 8 scattered logs at the same positions, with empty hands and no old putdown/hit-drop logs. Repeat across level advancement.
+- Verify no spawn overlaps, usable passages, edge walls, cover/flanking, no leftover arrows/reservations, and readable HUD. Leave mid-wave and confirm normal inventory/save files remain intact.
+
+See [enemies](../Enemies/README.md), [cover](../Cover/README.md), [weapons](../Weapons/README.md), and [player health](../../Player/Core/README.md).

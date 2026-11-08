@@ -19,6 +19,7 @@ ContactHitbox → Hurtbox → IDamageable (PlayerHealth / EnemyHealth)
 - [Damage](Damage/README.md): hit detection, damage payloads, defensive colliders, and knockback.
 - [Cover](Cover/README.md): directional low-cover protection for crouched players, TargetRange playtest wiring, and temporary cover / enemy counterplay TODOs.
 - [Enemies](Enemies/README.md): movement, firing patterns, enemy health, and traps.
+- [Combat simulation](Simulation/README.md): standalone TargetRange five-level arena, random cover/enemies, death retries, and win loop.
 
 ## Shared rules
 
@@ -39,11 +40,12 @@ ContactHitbox → Hurtbox → IDamageable (PlayerHealth / EnemyHealth)
 | Owner | Authored source |
 | --- | --- |
 | `PlayerMovement` | `PlayerMovementData.Walking` / `.Wheelbarrow`; applies load penalties to a settings copy |
-| `FlyingChaser` | `FlyingChaserMovementData`: motor settings plus wander/chase speeds and force caps |
+| `FlyingChaser` | `FlyingChaserMovementData`: motor settings, wander/chase intent, locked fly-by speed/force/overshoot and recovery timing/braking |
 | `ProjectileFiringEnemy` | `ProjectileFiringEnemyMovementData`: motor settings plus idle/engage speeds |
-| `PhysicsMovementSetup` | `PhysicsMovementData`: explicit configuration for stationary actors (currently WedgeBowEnemy) |
+| `WedgeBowEnemyController` | `WedgeBowEnemyData`: motor settings plus tactical movement/timing/ranges |
+| `PhysicsMovementSetup` | `PhysicsMovementData`: explicit configuration for stationary actors without a locomotion controller |
 
-Each actor has exactly one configuration owner. Enemy motor settings are configured at initialization; player settings refresh reactively. Enemy spatial/detection/firing behavior still lives on the behavior components. Runtime configuration is not saved.
+Each actor has exactly one configuration owner. Enemy motor settings are configured at initialization; player settings refresh reactively. FlyingChaser and bow enemies share `EnemyAimProvider` perception; the chaser only uses observations and retains its flying steering/contact attack, not archer tactics. `FlyingChaserEnemy.prefab` uses a half-scale version of the archers' simple sprite with matching box body/hurtbox. Enemy spatial/detection/firing behavior still lives on the behavior components. Runtime configuration is not saved.
 
 ## Verification
 
@@ -53,5 +55,5 @@ Each actor has exactly one configuration owner. Enemy motor settings are configu
 ## Wiring
 
 - Player: `Assets/Core/Player/Player.prefab`; [health/state](../Player/Core/README.md) and [energy/survival](../Player/Survival/README.md) implementations remain player-owned.
-- Combat actor/projectile prefabs: `Assets/Combat/`. Movement assets alongside them: `ChaserMovementData.asset`, shared `ProjectileEnemyMovementData.asset` (SingleShot/SpreadShot/ParallellShot), and `StationaryMovementData.asset` (WedgeBowEnemy).
+- Combat actor/projectile prefabs: `Assets/Combat/`. Movement assets alongside them: `ChaserMovementData.asset`, shared `ProjectileEnemyMovementData.asset` (SingleShot/SpreadShot/ParallellShot), and `BasicBowEnemyData.asset` / `FlankBowEnemyData.asset` (shared tactical controller, flanking disabled/enabled respectively). `StationaryMovementData.asset` remains available for stationary actors. The wedge enemy uses its own `EnemyWedgeBow.asset`, leaving player weapon balance separate.
 - Weapon assets: `Assets/Resources/Items/`.

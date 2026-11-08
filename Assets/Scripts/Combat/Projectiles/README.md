@@ -13,5 +13,5 @@ Faction-independent projectiles shared by weapons, pattern-firing enemies, and t
 
 - Prefabs live in `Assets/Combat/`; they need `Projectile`, `Rigidbody2D`, `SpriteRenderer`, and a `ContactHitbox` on an active child or the root to damage targets.
 - Damage/faction come from the attacker at fire time, not the projectile prefab. The same prefab can serve multiple factions.
-- Spawn/orientation: `ProjectileEmitter`. Speed, lifespan, obstacle mask, and flight lifecycle: `Projectile`.
+- Spawn/orientation: `ProjectileEmitter`. Base speed, lifespan, obstacle mask, and flight lifecycle: `Projectile`. The emitter's per-shot speed multiplier is supplied by `RangedWeaponItem.ProjectileSpeedMultiplier` for shared weapon wielders; pooling never changes the prefab's base speed.
 - Trigger damage and knockback: [Damage](../Damage/README.md). Pool implementation: `Assets/Scripts/Base Systems/ObjectPooling.cs`.

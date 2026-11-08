@@ -40,6 +40,7 @@ Bird/fish capture → PlayerCaptureLogs → CaptureLog → journal
 
 - Inventory writes `Application.persistentDataPath/InventoryData.json`, independently of player save slots. It loads that file only when `_newInventoryOnLoad` is false; otherwise starts fresh.
 - Adds, ordinary removals, and swaps save immediately. `TryRemoveActiveItem` currently changes contents without saving. Selected slot is not saved.
+- `BeginTemporaryLoadout(item)` replaces slots/selection in memory and returns an idempotent restoration action. Only one scope may be active; restore it on scene cleanup. Saves are suppressed during this scope and in transient scenes. TargetRange uses it for a practice bow without touching campaign inventory files.
 - Capture records use normal player persistence under `PlayerLogs`. Their `ResetState()` is currently a no-op; do not assume player reset clears capture history.
 
 Check slot selection against item use/equipped weapon, save/reload per-stack data, and journal history after capture-log restore. Inventory-file persistence and player-log persistence need separate checks.

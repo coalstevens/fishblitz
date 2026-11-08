@@ -14,9 +14,10 @@ public class Narrator : MonoBehaviour
     [SerializeField] private GameObject _messagePrefab;
     [SerializeField] private float _messageDurationSecs = 5f;
     [SerializeField] private float _fadeRateAlphaPerFrame = 0.005f;
-    [SerializeField] private float _bottomPadding = 1.5f;
-    [SerializeField] private float _sidePadding = 0.5f;
-    [SerializeField] private float _lineSpacing = 0.2f;
+    [Header("Layout (canvas-local pixels)")]
+    [SerializeField] private float _bottomPadding = 75f;
+    [SerializeField] private float _sidePadding = 20f;
+    [SerializeField] private float _lineSpacing = 20f;
     [SerializeField] private float _postMessageDelaySeconds = 2f;
     [SerializeField] private bool _postTestMessage = false;
     [SerializeField] private float _testMessageIntervalSecs = 5f;
@@ -96,15 +97,15 @@ public class Narrator : MonoBehaviour
         // move existing messages up, if any
         for (int i = 0; i < _postedMessages.Count; i++)
         {
-            var _pos = _postedMessages[i].transform.position;
-            _pos.y += _lineSpacing;
-            _postedMessages[i].transform.position = _pos;
+            var rect = (RectTransform)_postedMessages[i].transform;
+            rect.anchoredPosition += Vector2.up * _lineSpacing;
         }
         // create and position new message object
-        var _newMessagePosition = _narratorMessageContainer.position;
-        _newMessagePosition.y += _bottomPadding;
-        _newMessagePosition.x += _sidePadding;
-        var _newMessageObj = Instantiate(_messagePrefab, _newMessagePosition, Quaternion.identity, _narratorMessageContainer);
+        var _newMessageObj = Instantiate(_messagePrefab, _narratorMessageContainer, false);
+        var messageRect = (RectTransform)_newMessageObj.transform;
+        messageRect.anchorMin = Vector2.zero;
+        messageRect.anchorMax = Vector2.zero;
+        messageRect.anchoredPosition = new Vector2(_sidePadding, _bottomPadding);
         var _newMessage = _newMessageObj.GetComponent<PixelCanvasTextRenderer>();
         _newMessage.Text = message;
 

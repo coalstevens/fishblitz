@@ -1,0 +1,48 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ed787cf69099416c951492f1a37eb5bd, type: 3}
+  m_Name: FlankBowEnemyData
+  m_EditorClassIdentifier: Assembly-CSharp::WedgeBowEnemyData
+  Motor:
+    DriveForce: 12
+    BrakingForce: 10
+    VelocityGain: 8
+  MoveSpeed: 2.8
+  MinimumRange: 4
+  PreferredRange: 14
+  MaximumRange: 22
+  LeashRadius: 80
+  ArrivalDistance: 0.3
+  PositionCommitment: 1.2
+  MoveTimeout: 45
+  DecisionInterval: 0.5
+  MaximumConsecutiveRetreats: 2
+  DrawTime: 0.8
+  AimCommitTime: 0.25
+  AimDegreesPerSecond: 100
+  RecoveryTime: 0.9
+  CoverGraceTime: 1.8
+  MemoryTime: 12
+  StationarySpeed: 0.15
+  EnableFlanking: 1
+  FlankDirection: {x: -1, y: 0}
+  FlankDistance: 6
+  FlankDetourDistance: 12
+  ReservationSeparation: 1.5
+  PreferredCrossfireAngle: 55
+  MaximumSimultaneousFlankers: 1
+  MovementObstacles:
+    serializedVersion: 2
+    m_Bits: 6554624
+  ShotObstacles:
+    serializedVersion: 2
+    m_Bits: 4195328

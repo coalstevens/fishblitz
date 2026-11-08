@@ -16,6 +16,11 @@ public class PlayerAimProvider : MonoBehaviour, IAimProvider
     private PlayerCarry _playerCarry;
     private PlayerWheelBarrow _playerWheelBarrow;
     private PlayerState _stateController;
+    private bool _requiresRelease;
+
+    private bool HandsOccupied =>
+        (_playerCarry != null && _playerCarry.IsCarrying.Value)
+        || (_playerWheelBarrow != null && _playerWheelBarrow.IsHoldingWheelBarrow.Value);
 
     public bool WantsToAttack
     {
@@ -46,13 +51,18 @@ public class PlayerAimProvider : MonoBehaviour, IAimProvider
             if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
                 return false;
 
-            if (_playerCarry != null && _playerCarry.IsCarrying.Value)
+            if (HandsOccupied)
+            {
+                _requiresRelease = true;
+                return false;
+            }
+
+            if (_requiresRelease)
                 return false;
 
-            if (_playerWheelBarrow != null && _playerWheelBarrow.IsHoldingWheelBarrow.Value)
-                return false;
-
-            if (_stateController != null && !_stateController.CanUseItem())
+            // BowCharging blocks starting other items, not continuing this bow.
+            if (_stateController != null && !_stateController.IsBowCharging()
+                && !_stateController.CanUseItem())
                 return false;
 
             return true;
@@ -69,6 +79,33 @@ public class PlayerAimProvider : MonoBehaviour, IAimProvider
 
         if (_playerInput != null)
             _useItemAction = _playerInput.actions["UseItem"];
+    }
+
+    private void OnEnable()
+    {
+        _requiresRelease = HandsOccupied;
+        if (_useItemAction == null) return;
+        _useItemAction.started += OnUseStarted;
+        _useItemAction.canceled += OnUseCanceled;
+    }
+
+    private void OnDisable()
+    {
+        if (_useItemAction == null) return;
+        _useItemAction.started -= OnUseStarted;
+        _useItemAction.canceled -= OnUseCanceled;
+    }
+
+    private void OnUseStarted(InputAction.CallbackContext context)
+    {
+        // Input callbacks precede UseItemInput.Update's putdown. Remember that
+        // this press began with full hands even if it puts down the last item.
+        _requiresRelease = HandsOccupied;
+    }
+
+    private void OnUseCanceled(InputAction.CallbackContext context)
+    {
+        _requiresRelease = false;
     }
 
     public bool TryGetAimPoint(out Vector2 worldPoint)

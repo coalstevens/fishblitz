@@ -17,8 +17,9 @@ GameObject:
   - component: {fileID: 6536654321060335105}
   - component: {fileID: 4409528122815797737}
   - component: {fileID: 8800000000000000001}
+  - component: {fileID: 8800000000000000002}
   m_Layer: 26
-  m_Name: Chaser
+  m_Name: FlyingChaserEnemy
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -46,7 +47,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 0.5, y: 0.5, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1224344873384233460}
@@ -66,17 +67,18 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FlyingChaser
   _movementData: {fileID: 11400000, guid: 5db9200ab73047d89513dd6c13981a1b, type: 2}
+  _contactHitbox: {fileID: 9086523122328841305}
   _wanderRingDistance: 3
   _wanderRingRadius: 2
   _wanderForceUpdateInterval: 1
-  _viewRadius: 8
+  _memoryTime: 12
+  _arrivalDistance: 0.35
   _obstacleLayers:
     serializedVersion: 2
     m_Bits: 4195328
-  _circleCastRadius: 0.5
+  _circleCastRadius: 0.25
   _circleCastRange: 2
   _avoidanceWeight: 5
-  _detectionInterval: 0.5
   _logger:
     _info: 1
     _verbose: 0
@@ -158,12 +160,12 @@ SpriteRenderer:
   m_SortingLayer: 4
   m_SortingOrder: 0
   m_MaskInteraction: 0
-  m_Sprite: {fileID: -7981129442552000619, guid: 90762f129c37a41e6af4f4240258220d, type: 3}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Sprite: {fileID: 7482667652216324306, guid: 311925a002f4447b3a28927169b83ea6, type: 3}
+  m_Color: {r: 1, g: 0.65, b: 0.15, a: 1}
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 0
-  m_Size: {x: 0.46875, y: 0.4375}
+  m_Size: {x: 1, y: 1}
   m_AdaptiveModeThreshold: 0.5
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
@@ -186,8 +188,8 @@ MonoBehaviour:
   _lowOffset: 0
   _highOffset: 0
   _birdOffset: 75
---- !u!58 &7942406753556423541
-CircleCollider2D:
+--- !u!61 &7942406753556423541
+BoxCollider2D:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -199,7 +201,7 @@ CircleCollider2D:
   m_Material: {fileID: 0}
   m_IncludeLayers:
     serializedVersion: 2
-    m_Bits: 0
+    m_Bits: 1024
   m_ExcludeLayers:
     serializedVersion: 2
     m_Bits: 0
@@ -221,7 +223,8 @@ CircleCollider2D:
   m_CompositeOperation: 0
   m_CompositeOrder: 0
   m_Offset: {x: 0, y: 0}
-  m_Radius: 0.140625
+  m_Size: {x: 1, y: 1}
+  m_EdgeRadius: 0
 --- !u!114 &6536654321060335105
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -273,8 +276,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 6633167924462954675}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!58 &9170651293676655561
-CircleCollider2D:
+--- !u!61 &9170651293676655561
+BoxCollider2D:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -308,7 +311,8 @@ CircleCollider2D:
   m_CompositeOperation: 0
   m_CompositeOrder: 0
   m_Offset: {x: 0, y: 0}
-  m_Radius: 0.140625
+  m_Size: {x: 1, y: 1}
+  m_EdgeRadius: 0
 --- !u!114 &8850248974255148065
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -374,8 +378,8 @@ MonoBehaviour:
     _verbose: 0
     _prefix: 
     _color: green
---- !u!58 &6391015874587491608
-CircleCollider2D:
+--- !u!61 &6391015874587491608
+BoxCollider2D:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -409,7 +413,8 @@ CircleCollider2D:
   m_CompositeOperation: 0
   m_CompositeOrder: 0
   m_Offset: {x: 0, y: 0}
-  m_Radius: 0.2
+  m_Size: {x: 1.1, y: 1.1}
+  m_EdgeRadius: 0
 --- !u!114 &4409528122815797737
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -423,4 +428,24 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FactionMember
   _faction: 2
+--- !u!114 &8800000000000000002
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1117322210927235031}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8a52960faad791e921b8f55fedb99e10, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::EnemyAimProvider
+  _detectionRange: 24
+  _trackingRange: 80
+  _retargetInterval: 0.5
+  _obstacleLayers:
+    serializedVersion: 2
+    m_Bits: 4195328
+  _stationaryVelocityThreshold: 0.15
+  _observationInterval: 0.2
 

@@ -22,7 +22,14 @@ Rain, narrator, drying, camera, fish, and spawn-table scene keys remain lookup-o
 4. Resolve scene GUID/name. A nonempty annotated loading destination blocks the build if unresolved, if its runtime name is stale, or if its resolved **asset path** is absent from the actual build list. Empty references remain optional. Lookup-only unresolved/stale references produce warnings, not build failures. References outside the scoped content do not participate.
 5. Build validation is read-only: it does not synchronize, save scenes, or save assets. Scenes opened internally for inspection are closed; the previously active scene is restored.
 
-This is conservative content validation, not runtime reachability analysis. A shared player prefab's configured respawn/sleep destinations still count even if a small test scene rarely exercises them. Fix/include those destinations or use appropriately configured test content rather than silently exempting real loading references. All Resources are similarly conservative; remote Addressables/asset bundles require their own validation or explicit roots.
+This is conservative content validation, not runtime reachability analysis. A shared player prefab's configured respawn/sleep destinations still count even if a small test scene rarely exercises them. All Resources are similarly conservative; remote Addressables/asset bundles require their own validation or explicit roots.
+
+### Explicit standalone scenes
+
+- Bootstrapper's **Standalone Scene** flag blocks `SmoothSceneManager` transitions at runtime, before save/suffix/overlay work. Pending spawn requests from blocked transitions are cleared. Player death/sleep have local fallback behavior; scene-owned death overrides retain priority.
+- Only when the actual build list has **one scene**, containing exactly one active/enabled Bootstrapper with this flag, validation permits resolved, correctly named loading destinations outside the build. Missing/deleted and stale references still block; mixed/multiple Bootstrapper wiring and multi-scene builds retain strict validation. Scene inspection is read-only and restores the active scene.
+- `Assets/Scenes/TargetRange.unity` opts in for the TrainingGrounds build profile. The shared Bootstrapper prefab stays campaign-mode. Inspector inclusion warnings remain conservative/profile-based, even for shared assets used by a standalone scene.
+- This is a scene-transition policy, not dependency stripping: shared configs/prefabs can still be packaged. Any future loader bypassing `SmoothSceneManager` must respect this policy too.
 
 ## Project maintenance and inspector
 
@@ -34,6 +41,8 @@ This is conservative content validation, not runtime reachability analysis. A sh
 
 ## Verification
 
+- TrainingGrounds/TargetRange alone with Standalone Scene enabled: valid omitted SleepMenu/Sawmill/Canyon destinations do not block. Disable the flag or add a second build scene: those destinations must be included again. Deleted/stale destinations still fail in standalone mode.
+- Standalone Play Mode: death/sleep stay local, exits do not load scenes, and scene/player-component saves remain untouched. Campaign behavior remains unchanged with the flag off.
 - A tutorial-only build is not blocked by Rain or spawn-table references to excluded scenes.
 - A stale lookup such as CaveStart remains a warning; repair it through project maintenance, not by adding unrelated scenes.
 - An included LevelChanger pointing to an excluded/deleted scene blocks the build; the same object in unrelated non-Resources content does not.

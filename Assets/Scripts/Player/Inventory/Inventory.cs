@@ -52,6 +52,37 @@ public class Inventory : ScriptableObject
     public delegate void SlotUpdateHandler(Inventory inventory, int slotNumber);
     public event SlotUpdateHandler SlotUpdated;
 
+    private bool _temporaryLoadout;
+
+    /// <summary>Replaces slots in memory only. Invoke the returned action to restore the original slots.</summary>
+    public Action BeginTemporaryLoadout(Item item)
+    {
+        if (_temporaryLoadout)
+            throw new InvalidOperationException("A temporary inventory loadout is already active.");
+        var previous = SlotAssignments;
+        int selected = ActiveItemSlot.Value;
+        _temporaryLoadout = true;
+        SlotAssignments = new Dictionary<int, ItemStack> { [0] = new ItemStack(item, 1) };
+        ActiveItemSlot.Value = 0;
+        NotifyAllSlots();
+        bool restored = false;
+        return () =>
+        {
+            if (restored) return;
+            restored = true;
+            SlotAssignments = previous;
+            ActiveItemSlot.Value = selected;
+            NotifyAllSlots();
+            _temporaryLoadout = false;
+        };
+    }
+
+    private void NotifyAllSlots()
+    {
+        for (int i = 0; i < _totalSlots; i++)
+            SlotUpdated?.Invoke(this, i);
+    }
+
     private string _saveFilePath;
     private int _totalSlots = 10;
     public Dictionary<int, ItemStack> SlotAssignments = new();
@@ -267,6 +298,7 @@ public class Inventory : ScriptableObject
 
     private void SaveInventory()
     {
+        if (_temporaryLoadout || SceneSaveLoadManager.IsCurrentSceneTransient) return;
         InventorySaveData saveData = new InventorySaveData();
         saveData.items = new List<SlotSaveData>();
 

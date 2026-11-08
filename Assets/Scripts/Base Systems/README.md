@@ -18,6 +18,9 @@
 ## Invariants and gotchas
 
 - Runtime scene save/load uses the active scene and `SceneSaveSuffix`. Transient scenes skip scene and player persistence.
+- **Standalone Scene** is a per-scene Bootstrapper override (enabled on `TargetRange`, not the shared prefab). Bootstrapper runs at order -2000, registers the scene as transient before spawning dependencies, and clears pending campaign spawns. Its static scene handle resets on subsystem registration and only applies while that scene is active, even after Bootstrapper destroys itself.
+- Standalone mode blocks all `SmoothSceneManager` transitions; death restores health in place unless a scene-owned death override handles it, and sleep restores energy without the overnight routine. Prefab spawning/configuration is otherwise unchanged: this removes campaign scene requirements, not shared asset dependencies.
+- Transient suppression covers `SceneSaveLoadManager` scene/player-component files, not independent inventory/tutorial/settings persistence. Do not treat standalone mode as a full save-data sandbox.
 - Inspector deletion is editor-only and unavailable during Play Mode, on prefab assets/stages, or in unsaved scenes. Its optional suffix is editor state, not serialized Bootstrapper configuration; blank targets the normal save, a number targets that TWN variant.
 - Deletion has no Undo and does not modify scene objects. The next scene entry without a save uses authored objects; saving loaded objects again would recreate the file.
 - `ClearTWNSaves` separately clears numbered variants for a supplied set of scene names.
@@ -39,6 +42,8 @@
 - `ScaleFactor` is the resolved runtime value; `referenceScale` controls calibration. This policy preserves integer artwork scaling, not full pixel-perfect rendering (camera/transform snapping is separate).
 - Root screen-space UI uses Constant Pixel Size, applying the resolved scale to both CanvasScaler and Canvas in LateUpdate. This prevents resolution-based CanvasScaler settings from overriding pixel scale. Overlay/camera render modes are preserved; nested canvases inherit root scale and world-space UI is untouched.
 - Wiring: HUD and Narrator scenes, title/sleep menus, and the player prefab's screen-space HUD/menu/dialogue canvases. Standalone menus without a gameplay camera use `DisplayPixelScale.ResolveCurrentDisplay()` defaults; gameplay canvases prefer the camera's calibration and retry camera lookup after additive loads.
+- Narrator messages: `Narrator` owns queue/lifetime/stacking; `PixelCanvasTextRenderer` renders the same pixel font as the HUD. `Assets/Scenes/Narrator.unity` uses reference PPU 32 and **unit-scale message container/prefab**, so the root canvas applies pixel scaling exactly once (no extra container magnification). Spawn/stack positions use RectTransform anchors in canvas-local pixels, not world/screen positions. Scene padding is 20 left / 75 bottom, with 20-pixel message spacing; these scale with the HUD.
+- Verification: post two Narrator messages alongside player HUD text; compare glyph pixel size and stacking. Resize the Game View/window and change display scale: narrator text, margins and line spacing should follow the same root scale without a second multiplier or drifting existing messages. Queue/fade timing remains unscaled and unchanged.
 - WebGL verification: fresh page load → player tracking; resize/fullscreen → correct viewport and bounded follow, no unsupported-display exceptions. Replace the player → tracking reacquires. Viewport larger than arena → centered axis without jitter. Desktop display-scale behavior should remain unchanged.
 - Higher density displays can show less world/UI layout space at the same window resolution. No player override yet.
 

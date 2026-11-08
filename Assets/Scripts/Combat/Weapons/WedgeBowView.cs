@@ -14,6 +14,7 @@ public class WedgeBowView : MonoBehaviour
     private MeshFilter _meshFilter;
     private MeshRenderer _meshRenderer;
     private Mesh _wedgeMesh;
+    private readonly System.Collections.Generic.List<Material> _materials = new();
 
     private void Awake()
     {
@@ -46,7 +47,8 @@ public class WedgeBowView : MonoBehaviour
         mat.SetInt("_ZWrite", 0);
         mat.EnableKeyword("_ALPHABLEND_ON");
         mat.renderQueue = 3000;
-        _meshRenderer.material = mat;
+        _meshRenderer.sharedMaterial = mat;
+        _materials.Add(mat);
 
         // Create edge lines
         GameObject leftEdge = new GameObject("EdgeLeft");
@@ -75,7 +77,8 @@ public class WedgeBowView : MonoBehaviour
         mat.SetInt("_ZWrite", 0);
         mat.EnableKeyword("_ALPHABLEND_ON");
         mat.renderQueue = 3000;
-        lr.material = mat;
+        lr.sharedMaterial = mat;
+        _materials.Add(mat);
     }
 
     public void ShowWedge()
@@ -92,10 +95,21 @@ public class WedgeBowView : MonoBehaviour
 
     public void SetAim(Vector2 worldPoint)
     {
-        if (_rotationPivot == null) return;
-        Vector2 direction = worldPoint - (Vector2)_rotationPivot.position;
+        Vector2 origin = _rotationPivot != null ? (Vector2)_rotationPivot.position : (Vector2)transform.position;
+        Vector2 direction = worldPoint - origin;
         float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
-        _rotationPivot.localEulerAngles = new Vector3(0f, 0f, angle);
+        if (_rotationPivot != null)
+            _rotationPivot.rotation = Quaternion.Euler(0f, 0f, angle);
+        if (_wedgeRoot != null)
+            _wedgeRoot.transform.rotation = Quaternion.Euler(0f, 0f, angle);
+    }
+
+    private void OnDestroy()
+    {
+        if (_wedgeMesh != null)
+            Destroy(_wedgeMesh);
+        foreach (Material material in _materials)
+            Destroy(material);
     }
 
     public void UpdateWedge(float currentAngleDegrees)
