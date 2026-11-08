@@ -41,6 +41,10 @@ public class DynamicPixelPerfectCamera : MonoBehaviour
 
     private void LateUpdate()
     {
+        // Bootstrap/scene loading may create or replace the player after Start.
+        if (_tracked == null)
+            _tracked = GameObject.FindGameObjectWithTag("Player")?.transform;
+
         if (_tracked != null)
         {
             Vector3 targetPos = new Vector3(_tracked.position.x, _tracked.position.y, transform.position.z);
@@ -51,8 +55,12 @@ public class DynamicPixelPerfectCamera : MonoBehaviour
                 float vertExtent = _camera.orthographicSize;
                 float horzExtent = vertExtent * _camera.aspect;
 
-                targetPos.x = Mathf.Clamp(targetPos.x, b.min.x + horzExtent, b.max.x - horzExtent);
-                targetPos.y = Mathf.Clamp(targetPos.y, b.min.y + vertExtent, b.max.y - vertExtent);
+                // A large browser canvas can show more than the entire world on an axis.
+                // Center that axis rather than passing inverted limits to Mathf.Clamp.
+                targetPos.x = b.size.x <= horzExtent * 2f ? b.center.x
+                    : Mathf.Clamp(targetPos.x, b.min.x + horzExtent, b.max.x - horzExtent);
+                targetPos.y = b.size.y <= vertExtent * 2f ? b.center.y
+                    : Mathf.Clamp(targetPos.y, b.min.y + vertExtent, b.max.y - vertExtent);
             }
 
             transform.position = targetPos;

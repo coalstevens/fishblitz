@@ -6,13 +6,19 @@ internal static class DisplayPixelScale
     internal static int ResolveCurrentDisplay(float referenceDpi = 122f,
         int referenceHeight = 1440, int referenceScale = 2, int maximumScale = 8)
     {
+        float dpi = 0f;
+        int height = 0;
+#if UNITY_EDITOR || UNITY_STANDALONE
+        // This API is only supported in the Editor and desktop standalone players.
         DisplayInfo display = Screen.mainWindowDisplayInfo;
-        float dpi = display.physicalDpi;
-        // Screen.dpi can describe the wrong monitor on desktop.
-        if (Application.isMobilePlatform && !HasUsableDpi(dpi))
-            dpi = Screen.dpi;
-
-        int height = display.height > 0 ? display.height : Screen.currentResolution.height;
+        dpi = display.physicalDpi;
+        height = display.height > 0 ? display.height : Screen.currentResolution.height;
+#elif !UNITY_WEBGL
+        dpi = Screen.dpi;
+        height = Screen.currentResolution.height;
+#endif
+        // WebGL has no reliable physical-display metrics. Keep the reference scale;
+        // using canvas height here would make resizing change artwork/UI scale.
         return Resolve(dpi, height, referenceDpi, referenceHeight, referenceScale, maximumScale);
     }
 
