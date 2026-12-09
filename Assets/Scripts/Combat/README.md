@@ -17,7 +17,7 @@ ContactHitbox → Hurtbox → IDamageable (PlayerHealth / EnemyHealth)
 - [Weapons](Weapons/README.md): aim/input adapters, charging, weapon data, reloads, and weapon UI.
 - [Projectiles](Projectiles/README.md): pooled spawning, flight, and return lifecycle.
 - [Damage](Damage/README.md): hit detection, damage payloads, defensive colliders, and knockback.
-- [Cover](Cover/README.md): directional low-cover protection for crouched players, TargetRange playtest wiring, and temporary cover / enemy counterplay TODOs.
+- [Arena obstacles](Cover/README.md): physical low obstacles and projectile/navigation rules; crouch-based cover protection has been removed.
 - [Enemies](Enemies/README.md): movement, firing patterns, enemy health, and traps.
 - [Combat simulation](Simulation/README.md): standalone TargetRange five-level arena, random cover/enemies, death retries, and win loop.
 

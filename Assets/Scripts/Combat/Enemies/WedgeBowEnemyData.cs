@@ -20,11 +20,10 @@ public class WedgeBowEnemyData : ScriptableObject
     [Min(0.05f)] public float AimCommitTime = 0.25f;
     [Min(1f)] public float AimDegreesPerSecond = 100f;
     [Min(0.1f)] public float RecoveryTime = 0.9f;
-    [Min(0.1f)] public float CoverGraceTime = 1.8f;
     [Min(0.1f)] public float MemoryTime = 3f;
     [Min(0.01f)] public float StationarySpeed = 0.15f;
     [Header("Group pressure")]
-    [Tooltip("Reposition around cover and seek crossfire angles. Disable for basic archers.")]
+    [Tooltip("Reposition to the target's far side and seek crossfire angles. Disable for basic archers.")]
     public bool EnableFlanking = true;
     [Tooltip("World-space direction of the side to occupy relative to the observed target. TargetRange uses left.")]
     public Vector2 FlankDirection = Vector2.left;

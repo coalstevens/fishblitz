@@ -88,7 +88,7 @@ public class ContactHitbox : MonoBehaviour
         if (!damage.IsValid)
             return;
 
-        if (_projectile != null && !_projectile.CanHitTarget(other))
+        if (_projectile != null && !_projectile.CanHitTarget())
             return;
 
         _logger.Info($"Dealt {damage.Amount} damage to {other.name}");

@@ -20,7 +20,7 @@ Players and AI share a charging/firing runtime, with different aim and attack-in
 - `WeaponWielder.Awake` uses a default weapon only if no explicit `SetWeapon` call has occurred. An explicit null assignment must suppress the fallback too, regardless of binder/Awake initialization order.
 - AI examples: `Assets/Combat/BasicBowEnemy.prefab` and `Assets/Combat/FlankBowEnemy.prefab`, with its own `Assets/Combat/EnemyWedgeBow.asset`, `EnemyAimProvider`, tactical controller, and red `WedgeBowView` draw telegraph. See [enemy tactics](../Enemies/README.md#wedge-bow-tactical-opponent). The view rotates its wedge even without a bow pivot and destroys its runtime mesh/materials on teardown.
 - Weapon assets live in `Assets/Resources/Items/`. The runtime currently equips `WedgeBow`, not arbitrary `RangedWeaponItem` subclasses.
-- Only the player's wielder should enable `_controlsPlayerState`; it allows charge transitions into/out of `BowCharging`. Starting any player bow charge leaves Crouched, including movement-enabled bows; `PlayerCrouch` rejects re-crouching during charging so attacks cannot retain cover protection.
+- Only the player's wielder should enable `_controlsPlayerState`; it allows charge transitions into/out of `BowCharging`. Starting any player bow charge leaves Crouched, including movement-enabled bows; `PlayerCrouch` rejects re-crouching during charging to keep attack posture consistent. Crouch no longer grants cover protection.
 
 ## Where to change things
 

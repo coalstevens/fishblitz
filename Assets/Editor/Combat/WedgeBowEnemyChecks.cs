@@ -20,11 +20,11 @@ public static class WedgeBowEnemyChecks
         UnityEngine.Random.State random = UnityEngine.Random.state;
         try
         {
-            CheckGeometry(scene, cleanups);
+            CheckGeometry(scene);
             CheckPerceptionAndControl(scene, cleanups);
             CheckArchetypes(scene, cleanups);
             CheckBasicPursuit(scene, cleanups);
-            Debug.Log("Wedge bow AI checks passed: cover geometry, body-clear routes, leash, perception/memory, release gate, recovery, coordination cleanup.");
+            Debug.Log("Wedge bow AI checks passed: obstacle geometry, body-clear routes, leash, perception/memory, release gate, recovery, coordination cleanup.");
         }
         finally
         {
@@ -35,21 +35,13 @@ public static class WedgeBowEnemyChecks
         }
     }
 
-    private static void CheckGeometry(Scene scene, List<Action> cleanups)
+    private static void CheckGeometry(Scene scene)
     {
         GameObject coverObject = Create(scene, "Cover", Vector2.zero);
         coverObject.layer = LayerMask.NameToLayer("LowObstacle");
         BoxCollider2D collider = coverObject.AddComponent<BoxCollider2D>();
         collider.size = new Vector2(1f, 2f);
-        CoverObject cover = coverObject.AddComponent<CoverObject>();
-        Invoke(cover, "Awake");
-        Invoke(cover, "OnEnable");
-        cleanups.Add(() => Invoke(cover, "OnDisable"));
         Physics2D.SyncTransforms();
-        PhysicsScene2D physics = scene.GetPhysicsScene2D();
-        Vector2 target = new Vector2(0.7f, 0f);
-        Require(CoverObject.IsProtected(physics, new Vector2(-4f, 0f), target, target), "Cover must protect the crossed angle.");
-        Require(!CoverObject.IsProtected(physics, new Vector2(0.7f, 4f), target, target), "Flanked cover must not protect.");
 
         GameObject actor = Create(scene, "Navigation body", new Vector2(-4f, 0f));
         actor.AddComponent<Rigidbody2D>().gravityScale = 0f;
@@ -92,8 +84,6 @@ public static class WedgeBowEnemyChecks
         }
         Require(previous.x <= flankTarget.x - 4.8f, "Flank destination must be behind the player on the left.");
         coverObject.SetActive(false);
-        Invoke(cover, "OnDisable");
-        Require(!CoverObject.IsProtected(physics, new Vector2(-4f, 0f), target, target), "Disabled cover must stop protecting.");
         actor.SetActive(false);
     }
 
@@ -155,12 +145,12 @@ public static class WedgeBowEnemyChecks
 
     private static void CheckArchetypes(Scene scene, List<Action> cleanups)
     {
-        // Same protected target and ready decision: only the flank archetype should move.
+        // Same visible target and ready decision: only the flank archetype should move.
         foreach (string name in new[] { "BasicBowEnemy", "FlankBowEnemy" })
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Combat/{name}.prefab");
             Require(prefab != null, $"{name} prefab must exist.");
-            var actor = Object.Instantiate(prefab, new Vector3(36f, 0f, 0f), Quaternion.identity);
+            var actor = Object.Instantiate(prefab, new Vector3(48f, 0f, 0f), Quaternion.identity);
             SceneManager.MoveGameObjectToScene(actor, scene);
             var aim = actor.GetComponent<EnemyAimProvider>();
             var controller = actor.GetComponent<WedgeBowEnemyController>();
@@ -175,25 +165,19 @@ public static class WedgeBowEnemyChecks
             GameObject coverObject = Create(scene, "Archetype cover", new Vector2(40f, 0f));
             coverObject.layer = LayerMask.NameToLayer("LowObstacle");
             coverObject.AddComponent<BoxCollider2D>().size = new Vector2(1f, 2f);
-            var cover = coverObject.AddComponent<CoverObject>();
-            Invoke(cover, "Awake");
-            Invoke(cover, "OnEnable");
-            cleanups.Add(() => Invoke(cover, "OnDisable"));
             Set(aim, "_hasLineOfSight", true);
             Set(aim, "_observedPosition", new Vector2(40.7f, 0f));
             Set(aim, "_lastSeenTime", Time.time);
-            Set(controller, "_coverSince", Time.time - 10f);
             Set(controller, "_recoverUntil", Time.time - 1f);
             Set(controller, "_nextDecision", Time.time - 1f);
             Physics2D.SyncTransforms();
             Invoke(controller, "Update");
             bool flank = name == "FlankBowEnemy";
             Require(controller.CanFlank == flank && controller.IsFlanking == flank,
-                $"{name} must {(flank ? "reposition around" : "hold pressure against")} cover.");
+                $"{name} must {(flank ? "cross to the target's far side" : "hold firing pressure")} without cover protection.");
             actor.SetActive(false);
             Invoke(controller, "OnDisable");
             coverObject.SetActive(false);
-            Invoke(cover, "OnDisable");
         }
     }
 

@@ -11,9 +11,6 @@ public class PlayerHealth : MonoBehaviour, IDamageable
     [SerializeField] private float _flashDuration = 0.1f;
     [SerializeField] private Color _invulnerabilityTint = new(0.65f, 0.95f, 1f, 1f);
 
-    [Tooltip("Opacity multiplier while crouched in cover from all visible targeting archers.")]
-    [SerializeField, Range(0f, 1f)] private float _coverOpacity = 0.75f;
-
     [Header("Death Respawn")]
     [SerializeField, RequireSceneInBuild] private SceneReference _respawnScene;
     [SerializeField] private Vector3 _respawnPosition = Vector3.zero;
@@ -24,7 +21,6 @@ public class PlayerHealth : MonoBehaviour, IDamageable
     private PlayerCarry _playerCarry;
     private PlayerWheelBarrow _playerWheelBarrow;
     private PlayerAnimatorController _animatorController;
-    private PlayerCrouch _crouch;
     private PlayerMovement _movement;
     private bool _hasDied;
     private bool _processingHit;
@@ -65,7 +61,6 @@ public class PlayerHealth : MonoBehaviour, IDamageable
         _playerCarry = GetComponent<PlayerCarry>();
         _playerWheelBarrow = GetComponent<PlayerWheelBarrow>();
         _animatorController = GetComponentInChildren<PlayerAnimatorController>();
-        TryGetComponent(out _crouch);
         TryGetComponent(out _movement);
     }
 
@@ -176,8 +171,7 @@ public class PlayerHealth : MonoBehaviour, IDamageable
         // Dive and hit-earned protection share cyan; arena announcements stay untinted.
         bool showTint = !_hasDied && ((_hitInvulnerability && IsInvulnerable.Value)
             || (_movement != null && _movement.IsDiving));
-        bool showCover = !_hasDied && _crouch != null && _crouch.HasCoverProtection;
-        GameObject sprite = (showTint || showCover) && _animatorController != null
+        GameObject sprite = showTint && _animatorController != null
             ? _animatorController.ActiveSprite : null;
         if (sprite != _tintedSprite)
             RestoreSpriteColors();
@@ -194,8 +188,6 @@ public class PlayerHealth : MonoBehaviour, IDamageable
         }
 
         Color tint = showTint ? (_damageFlashRed ? Color.red : _invulnerabilityTint) : Color.white;
-        if (showCover)
-            tint.a *= _coverOpacity;
         for (int i = 0; i < _tintedRenderers.Length; i++)
             if (_tintedRenderers[i] != null)
                 _tintedRenderers[i].color = _preTintColors[i] * tint;

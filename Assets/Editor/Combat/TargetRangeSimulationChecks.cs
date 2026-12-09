@@ -107,7 +107,8 @@ public static class TargetRangeSimulationChecks
             Require(chaserHurtbox.isTrigger && chaserHurtbox.size == chaserBody.size
                 && chaserHitbox.isTrigger && chaserHitbox.size.x > chaserBody.size.x,
                 "Half-size chaser must retain a matching hurtbox and slightly wider contact attack trigger.");
-            Require(cover.GetComponent<CoverObject>() != null, "Cover prefab must protect crouched players.");
+            Require(cover.GetComponent<Collider2D>() != null && !cover.GetComponent<Collider2D>().isTrigger,
+                "Arena obstacles must retain their solid movement-blocking footprint.");
             Require(logCount > 0 && log.GetComponent<GenericWeightyObject>() != null
                 && log.GetComponent<GenericWeightyObject>().PrefabId == "Dry Log"
                 && log.GetComponent<CircleCollider2D>() != null
@@ -184,6 +185,7 @@ public static class TargetRangeSimulationChecks
             owner.SetActive(false);
             CheckCombatBars(player, bow, fastBow, owner.transform);
             CheckPlayerDamageTint(player, owner.transform);
+            CheckCrouchDamageEligibility(player);
             CheckPlayerDive(player, owner.transform);
             CheckTrainingCarryOverride(player, owner.transform,
                 data.FindProperty("_playerCarryCapacity").intValue,
@@ -674,6 +676,31 @@ public static class TargetRangeSimulationChecks
             Require(state.Current.Value == PlayerStates.Idle && (float)Get(movement, "_diveRemaining") == 0f
                 && (float)Get(movement, "_nextDiveTime") == 0f && health.IsInvulnerable.Value,
                 "Encounter reset must clear dive and cooldown without clearing scene-granted protection.");
+        }
+        finally { UnityEngine.Object.DestroyImmediate(player); }
+    }
+
+    private static void CheckCrouchDamageEligibility(GameObject prefab)
+    {
+        var player = UnityEngine.Object.Instantiate(prefab);
+        try
+        {
+            var health = player.GetComponentInChildren<PlayerHealth>(true);
+            var movement = health.GetComponent<PlayerMovement>();
+            var state = health.GetComponent<PlayerState>();
+            Set(health, "_movement", movement);
+            Set(movement, "_stateController", state);
+            health.CurrentHealth.Value = 10f;
+            health.IsInvulnerable.Value = false;
+            state.TransitionTo(PlayerStates.Crouched);
+            Require(health.IsVulnerable, "Crouching must not grant damage or projectile protection.");
+            state.TransitionTo(PlayerStates.Diving);
+            Require(!health.IsVulnerable, "Removing cover must preserve dive invulnerability.");
+            state.TransitionTo(PlayerStates.Idle);
+            Require(health.IsVulnerable, "Finishing a dive must restore ordinary damage eligibility.");
+            health.IsInvulnerable.Value = true;
+            state.TransitionTo(PlayerStates.Crouched);
+            Require(!health.IsVulnerable, "Post-hit/scene invulnerability must remain independent of posture.");
         }
         finally { UnityEngine.Object.DestroyImmediate(player); }
     }

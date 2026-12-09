@@ -33,11 +33,9 @@ public class WedgeBowEnemyController : MonoBehaviour, IAIWeaponControl
     private float _nextDecision;
     private float _nextGroupMove;
     private float _recoverUntil;
-    private float _coverSince = float.PositiveInfinity;
     private float _lockedSince;
     private float _progressSince;
     private bool _aimLocked;
-    private bool _coverProtected;
     private int _retreats;
     private int _routeIndex;
     private MoveReason _moveReason;
@@ -76,7 +74,6 @@ public class WedgeBowEnemyController : MonoBehaviour, IAIWeaponControl
         _aim.SetTacticalControl(true);
         _weapon.ShotFired += OnShotFired;
         _retreats = 0;
-        _coverSince = float.PositiveInfinity;
         _recoverUntil = Time.time + Random.Range(0.15f, 0.65f);
         _nextDecision = _recoverUntil;
         _nextGroupMove = Time.time + Random.Range(2f, 3f);
@@ -102,15 +99,6 @@ public class WedgeBowEnemyController : MonoBehaviour, IAIWeaponControl
         bool remembered = HasMemory;
         Vector2 observed = _aim.LastSeenPosition;
         float distance = Vector2.Distance(_body.position, observed);
-        _coverProtected = visible && ProtectedFrom(_weapon.FirePoint.position, observed);
-        if (_coverProtected)
-        {
-            if (float.IsPositiveInfinity(_coverSince))
-                _coverSince = Time.time;
-        }
-        else
-            _coverSince = float.PositiveInfinity;
-
         _aim.SetAttackIntent(default, false);
         if (State == CombatState.Reposition)
         {
@@ -181,10 +169,9 @@ public class WedgeBowEnemyController : MonoBehaviour, IAIWeaponControl
                 }
                 // Flankers cross to the far side even when their current shot is unobstructed.
                 bool wrongSide = Vector2.Dot(_body.position - observed, FlankDirection) < _data.FlankDistance * 0.7f;
-                bool coverPressure = _coverProtected && Time.time >= _coverSince + _data.CoverGraceTime;
                 bool crowdedAngle = Time.time >= _nextGroupMove && EnemyPositionCoordinator.PositionPenalty(this,
                     _body.position, observed, _data.ReservationSeparation, _data.PreferredCrossfireAngle) > 2.5f;
-                if (CanFlank && (wrongSide || coverPressure || crowdedAngle)
+                if (CanFlank && (wrongSide || crowdedAngle)
                     && EnemyPositionCoordinator.CanFlank(this, _data.MaximumSimultaneousFlankers)
                     && TryMove(MoveReason.Flank))
                 {
@@ -287,17 +274,12 @@ public class WedgeBowEnemyController : MonoBehaviour, IAIWeaponControl
             score -= (_data.MinimumRange - distance) * 3f;
         if (ShotBlocked(position, target))
             score -= 18f;
-        else if (ProtectedFrom(position, target))
-            score -= 12f;
         if (_moveReason == MoveReason.Retreat)
             score += Mathf.Min(distance, _data.PreferredRange) * 2f;
         score -= EnemyPositionCoordinator.PositionPenalty(this, position, target,
             _data.ReservationSeparation, _data.PreferredCrossfireAngle);
         return score;
     }
-
-    private bool ProtectedFrom(Vector2 origin, Vector2 target)
-        => CoverObject.IsProtected(_scene, origin, target, target);
 
     private bool ShotBlocked(Vector2 origin, Vector2 target)
     {
@@ -342,7 +324,7 @@ public class WedgeBowEnemyController : MonoBehaviour, IAIWeaponControl
         Gizmos.DrawWireSphere(_home, _data.LeashRadius);
         Gizmos.color = Color.yellow;
         Gizmos.DrawWireSphere(_body.position, _data.MinimumRange);
-        Gizmos.color = _coverProtected ? Color.green : Color.red;
+        Gizmos.color = Color.red;
         Gizmos.DrawLine(_weapon.FirePoint.position, _aim.LastSeenPosition);
         Gizmos.DrawWireSphere(_aim.LastSeenPosition, 0.2f);
         Gizmos.color = Color.cyan;

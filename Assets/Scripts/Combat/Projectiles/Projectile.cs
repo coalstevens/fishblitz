@@ -22,10 +22,8 @@ public class Projectile : MonoBehaviour
 
     private Rigidbody2D _rb;
     private ContactHitbox _hitbox;
-    private Collider2D _hitCollider;
     private SpriteRenderer _spriteRenderer;
     private Vector2 _previousPosition;
-    private Vector2 _shotOrigin;
     private Coroutine _lifespanTimeoutCoroutine;
     private bool _isFlying;
     private bool _waitingForLanding;
@@ -41,7 +39,6 @@ public class Projectile : MonoBehaviour
 
         if (_hitbox != null)
         {
-            _hitCollider = _hitbox.GetComponent<Collider2D>();
             _hitbox.OnHit += OnHitTarget;
         }
 
@@ -72,7 +69,6 @@ public class Projectile : MonoBehaviour
         _rb.position = transform.position;
         _rb.angularVelocity = 0f;
         _previousPosition = _rb.position;
-        _shotOrigin = ShotPosition;
         _rb.linearVelocity = direction.normalized * _speed * speedMultiplier;
 
         _lifespanTimeoutCoroutine = StartCoroutine(DisableProjectileAfterLifespan());
@@ -99,12 +95,8 @@ public class Projectile : MonoBehaviour
         _previousPosition = currentPosition;
     }
 
-    private Vector2 ShotPosition => _hitCollider != null
-        ? (Vector2)_hitCollider.transform.TransformPoint(_hitCollider.offset)
-        : _rb.position;
-
     /// <summary>Called before damage, knockback, or the hit event that returns this arrow.</summary>
-    public bool CanHitTarget(Collider2D target)
+    public bool CanHitTarget()
     {
         if (!isActiveAndEnabled || !_isFlying)
             return false;
@@ -118,8 +110,7 @@ public class Projectile : MonoBehaviour
             return false;
         }
 
-        var protection = target.GetComponentInParent<IProjectileProtection>();
-        return protection == null || !protection.IsProtectedFromProjectile(_shotOrigin, ShotPosition);
+        return true;
     }
 
     private void OnHitTarget(IHurtbox _)
@@ -174,7 +165,6 @@ public class Projectile : MonoBehaviour
 
         _isFlying = false;
         _waitingForLanding = false;
-        _shotOrigin = default;
         _previousPosition = default;
 
         if (_rb != null)
