@@ -164,6 +164,16 @@ public static class TargetRangeSimulationChecks
             Require(ReferenceEquals(originalSlots, inventory.SlotAssignments)
                 && inventory.ActiveItemSlot.Value == originalSelection, "Temporary loadout must restore original inventory.");
 
+            restore = inventory.BeginTemporaryLoadout();
+            Require(inventory.SlotAssignments.Count == 0 && inventory.GetActiveItem() == null
+                && inventory.GetActiveItemInstanceData() == null,
+                "Throwing practice must support an empty temporary inventory with no equipped bow.");
+            restore();
+            restore = null;
+            Require(ReferenceEquals(originalSlots, inventory.SlotAssignments)
+                && inventory.ActiveItemSlot.Value == originalSelection,
+                "Empty temporary loadout must restore original inventory and selection.");
+
             test = SceneManager.CreateScene("TargetRange checks", new CreateSceneParameters(LocalPhysicsMode.Physics2D));
             SceneManager.SetActiveScene(test);
             var owner = new GameObject("Isolated placement checks");

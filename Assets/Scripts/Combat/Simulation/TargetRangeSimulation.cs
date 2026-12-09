@@ -181,9 +181,9 @@ public class TargetRangeSimulation : MonoBehaviour
                 EnemiesRemaining = CountLivingEnemies();
                 _hud.text = $"COMBAT SIMULATION  •  LEVEL {CurrentLevel}/{_levels.Length}\n"
                     + $"Enemies: {EnemiesRemaining}    Health: {_health.CurrentHealth.Value:0}\n"
-                    + $"Bow: {_inventory.GetActiveItem()?.ItemLabel}    Ammo: {_weapon.WeaponData?.CurrentClipCount}\n"
-                    + "1–3: Medium / Fast / Heavy    4–6: Linear twins    Bow: hold + release LMB\n"
-                    + "Move: WASD / arrows    Cover: hold Left Shift";
+                    + $"Carrying: {_carry.CarriedCount}/{_carry.CarriedStack.Capacity}\n"
+                    + "Carry: tap LMB to put down / hold + release to throw\n"
+                    + "Move: WASD / arrows    Dive: Space    Crouch: hold Left Shift";
                 yield return null;
             } while (!_dead && CountLivingEnemies() > 0);
 
@@ -221,8 +221,7 @@ public class TargetRangeSimulation : MonoBehaviour
     private void ResetPlayer()
     {
         _restoreInventory?.Invoke();
-        _restoreInventory = _inventory.BeginTemporaryLoadout(_playerBow, _fastPlayerBow, _heavyPlayerBow,
-            _linearPlayerBow, _linearFastPlayerBow, _linearHeavyPlayerBow);
+        _restoreInventory = _inventory.BeginTemporaryLoadout();
         _health.ResetForEncounter(invulnerable: true, health: _playerHealth);
         _state.ResetPlayerState();
         _body.position = _playerSpawn;

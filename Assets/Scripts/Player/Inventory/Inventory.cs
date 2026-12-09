@@ -60,9 +60,9 @@ public class Inventory : ScriptableObject
     /// <summary>Replaces slots in memory only. Invoke the returned action to restore the original slots.</summary>
     public Action BeginTemporaryLoadout(params Item[] items)
     {
-        if (items == null || items.Length == 0 || items.Length > _totalSlots
+        if (items == null || items.Length > _totalSlots
             || items.Any(item => item == null))
-            throw new ArgumentException("Supply between one and ten non-null loadout items.", nameof(items));
+            throw new ArgumentException("Supply between zero and ten non-null loadout items.", nameof(items));
         if (_temporaryLoadout)
             throw new InvalidOperationException("A temporary inventory loadout is already active.");
         var previous = SlotAssignments;
