@@ -22,19 +22,18 @@ public static class ObstacleQuery
     }
 
     public static bool IsBlocked(Vector2 from, Vector2 to, LayerMask layers)
+        => TryGetHit(from, to, layers, out _);
+
+    public static bool TryGetHit(Vector2 from, Vector2 to, LayerMask layers, out RaycastHit2D obstacle)
     {
-        if (layers.value == 0)
-            return false;
-
-        RaycastHit2D[] hits = Physics2D.LinecastAll(from, to, layers);
-        foreach (RaycastHit2D hit in hits)
+        obstacle = default;
+        if (layers.value == 0) return false;
+        foreach (RaycastHit2D hit in Physics2D.LinecastAll(from, to, layers))
         {
-            if (hit.collider == null || hit.distance <= START_OVERLAP_EPSILON)
-                continue;
-
+            if (hit.collider == null || hit.distance <= START_OVERLAP_EPSILON) continue;
+            obstacle = hit;
             return true;
         }
-
         return false;
     }
 }

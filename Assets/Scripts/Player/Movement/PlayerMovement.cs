@@ -18,7 +18,8 @@ public enum CompassDirection
 }
 
 [RequireComponent(typeof(Rigidbody2D), typeof(PlayerSceneData), typeof(PlayerStrength))]
-[RequireComponent(typeof(PlayerWheelBarrow), typeof(PlayerCarry))]
+[RequireComponent(typeof(PlayerWheelBarrow), typeof(PlayerCarry), typeof(PlayerInput))]
+[RequireComponent(typeof(PlayerHealth))]
 [RequireComponent(typeof(PlayerState), typeof(PhysicsMovementMotor2D))]
 public class PlayerMovement : MonoBehaviour
 {
@@ -57,6 +58,15 @@ public class PlayerMovement : MonoBehaviour
     private PhysicsMovementMotor2D _motor;
 
     private Vector2 _currentMotion;
+    private PlayerInput _playerInput;
+    private PlayerHealth _health;
+    private InputAction _diveAction;
+    private Vector2 _diveDirection;
+    private float _diveRemaining;
+    private float _nextDiveTime;
+
+    public bool IsDiving => isActiveAndEnabled && _stateController != null
+        && _stateController.Current.Value == PlayerStates.Diving;
 
     private bool HasMovementInput => _currentMotion.sqrMagnitude > 0f;
     private bool CanMove => _stateController.CanMove();
@@ -73,12 +83,18 @@ public class PlayerMovement : MonoBehaviour
         _strength = GetComponent<PlayerStrength>();
         _stateController = GetComponent<PlayerState>();
         _motor = GetComponent<PhysicsMovementMotor2D>();
+        _playerInput = GetComponent<PlayerInput>();
+        _health = GetComponent<PlayerHealth>();
+        _diveAction = _playerInput.actions.FindAction("Player/Dive");
+        Assert.IsNotNull(_diveAction);
         // Safe before other components finish initializing; load-dependent tuning follows in FixedUpdate.
         _motor.Configure(_movementData.Walking);
     }
 
     private void OnEnable()
     {
+        _diveAction.started += OnDiveStarted;
+        _unsubscribeHooks.Add(() => _diveAction.started -= OnDiveStarted);
         _movementData.ConfigurationChanged += InvalidateMovementParameters;
         _unsubscribeHooks.Add(() => _movementData.ConfigurationChanged -= InvalidateMovementParameters);
         _unsubscribeHooks.Add(_wheelBarrow.IsHoldingWheelBarrow.OnChange(_ => InvalidateMovementParameters()));
@@ -107,6 +123,9 @@ public class PlayerMovement : MonoBehaviour
 
     private void Update()
     {
+        if (IsDiving && (!_playerInput.inputIsActive || !_diveAction.enabled || _health.CurrentHealth.Value <= 0f))
+            CancelDive();
+
         bool canMove = CanMove;
         _stateController.SetRunning(canMove && HasMovementInput);
 
@@ -120,6 +139,17 @@ public class PlayerMovement : MonoBehaviour
         {
             UpdateMovementParameters();
             _movementParametersDirty = false;
+        }
+
+        if (IsDiving)
+        {
+            if (_diveRemaining > 0f)
+            {
+                _diveRemaining -= Time.fixedDeltaTime;
+                _motor.Drive(_diveDirection * _movementData.DiveSpeed, _movementData.DiveForce);
+                return;
+            }
+            CancelDive();
         }
 
         // Braking stops intentional movement without cancelling external physics.
@@ -138,6 +168,7 @@ public class PlayerMovement : MonoBehaviour
         foreach (var unsubscribe in _unsubscribeHooks)
             unsubscribe();
         _unsubscribeHooks.Clear();
+        ResetDive();
         _currentMotion = Vector2.zero;
         // Replace any unconsumed drive request with data-owned braking.
         _motor.Drive(Vector2.zero);
@@ -151,9 +182,55 @@ public class PlayerMovement : MonoBehaviour
     /// <summary>Immediate stop for resets/tutorials; ordinary stops use motor braking.</summary>
     public void StopMovement()
     {
+        ResetDive();
         _currentMotion = Vector2.zero;
         _motor.HardStop();
         _stateController.SetRunning(false);
+    }
+
+    private void OnDiveStarted(InputAction.CallbackContext context)
+    {
+        TryStartDive();
+    }
+
+    public bool TryStartDive()
+    {
+        if (!isActiveAndEnabled || !_playerInput.inputIsActive || !_diveAction.enabled
+            || !_stateController.CanDive() || Time.time < _nextDiveTime || _health.CurrentHealth.Value <= 0f
+            || _wheelBarrow.IsHoldingWheelBarrow.Value)
+            return false;
+
+        _diveDirection = HasMovementInput ? _currentMotion.normalized : Direction.Value switch
+        {
+            CompassDirection.North => Vector2.up,
+            CompassDirection.South => Vector2.down,
+            CompassDirection.West => Vector2.left,
+            CompassDirection.East => Vector2.right,
+            CompassDirection.NorthEast => new Vector2(1f, 1f).normalized,
+            CompassDirection.NorthWest => new Vector2(-1f, 1f).normalized,
+            CompassDirection.SouthWest => new Vector2(-1f, -1f).normalized,
+            _ => new Vector2(1f, -1f).normalized
+        };
+        _diveRemaining = _movementData.DiveDuration;
+        _nextDiveTime = Time.time + _movementData.DiveDuration + _movementData.DiveCooldown;
+        Direction.Value = GetInputDirection(_diveDirection, Direction.Value);
+        _stateController.SetRunning(false);
+        _stateController.TransitionTo(PlayerStates.Diving);
+        return true;
+    }
+
+    private void CancelDive()
+    {
+        _diveRemaining = 0f;
+        if (_stateController != null && _stateController.Current.Value == PlayerStates.Diving)
+            _stateController.TransitionTo(PlayerStates.Idle);
+    }
+
+    /// <summary>Clear transient dive/protection/cooldown on reset or disable.</summary>
+    public void ResetDive()
+    {
+        CancelDive();
+        _nextDiveTime = 0f;
     }
 
     private void UpdateFacingDirection()
@@ -164,7 +241,7 @@ public class PlayerMovement : MonoBehaviour
             return;
         }
 
-        if (_stateController.Current.Value == PlayerStates.BowCharging)
+        if (_stateController.Current.Value is PlayerStates.BowCharging or PlayerStates.ThrowCharging)
         {
             Vector3 mouseWorld = Camera.main.ScreenToWorldPoint(Mouse.current.position.ReadValue());
             Direction.Value = mouseWorld.x > transform.position.x

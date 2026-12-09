@@ -24,6 +24,13 @@ public class PlayerMovementData : ScriptableObject
         VelocityGain = 8f
     };
 
+    [Header("Dive")]
+    [Min(0.01f)] public float DiveDuration = 0.2625f;
+    [Tooltip("Recovery time after the dive ends before another dive can start.")]
+    [Min(0f)] public float DiveCooldown = 0.5f;
+    [Min(0.01f)] public float DiveSpeed = 10f;
+    [Min(0.01f)] public float DiveForce = 100f;
+
     [Header("Carrying at Full Load (before strength)")]
     [Range(0.01f, 1f)] public float FullLoadSpeedMultiplier = 0.7f;
     [Range(0.01f, 1f)] public float FullLoadForceMultiplier = 0.6f;
@@ -50,6 +57,7 @@ public class PlayerMovementData : ScriptableObject
     public void ValidateConfiguration()
     {
         Assert.IsTrue(DefaultMoveSpeed > 0f && WheelbarrowMoveSpeed > 0f);
+        Assert.IsTrue(DiveDuration > 0f && DiveCooldown >= 0f && DiveSpeed > 0f && DiveForce > 0f);
         Walking.ValidateConfiguration();
         Wheelbarrow.ValidateConfiguration();
         GetLoadMultiplier(1f, FullLoadSpeedMultiplier, 1f);

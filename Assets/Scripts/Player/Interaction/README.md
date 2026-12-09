@@ -41,16 +41,19 @@ Stack weight + capacity + strength → movement penalties
 - **Highlight must agree with Interact.** Select `IInteractable` first, then check whether it is a pickup-capable heavy object. Never select a different object just to show an outline.
 - **Not every interactable outlines.** Containers and wheelbarrows do not; heavy targets also need available carry capacity and an allowed player state.
 - **Pickup storage and action completion are separate.** Carry stores the object after a delay; animation schedules the return to Idle.
-- **Item use requires free hands.** `UseItemInput` puts down/transfers carried objects (or puts down the wheelbarrow) instead of using an inventory item. Every carried object must be put down first. The bow also cancels any active charge if hands become occupied; the last putdown press cannot start a charge—release and press again. See [weapons](../../Combat/Weapons/README.md).
-- **Manual placement is not a damage drop.** `ItemPlaced` reports a successful manual putdown's record and destination cell; hit-driven drops do not emit it. A blocked putdown leaves the object carried.
+- **Tap puts down; hold throws.** `UseItemInput` reserves a fire-button press begun while hand-carrying. Release before its configurable `_throwHoldThreshold` (0.2s on the player prefab) uses existing putdown/container transfer. Holding past the threshold enters `ThrowCharging` and shows the medium-bow cone; focus begins then, release launches the top stack record through `ThrownObject.prefab`. `_throwWeapon` points to `SimulationBow.asset` for live focus/damage/speed-multiplier/shot-cooldown tuning, ignoring ammo/reload. Source cooldown still applies between throws. Inventory bows remain blocked while carrying; a final putdown/throw press cannot also fire them. Wheelbarrow putdown remains immediate and cannot throw. See [weapons](../../Combat/Weapons/README.md).
+- **Throw ownership changes only at launch.** A pending tap/charge does not pop the stack. Dive, damage/top-record changes, menu/input deactivation, disable and action restrictions cancel it without a putdown or throw. `ThrowCharging` permits ordinary loaded movement and diving; hand-carried loads also permit diving. Successful launch uses `PlayerCarry.Pop`, immediately updating weight/presentation, then [projectile payload](../../Combat/Projectiles/README.md) owns the original record until landing. A missing source-world prefab leaves the item carried.
+- **Manual placement is not a damage drop.** `ItemPlaced` reports a successful manual putdown's record and destination cell; hit-driven drops and projectile landings do not emit it. A blocked putdown leaves the object carried.
 - **Stack notifications observe updated weight.** `WeightyObjectStack.StoredObjects.OnChange` reports push/pop/clear; `ReactiveCapacity` reports capacity changes. `Clear` resets weight before notifying. Movement observes these plus strength's read-only `ReactiveCarryingPenaltyScale`, not item-count polling.
 - **Strength improves both capacity and movement penalties.** Pickup credit is deduplicated by persistent object ID within the runtime seen-ID set, not awarded on every repeated pickup.
+- **Training overrides are temporary, not strength levels.** `PlayerStrength.BeginTemporaryCarryOverride(capacity, penaltyScale)` returns an idempotent cleanup action. While active, capacity and the reactive penalty scale stay fixed across level refreshes; pickup progression and seen-ID registration are paused. No override data enters strength saves. The scene owner clears carried contents before reducing/restoring capacity, then invokes cleanup. TargetRange uses capacity 3 and penalty scale 1/3; shared strength/movement assets and wheelbarrow capacity are unchanged.
 - **Held and parked wheelbarrows must share capacity tuning.** Transferring between them must preserve stored object records.
 
 ## Persistence
 
 - `PlayerCarry` / `PlayerWheelBarrow`: save holding state and stored object records. Restoring contents does not award pickup progress; wheelbarrow restore also updates action state and can trigger holding-state callbacks.
 - `PlayerStrength`: saves pickup count; level/capacity/penalties are derived. Seen object IDs are not saved and currently are not cleared by reset.
+- In-flight thrown records belong to the scene, not the carry save: `SceneSaveLoadManager` includes them in world snapshots, restored as grounded objects with original IDs/state. No tap/charge timer is persisted.
 - Target selection and outlines are transient. Clear highlights when targets/player are disabled, destroyed, or scenes change.
 
 ## Wiring and quick checks
@@ -58,5 +61,7 @@ Stack weight + capacity + strength → movement penalties
 Player wiring: `Assets/Core/Player/Player.prefab`. Strength tuning: `Assets/Core/Player/StrengthData.asset`; wheelbarrow capacity: shared `WheelBarrowData.asset`. Targeting/placement need the scene Grid; spawning needs the Impermanent container.
 
 Heavy-object prefabs under `Assets/Resources/WorldObjects/` need `WorldObjectOutline` with visible sprites assigned, excluding shadows/effects. Material: `Assets/Shaders/Outline/WorldObjectHighlight.mat`.
+
+**Tools → Combat → Run Carried Throw Checks** covers source tuning/sprite, shared focus, cancellation, state gates, landing identity/once-only restoration, blocked landing retry, save registry and cleanup. Play Mode: quick tap putdown/transfer; hold/release throw; final-item bow suppression; moving/stationary accuracy; hit/dive/menu cancellation; repeated throws without reload; wall/actor/lifespan landings; pickup of landed items; save/leave scene mid-flight; arena retry with no old logs/projectiles.
 
 Check competing targets, full capacity, blocked putdown tiles, damage drops, and loaded wheelbarrow transfers. Save/reload loads and strength; confirm outlines clear on scene changes. Verify load penalties and matching held/parked wheelbarrow capacities in Play Mode.

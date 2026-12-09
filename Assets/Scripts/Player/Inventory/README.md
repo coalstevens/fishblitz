@@ -34,13 +34,14 @@ Bird/fish capture → PlayerCaptureLogs → CaptureLog → journal
 - **Share the same Inventory asset.** Hotbar input, item use, weapon binding, animation, and slot UI must agree on which inventory they read.
 - **Selection and contents change separately.** `ActiveItemSlot` reports selection; `SlotUpdated` reports contents. Replacing an item in the selected slot must also refresh consumers such as weapon binding.
 - **Item names are save keys.** Definitions resolve under `Resources/Items/{asset name}`. Renaming an asset can break saved-item lookup; its display label is separate.
+- Item icon/stack capacity getters preserve authored data through serialized backing fields. Linked bow variants inherit those values from their original; `FlipInventorySprite` is presentation-only. `ItemSlot` horizontally flips both the icon and drag ghost, resetting orientation when contents change.
 - **Starting items are added on every inventory enable**, even after loading saved contents; re-enabling can grant them again.
 
 ## Persistence
 
 - Inventory writes `Application.persistentDataPath/InventoryData.json`, independently of player save slots. It loads that file only when `_newInventoryOnLoad` is false; otherwise starts fresh.
 - Adds, ordinary removals, and swaps save immediately. `TryRemoveActiveItem` currently changes contents without saving. Selected slot is not saved.
-- `BeginTemporaryLoadout(item)` replaces slots/selection in memory and returns an idempotent restoration action. Only one scope may be active; restore it on scene cleanup. Saves are suppressed during this scope and in transient scenes. TargetRange uses it for a practice bow without touching campaign inventory files.
+- `BeginTemporaryLoadout(params items)` replaces slots/selection in memory and returns an idempotent restoration action. Only one scope may be active; restore it on scene cleanup. Saves are suppressed during this scope and in transient scenes. One to ten non-null items fill consecutive slots with fresh instance data; the first is selected. TargetRange uses it for six practice bows without touching campaign inventory files.
 - Capture records use normal player persistence under `PlayerLogs`. Their `ResetState()` is currently a no-op; do not assume player reset clears capture history.
 
 Check slot selection against item use/equipped weapon, save/reload per-stack data, and journal history after capture-log restore. Inventory-file persistence and player-log persistence need separate checks.

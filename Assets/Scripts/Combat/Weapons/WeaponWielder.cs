@@ -35,6 +35,7 @@ public class WeaponWielder : MonoBehaviour
     private RangedWeaponItem.InstanceData _weaponData;
     private bool _isCharging;
     private float _currentAngle;
+    private float _focusElapsed;
     private Vector2 _aimPoint;
 
     public event System.Action ShotFired;
@@ -180,6 +181,7 @@ public class WeaponWielder : MonoBehaviour
 
         _isCharging = true;
         _currentAngle = _weapon.WideAngleDegrees;
+        _focusElapsed = 0f;
         _view?.ShowWedge();
         _view?.UpdateWedge(_currentAngle);
 
@@ -191,23 +193,8 @@ public class WeaponWielder : MonoBehaviour
 
     private void UpdateAngle()
     {
-        float targetAngle = GetTargetAngle();
-
-        if (_currentAngle > targetAngle + 0.001f)
-        {
-            float rate = _weapon.WideAngleDegrees / Mathf.Max(0.0001f, _weapon.FocusTimeSecs);
-            _currentAngle = Mathf.MoveTowards(_currentAngle, targetAngle, rate * Time.deltaTime);
-        }
-        else if (_currentAngle < targetAngle - 0.001f)
-        {
-            float rate = _weapon.WideAngleDegrees / Mathf.Max(0.0001f, _weapon.UnfocusTimeSecs);
-            _currentAngle = Mathf.MoveTowards(_currentAngle, targetAngle, rate * Time.deltaTime);
-        }
-        else
-        {
-            _currentAngle = targetAngle;
-        }
-
+        _currentAngle = _weapon.AdvanceFocus(_currentAngle, _aimProvider.IsStationary,
+            ref _focusElapsed, Time.deltaTime);
         _view?.UpdateWedge(_currentAngle);
     }
 

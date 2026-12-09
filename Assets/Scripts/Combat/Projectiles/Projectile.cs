@@ -1,5 +1,11 @@
 using UnityEngine;
 
+public interface IProjectileLanding
+{
+    bool TryLand(Vector2 position);
+    void Discard();
+}
+
 /// <summary>
 /// Projectile with no opinions about who fired it. The attacker's payload is
 /// supplied on Launch, so the same prefab is valid for every faction.
@@ -22,11 +28,15 @@ public class Projectile : MonoBehaviour
     private Vector2 _shotOrigin;
     private Coroutine _lifespanTimeoutCoroutine;
     private bool _isFlying;
+    private bool _waitingForLanding;
+    private Vector2 _landingPosition;
+    private IProjectileLanding _landing;
 
     private void Awake()
     {
         _rb = GetComponent<Rigidbody2D>();
         _spriteRenderer = GetComponent<SpriteRenderer>();
+        TryGetComponent(out _landing);
         _hitbox = GetComponentInChildren<ContactHitbox>();
 
         if (_hitbox != null)
@@ -55,6 +65,7 @@ public class Projectile : MonoBehaviour
             _spriteRenderer.color = damage.IsCrit ? Color.yellow : Color.white;
 
         _isFlying = true;
+        _waitingForLanding = false;
 
         // Pooled projectiles are repositioned while inactive, so drive the body from
         // the transform explicitly instead of trusting a possibly stale rb.position.
@@ -72,11 +83,16 @@ public class Projectile : MonoBehaviour
         if (!_isFlying || _rb == null)
             return;
 
-        Vector2 currentPosition = _rb.position;
-
-        if (ObstacleQuery.IsBlocked(_previousPosition, currentPosition, _obstacleLayers))
+        if (_waitingForLanding)
         {
             DisableProjectile();
+            return;
+        }
+        Vector2 currentPosition = _rb.position;
+
+        if (ObstacleQuery.TryGetHit(_previousPosition, currentPosition, _obstacleLayers, out var obstacle))
+        {
+            DisableProjectile(obstacle.point);
             return;
         }
 
@@ -95,9 +111,10 @@ public class Projectile : MonoBehaviour
 
         // Trigger callbacks can arrive before the next FixedUpdate sweep. Check
         // the latest physics movement so tall obstacles still win over actor hits.
-        if (ObstacleQuery.IsBlocked(_previousPosition, _rb.position, _obstacleLayers))
+        if (_waitingForLanding) return false;
+        if (ObstacleQuery.TryGetHit(_previousPosition, _rb.position, _obstacleLayers, out var obstacle))
         {
-            DisableProjectile();
+            DisableProjectile(obstacle.point);
             return false;
         }
 
@@ -116,16 +133,36 @@ public class Projectile : MonoBehaviour
         DisableProjectile();
     }
 
-    private void DisableProjectile()
+    /// <summary>Finish normally (landing any carried payload), or explicitly discard during encounter cleanup.</summary>
+    public void FinishFlight(bool discardPayload = false)
     {
-        if (!_isFlying)
-            return;
+        if (discardPayload) _landing?.Discard();
+        DisableProjectile();
+    }
 
+    private void DisableProjectile(Vector2? impact = null)
+    {
+        if (!_isFlying) return;
+        if (!_waitingForLanding) _landingPosition = impact ?? _rb.position;
+        if (_landing != null && !_landing.TryLand(_landingPosition))
+        {
+            // No safe ground yet: keep ownership and retry rather than losing the item.
+            _waitingForLanding = true;
+            _rb.position = _landingPosition;
+            _rb.linearVelocity = Vector2.zero;
+            _hitbox?.ClearPayload();
+            return;
+        }
         ResetFlight();
         ObjectPooling.ReturnObjectToPool(gameObject);
     }
 
-    private void OnDisable() => ResetFlight();
+    private void OnDisable()
+    {
+        // External pool/scene cleanup must never leak a payload into the next launch.
+        _landing?.Discard();
+        ResetFlight();
+    }
 
     private void ResetFlight()
     {
@@ -136,6 +173,7 @@ public class Projectile : MonoBehaviour
         }
 
         _isFlying = false;
+        _waitingForLanding = false;
         _shotOrigin = default;
         _previousPosition = default;
 

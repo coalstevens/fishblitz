@@ -104,6 +104,7 @@ public class SceneSaveLoadManager : MonoBehaviour {
         if (IsCurrentSceneTransient) return;
         SceneSaveData _sceneSaveData = new();
         _sceneSaveData.Records = GatherChildRecords(ImpermanentContainer);
+        _sceneSaveData.Records.AddRange(ThrownObjectPayload.CaptureInFlight(SceneManager.GetActiveScene()));
         _sceneSaveData.SceneExitGameTime = GameClock.Instance.GameMinutesElapsed;
 
         JsonPersistence.PersistJson(_sceneSaveData, GetSceneFileName()); 

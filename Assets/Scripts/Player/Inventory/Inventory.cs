@@ -39,9 +39,12 @@ public class Inventory : ScriptableObject
     public abstract class Item : ScriptableObject
     {
         [Header("Item")]
-        public Sprite ItemSprite;
+        [SerializeField, UnityEngine.Serialization.FormerlySerializedAs("ItemSprite")] private Sprite _itemSprite;
+        public virtual Sprite ItemSprite => _itemSprite;
+        public virtual bool FlipInventorySprite => false;
         public string ItemLabel;
-        public int StackCapacity;
+        [SerializeField, UnityEngine.Serialization.FormerlySerializedAs("StackCapacity")] private int _stackCapacity;
+        public virtual int StackCapacity => _stackCapacity;
     }
 
     [SerializeField] private List<ItemStack> _startingItemStacks = new();
@@ -55,14 +58,19 @@ public class Inventory : ScriptableObject
     private bool _temporaryLoadout;
 
     /// <summary>Replaces slots in memory only. Invoke the returned action to restore the original slots.</summary>
-    public Action BeginTemporaryLoadout(Item item)
+    public Action BeginTemporaryLoadout(params Item[] items)
     {
+        if (items == null || items.Length == 0 || items.Length > _totalSlots
+            || items.Any(item => item == null))
+            throw new ArgumentException("Supply between one and ten non-null loadout items.", nameof(items));
         if (_temporaryLoadout)
             throw new InvalidOperationException("A temporary inventory loadout is already active.");
         var previous = SlotAssignments;
         int selected = ActiveItemSlot.Value;
         _temporaryLoadout = true;
-        SlotAssignments = new Dictionary<int, ItemStack> { [0] = new ItemStack(item, 1) };
+        SlotAssignments = new Dictionary<int, ItemStack>();
+        for (int i = 0; i < items.Length; i++)
+            SlotAssignments[i] = new ItemStack(items[i], 1);
         ActiveItemSlot.Value = 0;
         NotifyAllSlots();
         bool restored = false;

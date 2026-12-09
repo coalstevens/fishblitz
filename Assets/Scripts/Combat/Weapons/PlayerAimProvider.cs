@@ -6,12 +6,14 @@ using UnityEngine.InputSystem;
 /// Player input adapter: mouse aim, held UseItem to charge, movement state for
 /// cone focus, and the usual player action gates.
 /// </summary>
+[RequireComponent(typeof(Reloader))]
 public class PlayerAimProvider : MonoBehaviour, IAimProvider
 {
     [SerializeField] private float _stationaryVelocityThreshold = 0.01f;
 
     private PlayerInput _playerInput;
     private InputAction _useItemAction;
+    private Reloader _reloader;
     private PlayerMovement _playerMovement;
     private PlayerCarry _playerCarry;
     private PlayerWheelBarrow _playerWheelBarrow;
@@ -71,6 +73,7 @@ public class PlayerAimProvider : MonoBehaviour, IAimProvider
 
     private void Awake()
     {
+        _reloader = GetComponent<Reloader>();
         _playerInput = GetComponentInParent<PlayerInput>();
         _playerMovement = GetComponentInParent<PlayerMovement>();
         _playerCarry = GetComponentInParent<PlayerCarry>();
@@ -78,7 +81,9 @@ public class PlayerAimProvider : MonoBehaviour, IAimProvider
         _stateController = GetComponentInParent<PlayerState>();
 
         if (_playerInput != null)
+        {
             _useItemAction = _playerInput.actions["UseItem"];
+        }
     }
 
     private void OnEnable()
@@ -101,6 +106,14 @@ public class PlayerAimProvider : MonoBehaviour, IAimProvider
         // Input callbacks precede UseItemInput.Update's putdown. Remember that
         // this press began with full hands even if it puts down the last item.
         _requiresRelease = HandsOccupied;
+        var data = _reloader.ActiveWeaponData.Value;
+        if (data != null && data.IsReloading.Value && CanUseWeapon)
+        {
+            // Reserve this press for active reload, even after instant completion.
+            // Release and press again before charging the next shot.
+            _reloader.TryActiveReload();
+            _requiresRelease = true;
+        }
     }
 
     private void OnUseCanceled(InputAction.CallbackContext context)

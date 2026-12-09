@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Assertions;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 
 [RequireComponent(typeof(PlayerEnergyManager))]
 [RequireComponent(typeof(PlayerCarry))]
@@ -48,6 +49,30 @@ public class UseItemInput : MonoBehaviour
     private PlayerCarry _playerCarry;
     private PlayerWheelBarrow _playerWheelBarrow;
     private bool _useItemQueued;
+
+    [Header("Carried-object throwing")]
+    [SerializeField, Min(0.01f)] private float _throwHoldThreshold = 0.2f;
+    [Tooltip("Live source for medium-bow focus, damage, speed multiplier and shot cooldown. Reload/ammo are ignored.")]
+    [SerializeField] private WedgeBow _throwWeapon;
+    [SerializeField] private GameObject _throwProjectile;
+    private PlayerInput _input;
+    private PlayerState _state;
+    private PlayerMovement _movement;
+    private PlayerHealth _health;
+    private WeaponWielder _wielder;
+    private WedgeBowView _throwView;
+    private InputAction _useAction;
+    private System.Action _unsubscribeState;
+    private System.Action _unsubscribeStack;
+    private System.Action _unsubscribeHealth;
+    private StoredWeightyObject _pressItem;
+    private bool _carryPressReserved;
+    private bool _carryReleased;
+    private bool _throwCharging;
+    private float _pressStartedAt;
+    private float _throwAngle;
+    private float _throwFocusElapsed;
+    private float _nextThrowTime;
     private static readonly List<string> INTERACTABLE_TILEMAP_LAYERS = new List<string> { "Water" };
 
     private void OnEnable()
@@ -58,14 +83,56 @@ public class UseItemInput : MonoBehaviour
         _playerWheelBarrow = GetComponent<PlayerWheelBarrow>();
 
         Assert.IsNotNull(_inventory);
+        Assert.IsNotNull(_throwWeapon);
+        Assert.IsNotNull(_throwProjectile);
+        _input = GetComponent<PlayerInput>();
+        _state = GetComponent<PlayerState>();
+        _movement = GetComponent<PlayerMovement>();
+        _health = GetComponent<PlayerHealth>();
+        _wielder = GetComponentInChildren<WeaponWielder>();
+        Assert.IsNotNull(_wielder);
+        _throwView = _wielder.GetComponent<WedgeBowView>();
+        Assert.IsNotNull(_throwView);
+        _useAction = _input.actions.FindAction("Player/UseItem", true);
+        _useAction.started += OnCarryPressStarted;
+        _useAction.canceled += OnCarryPressReleased;
+        _unsubscribeState = _state.Current.OnChange(next =>
+        {
+            if (_pressItem != null && next != PlayerStates.ThrowCharging
+                && (_throwCharging || !_state.CanUseItem()))
+                CancelCarryUse();
+        });
+        _unsubscribeHealth = _health.CurrentHealth.OnChange(_ => CancelCarryUse());
+        _unsubscribeStack = _playerCarry.CarriedStack.StoredObjects.OnChange(_ =>
+        {
+            if (_pressItem != null && (_playerCarry.CarriedCount == 0 || _playerCarry.Peek() != _pressItem))
+                CancelCarryUse();
+        });
+    }
+
+    private void OnDisable()
+    {
+        if (_useAction != null)
+        {
+            _useAction.started -= OnCarryPressStarted;
+            _useAction.canceled -= OnCarryPressReleased;
+        }
+        _unsubscribeState?.Invoke();
+        _unsubscribeStack?.Invoke();
+        _unsubscribeHealth?.Invoke();
+        CancelCarryUse();
+        _useItemQueued = false;
+        _carryPressReserved = false;
+        _nextThrowTime = 0f;
     }
 
     private void Update()
     {
+        UpdateCarryUse();
         if (!_useItemQueued) return;
         _useItemQueued = false;
 
-        if (EventSystem.current.IsPointerOverGameObject()) return;
+        if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;
 
         PlayerState state = PlayerState.Instance;
 
@@ -87,7 +154,115 @@ public class UseItemInput : MonoBehaviour
 
     private void OnUseItem()
     {
+        // The whole carrying press belongs to tap/hold, including its final release.
+        if (_carryPressReserved || (_playerCarry != null && _playerCarry.IsCarrying.Value)) return;
         _useItemQueued = true;
+    }
+
+    private bool CanUseCarriedObject => isActiveAndEnabled && _input.inputIsActive && _useAction.enabled
+        && _movement.isActiveAndEnabled && _wielder.isActiveAndEnabled && _health.CurrentHealth.Value > 0f
+        && !_playerWheelBarrow.IsHoldingWheelBarrow.Value
+        && (_state.Current.Value == PlayerStates.ThrowCharging || _state.CanUseItem())
+        && (EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject());
+
+    private void OnCarryPressStarted(InputAction.CallbackContext context)
+    {
+        CancelCarryUse();
+        _carryPressReserved = _playerCarry.IsCarrying.Value;
+        if (!_carryPressReserved || !CanUseCarriedObject) return;
+        _pressItem = _playerCarry.Peek();
+        _pressStartedAt = Time.time;
+        _carryReleased = false;
+        _useItemQueued = false;
+    }
+
+    private void OnCarryPressReleased(InputAction.CallbackContext context)
+    {
+        if (_pressItem != null) _carryReleased = true;
+    }
+
+    private void UpdateCarryUse()
+    {
+        if (_pressItem == null) return;
+        if (!CanUseCarriedObject || _playerCarry.CarriedCount == 0 || _playerCarry.Peek() != _pressItem)
+        {
+            CancelCarryUse();
+            return;
+        }
+        float held = Time.time - _pressStartedAt;
+        if (!_throwCharging && held >= _throwHoldThreshold)
+        {
+            _wielder.CancelCharge();
+            _throwCharging = true;
+            _throwAngle = _throwWeapon.WideAngleDegrees;
+            _throwFocusElapsed = 0f;
+            _state.TransitionTo(PlayerStates.ThrowCharging);
+            _throwView.ShowWedge();
+        }
+        if (_throwCharging)
+        {
+            if (!TryGetThrowAim(out Vector2 aim))
+            {
+                CancelCarryUse();
+                return;
+            }
+            _throwView.SetAim(aim);
+            // Focus starts only after the hold threshold, not on the initial press.
+            float delta = Mathf.Min(Time.deltaTime, Mathf.Max(0f, held - _throwHoldThreshold));
+            _throwAngle = _throwWeapon.AdvanceFocus(_throwAngle,
+                _movement.CurrentMotion.magnitude <= _throwWeapon.StationaryVelocityThreshold,
+                ref _throwFocusElapsed, delta);
+            _throwView.UpdateWedge(_throwAngle);
+            if (_carryReleased) ThrowCarriedObject(aim);
+        }
+        else if (_carryReleased)
+            TryUseCarriedObject(_playerCursor.FindTarget<IUsableTarget>());
+
+        if (_carryReleased) CancelCarryUse();
+    }
+
+    private bool TryGetThrowAim(out Vector2 aim)
+    {
+        aim = default;
+        if (Camera.main == null || Mouse.current == null) return false;
+        aim = Camera.main.ScreenToWorldPoint(Mouse.current.position.ReadValue());
+        return true;
+    }
+
+    private void ThrowCarriedObject(Vector2 aim)
+    {
+        if (Time.time < _nextThrowTime) return;
+        if (Resources.Load<GameObject>("WorldObjects/" + _pressItem.Record.PrefabId) == null)
+        {
+            Debug.LogError("Cannot throw an object without a restorable world prefab.", this);
+            return;
+        }
+        Vector2 origin = _wielder.FirePoint.position;
+        Vector2 direction = aim - origin;
+        if (direction.sqrMagnitude < 0.0001f) direction = _playerCursor.InteractDirection;
+        float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg
+            + Random.Range(-_throwAngle * 0.5f, _throwAngle * 0.5f);
+        direction = new Vector2(Mathf.Cos(angle * Mathf.Deg2Rad), Mathf.Sin(angle * Mathf.Deg2Rad));
+        var damage = new Damage(_throwWeapon.Damage, _wielder.Faction,
+            _throwWeapon.KnockbackMode, _throwWeapon.KnockbackForce, direction);
+        // Start at the hand: an offset spawn could skip a nearby wall entirely.
+        Projectile projectile = ProjectileEmitter.Fire(_throwProjectile, origin, direction, damage,
+            _throwWeapon.ProjectileSpeedMultiplier);
+        if (projectile == null) return;
+        var payload = projectile.GetComponent<ThrownObjectPayload>();
+        Assert.IsNotNull(payload);
+        payload.Initialize(_playerCarry.Pop());
+        _nextThrowTime = Time.time + 1f / _throwWeapon.FireRateShotsPerSec;
+    }
+
+    public void CancelCarryUse()
+    {
+        _pressItem = null;
+        _carryReleased = false;
+        if (_throwCharging) _throwView.HideWedge();
+        _throwCharging = false;
+        if (_state != null && _state.Current.Value == PlayerStates.ThrowCharging)
+            _state.TransitionTo(PlayerStates.Idle);
     }
 
     private bool TryUseCarriedObject(IUsableTarget targetWorldObject)

@@ -60,6 +60,7 @@ public class ItemSlot : MonoBehaviour, IPointerClickHandler, IBeginDragHandler, 
         _slotSprite.sprite = hasItem ? _filledSlotSprite : _emptySlotSprite;
         _itemSprite.enabled = hasItem;
         _quantityText.Text = hasItem && slotItem.Quantity > 1 ? slotItem.Quantity.ToString() : "";
+        SetIconFlip(_itemSprite, hasItem && slotItem.Item.FlipInventorySprite);
 
         if (hasItem)
         {
@@ -67,6 +68,13 @@ public class ItemSlot : MonoBehaviour, IPointerClickHandler, IBeginDragHandler, 
             StartCoroutine(DelayedNativeSize());
         }
 
+    }
+
+    private static void SetIconFlip(Image image, bool flipped)
+    {
+        Vector3 scale = image.rectTransform.localScale;
+        scale.x = Mathf.Abs(scale.x) * (flipped ? -1f : 1f);
+        image.rectTransform.localScale = scale;
     }
 
     private void OnActiveSlotChanged(int newSlot)
@@ -145,6 +153,7 @@ public class ItemSlot : MonoBehaviour, IPointerClickHandler, IBeginDragHandler, 
 
         _dragGhost.gameObject.SetActive(true);
         _dragGhost.sprite = _itemSprite.sprite;
+        SetIconFlip(_dragGhost, _playerInventory.SlotAssignments[_slotIndex].Item.FlipInventorySprite);
         _dragGhost.SetNativeSize();
         var rt = (RectTransform)transform;
         Vector3 localPoint;

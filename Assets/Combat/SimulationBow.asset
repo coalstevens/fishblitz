@@ -13,13 +13,13 @@ MonoBehaviour:
   m_Name: SimulationBow
   m_EditorClassIdentifier: Assembly-CSharp::WedgeBow
   ItemSprite: {fileID: -831576813117946790, guid: 42eee980563f645449d76446684cb039, type: 3}
-  ItemLabel: Practice Wedge Bow
+  ItemLabel: Medium Bow
   StackCapacity: 1
   FireRateShotsPerSec: 5
-  ReloadTime: 6
+  ReloadTime: 3
   ClipSize: 1
   ProjectilePrefab: {fileID: 4808849940970867615, guid: 54b4ea13ccdf446bc82905344b725469, type: 3}
-  Damage: 2
+  Damage: 5
   KnockbackMode: 2
   KnockbackForce: 15
   EnergyCost: 0
@@ -28,5 +28,6 @@ MonoBehaviour:
   _focusedAngleDegrees: 10
   _movementAngleDegrees: 30
   _focusTimeSecs: 1.2
+  _focusExponent: 2
   _unfocusTimeSecs: 0.5
   _stationaryVelocityThreshold: 0.01

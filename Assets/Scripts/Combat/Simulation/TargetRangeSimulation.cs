@@ -32,6 +32,16 @@ public class TargetRangeSimulation : MonoBehaviour
     [SerializeField, Min(0)] private int _logsPerWave = 8;
     [SerializeField] private Inventory _inventory;
     [SerializeField] private WedgeBow _playerBow;
+    [SerializeField] private WedgeBow _fastPlayerBow;
+    [SerializeField] private WedgeBow _heavyPlayerBow;
+    [SerializeField] private WedgeBow _linearPlayerBow;
+    [SerializeField] private WedgeBow _linearFastPlayerBow;
+    [SerializeField] private WedgeBow _linearHeavyPlayerBow;
+    [SerializeField, Min(1f)] private float _playerHealth = 10f;
+    [Header("Training carry override")]
+    [SerializeField, Min(1)] private int _playerCarryCapacity = 3;
+    [Tooltip("1 = normal strength-zero carrying penalties, 0 = none. One third gives 10% full-load slowdown with current movement tuning.")]
+    [SerializeField, Range(0f, 1f)] private float _playerCarryingPenaltyScale = 1f / 3f;
     [SerializeField] private TMP_FontAsset _font;
     [SerializeField] private Vector2 _playerSpawn = new(-31f, 17f);
     [Tooltip("First level when entering Play Mode (1-based). Clamped to the configured levels; winning still loops to level 1.")]
@@ -57,14 +67,18 @@ public class TargetRangeSimulation : MonoBehaviour
     private readonly List<Bounds> _occupied = new();
     private readonly HashSet<string> _logIds = new();
     private PlayerCarry _carry;
+    private PlayerStrength _strength;
     private PlayerHealth _health;
     private PlayerMovement _movement;
     private PlayerInput _input;
     private WeaponWielder _weapon;
+    private ReloadBar _reloadBar;
+    private CombatHealthBar _playerHealthBar;
     private Rigidbody2D _body;
     private PhysicsMovementMotor2D _motor;
     private PlayerState _state;
     private Action _restoreInventory;
+    private Action _restoreCarryOverride;
     private Canvas _canvas;
     private TMP_Text _hud;
     private TMP_Text _banner;
@@ -86,8 +100,14 @@ public class TargetRangeSimulation : MonoBehaviour
         Assert.IsNotNull(_dryLogPrefab.GetComponent<GenericWeightyObject>());
         Assert.IsNotNull(_inventory);
         Assert.IsNotNull(_playerBow);
+        Assert.IsNotNull(_fastPlayerBow);
+        Assert.IsNotNull(_heavyPlayerBow);
+        Assert.IsNotNull(_linearPlayerBow);
+        Assert.IsNotNull(_linearFastPlayerBow);
+        Assert.IsNotNull(_linearHeavyPlayerBow);
         Assert.IsNotNull(_font);
         Assert.IsTrue(_levels.Length > 0);
+        Assert.IsTrue(_playerCarryCapacity > 0 && _playerCarryingPenaltyScale >= 0f && _playerCarryingPenaltyScale <= 1f);
         _level = Mathf.Clamp(_startLevel, 1, _levels.Length) - 1;
         foreach (Level level in _levels)
             Assert.IsTrue(level.Enemies > 0 && level.FlankEnemies >= 0 && level.ChaserEnemies >= 0
@@ -113,10 +133,16 @@ public class TargetRangeSimulation : MonoBehaviour
         _motor = _movement.GetComponent<PhysicsMovementMotor2D>();
         _state = _movement.GetComponent<PlayerState>();
         _carry = _movement.GetComponent<PlayerCarry>();
+        _strength = _movement.GetComponent<PlayerStrength>();
         Assert.IsNotNull(_carry);
         Assert.IsNotNull(_health);
         Assert.IsNotNull(_input);
         Assert.IsNotNull(_weapon, "The player hierarchy must contain a WeaponWielder.");
+        _reloadBar = _movement.GetComponentInChildren<ReloadBar>(true);
+        Assert.IsNotNull(_reloadBar);
+        Assert.IsNotNull(_reloadBar.ProgressSprite);
+        _playerHealthBar = CombatHealthBar.Create(_movement.transform, _health.CurrentHealth,
+            _playerHealth, _reloadBar.ProgressSprite, 2.4f);
         Assert.IsNotNull(_body);
         Assert.IsNotNull(_motor);
         Assert.IsNotNull(_state);
@@ -132,6 +158,7 @@ public class TargetRangeSimulation : MonoBehaviour
         {
             LockPlayer();
             ClearWave();
+            _restoreCarryOverride ??= _strength.BeginTemporaryCarryOverride(_playerCarryCapacity, _playerCarryingPenaltyScale);
             _dead = false;
             ResetPlayer();
             // Deferred destruction has completed before placement queries/new actors.
@@ -154,7 +181,9 @@ public class TargetRangeSimulation : MonoBehaviour
                 EnemiesRemaining = CountLivingEnemies();
                 _hud.text = $"COMBAT SIMULATION  •  LEVEL {CurrentLevel}/{_levels.Length}\n"
                     + $"Enemies: {EnemiesRemaining}    Health: {_health.CurrentHealth.Value:0}\n"
-                    + "Move: WASD / arrows    Bow: hold + release LMB    Cover: hold Left Shift";
+                    + $"Bow: {_inventory.GetActiveItem()?.ItemLabel}    Ammo: {_weapon.WeaponData?.CurrentClipCount}\n"
+                    + "1–3: Medium / Fast / Heavy    4–6: Linear twins    Bow: hold + release LMB\n"
+                    + "Move: WASD / arrows    Cover: hold Left Shift";
                 yield return null;
             } while (!_dead && CountLivingEnemies() > 0);
 
@@ -192,8 +221,9 @@ public class TargetRangeSimulation : MonoBehaviour
     private void ResetPlayer()
     {
         _restoreInventory?.Invoke();
-        _restoreInventory = _inventory.BeginTemporaryLoadout(_playerBow);
-        _health.ResetForEncounter(invulnerable: true);
+        _restoreInventory = _inventory.BeginTemporaryLoadout(_playerBow, _fastPlayerBow, _heavyPlayerBow,
+            _linearPlayerBow, _linearFastPlayerBow, _linearHeavyPlayerBow);
+        _health.ResetForEncounter(invulnerable: true, health: _playerHealth);
         _state.ResetPlayerState();
         _body.position = _playerSpawn;
         _movement.transform.position = _playerSpawn;
@@ -235,6 +265,8 @@ public class TargetRangeSimulation : MonoBehaviour
             var health = enemy.GetComponent<EnemyHealth>();
             Assert.IsNotNull(health);
             _enemies.Add(health);
+            CombatHealthBar.Create(enemy.transform, health.CurrentHealth, health.MaxHealth,
+                _reloadBar.ProgressSprite, 1f);
             // Opponents wait through the level announcement rather than getting a free opening shot.
             enemy.SetActive(false);
         }
@@ -330,7 +362,7 @@ public class TargetRangeSimulation : MonoBehaviour
         _logIds.Clear();
         foreach (Projectile projectile in FindObjectsByType<Projectile>(FindObjectsSortMode.None))
             if (projectile.gameObject.scene == gameObject.scene)
-                ObjectPooling.ReturnObjectToPool(projectile.gameObject);
+                projectile.FinishFlight(discardPayload: true);
         _enemies.Clear();
         if (_wave == null) return;
         _wave.gameObject.SetActive(false);
@@ -370,7 +402,7 @@ public class TargetRangeSimulation : MonoBehaviour
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1280f, 720f);
         _hud = CreateText("Status", 22f, TextAlignmentOptions.TopLeft,
-            new Vector2(0f, 1f), new Vector2(20f, -20f), new Vector2(1000f, 110f));
+            new Vector2(0f, 1f), new Vector2(20f, -20f), new Vector2(1200f, 160f));
         _banner = CreateText("Announcement", 48f, TextAlignmentOptions.Center,
             new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1000f, 200f));
     }
@@ -405,6 +437,8 @@ public class TargetRangeSimulation : MonoBehaviour
         ClearWave();
         _restoreInventory?.Invoke();
         _restoreInventory = null;
+        _restoreCarryOverride?.Invoke();
+        _restoreCarryOverride = null;
         if (_health != null)
         {
             _health.DeathOverride = null;
@@ -412,6 +446,11 @@ public class TargetRangeSimulation : MonoBehaviour
         }
         if (_controlsCaptured && _movement != null && _input != null && _weapon != null)
             UnlockPlayer();
+        if (_playerHealthBar != null)
+        {
+            _playerHealthBar.gameObject.SetActive(false);
+            Destroy(_playerHealthBar.gameObject);
+        }
         if (_canvas != null) Destroy(_canvas.gameObject);
         if (_walls != null) Destroy(_walls.gameObject);
     }

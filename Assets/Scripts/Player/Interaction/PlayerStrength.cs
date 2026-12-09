@@ -21,6 +21,8 @@ public class PlayerStrength : MonoBehaviour, ISaveable
     private PlayerCarry _playerCarry;
     private int _currentLevel;
     private HashSet<string> _seenObjectIDs = new();
+    private int? _temporaryCarryCapacity;
+    private float _temporaryPenaltyScale;
 
     [System.Serializable]
     private class State
@@ -45,7 +47,7 @@ public class PlayerStrength : MonoBehaviour, ISaveable
 
     public void RegisterPickup(string objectId)
     {
-        if (string.IsNullOrEmpty(objectId) || !_seenObjectIDs.Add(objectId))
+        if (_temporaryCarryCapacity.HasValue || string.IsNullOrEmpty(objectId) || !_seenObjectIDs.Add(objectId))
             return;
 
         TotalPickupCount++;
@@ -66,12 +68,33 @@ public class PlayerStrength : MonoBehaviour, ISaveable
         _currentLevel = _strengthData.GetLevel(TotalPickupCount);
         if (_carryStack != null)
             ApplyCarryCapacity();
-        _carryingPenaltyScale.Value = _strengthData.GetCarryingPenaltyScale(_currentLevel);
+        _carryingPenaltyScale.Value = _temporaryCarryCapacity.HasValue
+            ? _temporaryPenaltyScale : _strengthData.GetCarryingPenaltyScale(_currentLevel);
+    }
+
+    /// <summary>Scene-owned, non-persistent carry tuning. Pauses pickup progression until restored.</summary>
+    public System.Action BeginTemporaryCarryOverride(int capacity, float penaltyScale)
+    {
+        Assert.IsTrue(capacity > 0 && penaltyScale >= 0f && penaltyScale <= 1f);
+        Assert.IsFalse(_temporaryCarryCapacity.HasValue, "Only one scene may own a carry override.");
+        _carryStack ??= GetComponent<PlayerCarry>().CarriedStack;
+        Assert.IsTrue(_carryStack.CurrentWeight <= capacity, "Clear carried loads before reducing capacity.");
+        _temporaryCarryCapacity = capacity;
+        _temporaryPenaltyScale = penaltyScale;
+        RefreshLevel();
+        bool restored = false;
+        return () =>
+        {
+            if (restored || this == null) return;
+            restored = true;
+            _temporaryCarryCapacity = null;
+            RefreshLevel();
+        };
     }
 
     private void ApplyCarryCapacity()
     {
-        _carryStack.Capacity = _strengthData.GetLevelConfig(_currentLevel).CarryCapacity;
+        _carryStack.Capacity = _temporaryCarryCapacity ?? _strengthData.GetLevelConfig(_currentLevel).CarryCapacity;
     }
 
     public string CaptureState()

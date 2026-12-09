@@ -25,6 +25,7 @@ public class PlayerHealth : MonoBehaviour, IDamageable
     private PlayerWheelBarrow _playerWheelBarrow;
     private PlayerAnimatorController _animatorController;
     private PlayerCrouch _crouch;
+    private PlayerMovement _movement;
     private bool _hasDied;
     private bool _processingHit;
     private SpriteRenderer[] _tintedRenderers;
@@ -41,17 +42,18 @@ public class PlayerHealth : MonoBehaviour, IDamageable
     public Reactive<bool> IsInvulnerable = new Reactive<bool>(false);
 
     public bool IsVulnerable => isActiveAndEnabled && !_hasDied && !_processingHit
-        && CurrentHealth.Value > 0f && !IsInvulnerable.Value;
+        && CurrentHealth.Value > 0f && !IsInvulnerable.Value && !(_movement != null && _movement.IsDiving);
 
     /// <summary>Scene-owned death replacement; null preserves normal campaign respawn.</summary>
     public System.Action DeathOverride { get; set; }
 
-    public void ResetForEncounter(bool invulnerable = false)
+    public void ResetForEncounter(bool invulnerable = false, float? health = null)
     {
+        if (_movement != null) _movement.ResetDive();
         StopAllCoroutines();
         ResetDamageVisuals();
         _hasDied = false;
-        CurrentHealth.Value = _maxHealth;
+        CurrentHealth.Value = health ?? _maxHealth;
         IsInvulnerable.Value = invulnerable;
     }
 
@@ -64,6 +66,7 @@ public class PlayerHealth : MonoBehaviour, IDamageable
         _playerWheelBarrow = GetComponent<PlayerWheelBarrow>();
         _animatorController = GetComponentInChildren<PlayerAnimatorController>();
         TryGetComponent(out _crouch);
+        TryGetComponent(out _movement);
     }
 
     private void OnEnable()
@@ -86,6 +89,7 @@ public class PlayerHealth : MonoBehaviour, IDamageable
 
     private void OnDisable()
     {
+        if (_movement != null) _movement.ResetDive();
         StopAllCoroutines();
         IsInvulnerable.Value = false;
         ResetDamageVisuals();
@@ -169,8 +173,9 @@ public class PlayerHealth : MonoBehaviour, IDamageable
 
     private void LateUpdate()
     {
-        // Only hit-earned protection is tinted, not arena announcements or other invulnerability.
-        bool showTint = _hitInvulnerability && IsInvulnerable.Value && !_hasDied;
+        // Dive and hit-earned protection share cyan; arena announcements stay untinted.
+        bool showTint = !_hasDied && ((_hitInvulnerability && IsInvulnerable.Value)
+            || (_movement != null && _movement.IsDiving));
         bool showCover = !_hasDied && _crouch != null && _crouch.HasCoverProtection;
         GameObject sprite = (showTint || showCover) && _animatorController != null
             ? _animatorController.ActiveSprite : null;
@@ -220,6 +225,7 @@ public class PlayerHealth : MonoBehaviour, IDamageable
         if (_hasDied)
             return;
         _hasDied = true;
+        if (_movement != null) _movement.ResetDive();
         if (DeathOverride != null)
         {
             DeathOverride();

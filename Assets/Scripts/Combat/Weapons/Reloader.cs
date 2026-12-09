@@ -40,11 +40,32 @@ public class Reloader : MonoBehaviour
     {
         ActiveWeaponData.Value.ReloadElapsed += Time.fixedDeltaTime;
         if (ActiveWeaponData.Value.ReloadElapsed >= ActiveWeapon.Value.ReloadTime)
-        {
-            ActiveWeaponData.Value.ReloadElapsed = 0;
-            ActiveWeaponData.Value.IsReloading.Value = false;
-            ActiveWeaponData.Value.CurrentClipCount = ActiveWeapon.Value.ClipSize;
-        }
+            CompleteReload();
+    }
+
+    // Called only by the player input adapter; AI keeps ordinary timed reloads.
+    public bool TryActiveReload()
+    {
+        var weapon = ActiveWeapon.Value;
+        var data = ActiveWeaponData.Value;
+        if (weapon == null || data == null || !data.IsReloading.Value || data.ActiveReloadAttempted)
+            return false;
+
+        data.ActiveReloadAttempted = true;
+        float progress = data.ReloadElapsed / Mathf.Max(0.0001f, weapon.ReloadTime);
+        if (progress < weapon.ActiveReloadStart || progress > weapon.ActiveReloadEnd)
+            return false;
+
+        CompleteReload();
+        return true;
+    }
+
+    private void CompleteReload()
+    {
+        var data = ActiveWeaponData.Value;
+        data.ReloadElapsed = 0f;
+        data.CurrentClipCount = ActiveWeapon.Value.ClipSize;
+        data.IsReloading.Value = false;
     }
 
     private void UpdateCooldown()

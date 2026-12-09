@@ -41,10 +41,35 @@ public static class TargetRangeSimulationChecks
             int logCount = data.FindProperty("_logsPerWave").intValue;
             var inventory = (Inventory)data.FindProperty("_inventory").objectReferenceValue;
             var bow = (WedgeBow)data.FindProperty("_playerBow").objectReferenceValue;
+            var fastBow = (WedgeBow)data.FindProperty("_fastPlayerBow").objectReferenceValue;
+            var heavyBow = (WedgeBow)data.FindProperty("_heavyPlayerBow").objectReferenceValue;
+            var linearBow = (WedgeBow)data.FindProperty("_linearPlayerBow").objectReferenceValue;
+            var linearFastBow = (WedgeBow)data.FindProperty("_linearFastPlayerBow").objectReferenceValue;
+            var linearHeavyBow = (WedgeBow)data.FindProperty("_linearHeavyPlayerBow").objectReferenceValue;
+            Require(bow != null && fastBow != null && heavyBow != null
+                && linearBow != null && linearFastBow != null && linearHeavyBow != null,
+                "All six practice bows must be assigned.");
+            CheckLinearVariant(bow, linearBow);
+            CheckLinearVariant(fastBow, linearFastBow);
+            CheckLinearVariant(heavyBow, linearHeavyBow);
+            Require(bow.Damage == 5f && bow.ReloadTime == 3f && bow.ClipSize == 1
+                && fastBow.Damage == 2f && fastBow.ClipSize == 3 && fastBow.ReloadTime == 3f
+                && heavyBow.Damage == 9f && heavyBow.ClipSize == 1 && heavyBow.ReloadTime == 6f,
+                "Practice bow damage, clips and reload balance must match the prototype.");
+            Require(fastBow.FocusTimeSecs < bow.FocusTimeSecs && bow.FocusTimeSecs < heavyBow.FocusTimeSecs
+                && fastBow.FocusExponent == 2f && bow.FocusExponent == 2f && heavyBow.FocusExponent == 2f,
+                "Practice bows must use accelerating focus, ordered fast / medium / heavy.");
+            Require(data.FindProperty("_playerHealth").floatValue == 10f
+                && new SerializedObject(enemy.GetComponent<EnemyHealth>()).FindProperty("_maxHealth").floatValue == 9f
+                && new SerializedObject(flanker.GetComponent<EnemyHealth>()).FindProperty("_maxHealth").floatValue == 9f
+                && new SerializedObject(chaser.GetComponent<EnemyHealth>()).FindProperty("_maxHealth").floatValue == 2f,
+                "Prototype health must be player 10, archers 9, flying chaser 2.");
             Require(background != null && enemy != null && flanker != null && chaser != null
                 && cover != null && log != null && inventory != null && bow != null
                 && data.FindProperty("_font").objectReferenceValue != null,
                 "All scene references, including the HUD font, must be assigned.");
+            var enemyBow = AssetDatabase.LoadAssetAtPath<WedgeBow>("Assets/Combat/EnemyWedgeBow.asset");
+            Require(enemyBow != null && enemyBow.Damage == 3f, "Enemy bow arrows must deal 3 damage.");
             var player = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Core/Player/Player.prefab");
             Require(player != null, "Player prefab must exist.");
             var movement = player.GetComponentInChildren<PlayerMovement>(true);
@@ -118,9 +143,21 @@ public static class TargetRangeSimulationChecks
             Require(arena.Contains(spawn) && spawn.x < arena.center.x, "Player must spawn on the left of the background.");
             var originalSlots = inventory.SlotAssignments;
             int originalSelection = inventory.ActiveItemSlot.Value;
-            restore = inventory.BeginTemporaryLoadout(bow);
+            restore = inventory.BeginTemporaryLoadout(bow, fastBow, heavyBow, linearBow, linearFastBow, linearHeavyBow);
             Require(inventory.GetActiveItem() == bow, "Temporary bow must be selected.");
             Require(inventory.GetActiveItemInstanceData() != null, "Practice ammo must have fresh instance data.");
+            Require(inventory.SlotAssignments.Count == 6 && inventory.SlotAssignments[1].Item == fastBow
+                && inventory.SlotAssignments[2].Item == heavyBow && inventory.SlotAssignments[3].Item == linearBow
+                && inventory.SlotAssignments[4].Item == linearFastBow && inventory.SlotAssignments[5].Item == linearHeavyBow,
+                "Original bows must occupy slots 1–3 and linear twins slots 4–6.");
+            var fastAmmo = (RangedWeaponItem.InstanceData)inventory.SlotAssignments[1].ItemInstanceData;
+            fastAmmo.RecordShot();
+            fastAmmo.RecordShot();
+            Require(!fastAmmo.IsReloading.Value && fastAmmo.CurrentClipCount == 1,
+                "Fast bow must not reload before its third shot.");
+            fastAmmo.RecordShot();
+            Require(fastAmmo.IsReloading.Value && fastAmmo.CurrentClipCount == 0,
+                "Fast bow must reload after its third shot.");
             restore();
             restore = null;
             Require(ReferenceEquals(originalSlots, inventory.SlotAssignments)
@@ -145,7 +182,12 @@ public static class TargetRangeSimulationChecks
                     && text.canvasRenderer != null, "HUD text must initialize font/material/renderer before styling.");
             }
             owner.SetActive(false);
+            CheckCombatBars(player, bow, fastBow, owner.transform);
             CheckPlayerDamageTint(player, owner.transform);
+            CheckPlayerDive(player, owner.transform);
+            CheckTrainingCarryOverride(player, owner.transform,
+                data.FindProperty("_playerCarryCapacity").intValue,
+                data.FindProperty("_playerCarryingPenaltyScale").floatValue);
             CheckFlyingChaser(chaser, owner.transform);
             Set(brain, "_enemyPrefab", enemy);
             Set(brain, "_flankEnemyPrefab", flanker);
@@ -190,6 +232,196 @@ public static class TargetRangeSimulationChecks
             if (test.IsValid()) EditorSceneManager.CloseScene(test, true);
             if (opened && source.IsValid()) EditorSceneManager.CloseScene(source, true);
             if (previous.IsValid() && previous.isLoaded) SceneManager.SetActiveScene(previous);
+        }
+    }
+
+    private static void CheckCombatBars(GameObject prefab, WedgeBow bow, WedgeBow fastBow, Transform parent)
+    {
+        var player = UnityEngine.Object.Instantiate(prefab, parent);
+        try
+        {
+            var reload = player.GetComponentInChildren<ReloadBar>(true);
+            Require(reload != null, "Player must have a reload/ammo strip.");
+            Invoke(reload, "Awake");
+            var reloader = (Reloader)Get(reload, "_reloader");
+            var ammo = fastBow.CreateInstanceData();
+            reloader.SetActiveWeapon(fastBow, ammo);
+            Invoke(reload, "LateUpdate");
+            var ticks = (List<SpriteRenderer>)Get(reload, "_ammoTicks");
+            Require(EnabledTicks(ticks) == 3 && !reload.ProgressSprite.enabled,
+                "Loaded fast bow must display three white ticks instead of reload progress.");
+            foreach (var tick in ticks) Require(tick.color == Color.white, "Ammo ticks must be white.");
+            ammo.RecordShot();
+            Invoke(reload, "LateUpdate");
+            Require(EnabledTicks(ticks) == 2, "Firing must remove one ammo tick.");
+            ammo.RecordShot();
+            ammo.RecordShot();
+            ammo.ReloadElapsed = fastBow.ReloadTime * 0.5f;
+            Invoke(reload, "LateUpdate");
+            Require(EnabledTicks(ticks) == 0 && reload.ProgressSprite.enabled
+                && Mathf.Approximately(reload.ProgressSprite.transform.localScale.x, 0.5f),
+                "Reloading must replace all ticks with a proportional progress strip.");
+            reloader.SetActiveWeapon(bow, bow.CreateInstanceData());
+            Invoke(reload, "LateUpdate");
+            Require(EnabledTicks(ticks) == 1 && !reload.ProgressSprite.enabled,
+                "Switching to a loaded single-shot bow must show exactly one tick.");
+            reloader.SetActiveWeapon(null, null);
+            Invoke(reload, "LateUpdate");
+            Require(EnabledTicks(ticks) == 0 && !reload.ProgressSprite.enabled,
+                "Unequipping must hide ammo and reload progress.");
+
+            CheckActiveReload(reload, bow, fastBow);
+
+            var health = new ReactiveUnity.Reactive<float>(10f);
+            var bar = CombatHealthBar.Create(player.transform, health, 10f, reload.ProgressSprite, 2.4f);
+            var fill = (SpriteRenderer)Get(bar, "_fill");
+            var damage = (SpriteRenderer)Get(bar, "_damage");
+            Require(damage.color.g > 0.5f && damage.sortingOrder < fill.sortingOrder,
+                "Yellow damage trail must render behind red health.");
+            Require(fill.enabled && fill.color.r > fill.color.g && Mathf.Approximately(fill.transform.localScale.x, 1f),
+                "Full health must show a full-width red strip.");
+            health.Value = 4f;
+            Invoke(bar, "LateUpdate");
+            Require(Mathf.Approximately(fill.transform.localScale.x, 0.4f), "Health strip must track damage proportionally.");
+            Require(Mathf.Approximately(damage.transform.localScale.x, 1f),
+                "Lost health must initially remain visible as yellow.");
+            Invoke(bar, "UpdateDamageTrail", 0.4f, 0.1f);
+            Require(Mathf.Approximately((float)Get(bar, "_damageFraction"), 1f),
+                "Damage trail must pause before draining.");
+            Invoke(bar, "UpdateDamageTrail", 0.4f, 0.3f);
+            float trailing = (float)Get(bar, "_damageFraction");
+            Require(trailing > 0.4f && trailing < 1f, "Yellow damage must drain gradually toward red.");
+            health.Value = 2f;
+            Invoke(bar, "UpdateDamageTrail", 0.2f, 0f);
+            Invoke(bar, "UpdateDamageTrail", 0.2f, 0.1f);
+            Require(Mathf.Approximately((float)Get(bar, "_damageFraction"), trailing),
+                "Repeated hits must retain the trail and restart its delay.");
+            Invoke(bar, "UpdateDamageTrail", 0.2f, 2f);
+            Require(Mathf.Approximately((float)Get(bar, "_damageFraction"), 0.2f),
+                "Damage trail must stop at current health, not zero.");
+            health.Value = 6f;
+            Invoke(bar, "LateUpdate");
+            Require(Mathf.Approximately(damage.transform.localScale.x, 0.6f),
+                "Healing must immediately clear stale yellow damage.");
+            player.transform.localScale = Vector3.one * 0.5f;
+            Invoke(bar, "LateUpdate");
+            Require(Mathf.Approximately(bar.transform.lossyScale.x, 1f), "Half-scale actors must retain readable world-size health strips.");
+            health.Value = 0f;
+            Invoke(bar, "LateUpdate");
+            Require(!fill.enabled && !damage.enabled, "Dead actors must hide health and damage strips.");
+            health.Value = 10f;
+            Invoke(bar, "LateUpdate");
+            Require(fill.enabled && damage.enabled && Mathf.Approximately(fill.transform.localScale.x, 1f)
+                && Mathf.Approximately(damage.transform.localScale.x, 1f), "Encounter reset must restore health-strip width.");
+            Invoke(bar, "OnDisable");
+            Require(!fill.enabled && !damage.enabled, "Disable must hide both health layers.");
+            Invoke(reload, "OnDisable");
+            Require(EnabledTicks(ticks) == 0 && !reload.ProgressSprite.enabled, "Disable must hide the weapon strip.");
+        }
+        finally { UnityEngine.Object.DestroyImmediate(player); }
+    }
+
+    private static void CheckActiveReload(ReloadBar bar, WedgeBow bow, WedgeBow fastBow)
+    {
+        var reloader = (Reloader)Get(bar, "_reloader");
+        var data = fastBow.CreateInstanceData();
+        reloader.SetActiveWeapon(fastBow, data);
+        Require(!reloader.TryActiveReload() && !data.ActiveReloadAttempted,
+            "An active-reload request outside a reload must not consume an attempt.");
+        while (data.CurrentClipCount > 0) data.RecordShot();
+        data.ReloadElapsed = fastBow.ReloadTime * fastBow.ActiveReloadTarget;
+        Invoke(bar, "LateUpdate");
+        var zone = (SpriteRenderer)Get(bar, "_activeReloadZone");
+        var marker = (SpriteRenderer)Get(bar, "_activeReloadMarker");
+        Require(zone != null && marker != null && zone.enabled && marker.enabled && marker.color.g > 0.5f,
+            "Player reloads must show a yellow target zone and center marker.");
+        Bounds bounds = bar.ProgressSprite.sprite.bounds;
+        Vector3 fullScale = (Vector3)Get(bar, "_fullScale");
+        Vector3 fullPosition = (Vector3)Get(bar, "_fullPosition");
+        float markerCenter = marker.transform.localPosition.x + bounds.center.x * marker.transform.localScale.x;
+        Require(Mathf.Approximately(markerCenter,
+            fullPosition.x + (bounds.min.x + bounds.size.x * fastBow.ActiveReloadTarget) * fullScale.x),
+            "Marker must sit at the weapon's configured progress, independent of sprite pivot.");
+        Require(reloader.TryActiveReload() && !data.IsReloading.Value && data.CurrentClipCount == fastBow.ClipSize
+            && data.ReloadElapsed == 0f && data.IsCoolingDown.Value,
+            "Successful active reload must refill the clip without changing shot cooldown.");
+        Invoke(bar, "LateUpdate");
+        Require(!zone.enabled && !marker.enabled, "Reload completion must hide the target.");
+
+        foreach (float progress in new[] { 0f, 0.99f })
+        {
+            data = fastBow.CreateInstanceData();
+            while (data.CurrentClipCount > 0) data.RecordShot();
+            reloader.SetActiveWeapon(fastBow, data);
+            data.ReloadElapsed = fastBow.ReloadTime * progress;
+            Require(!reloader.TryActiveReload() && data.ActiveReloadAttempted && data.IsReloading.Value
+                && Mathf.Approximately(data.ReloadElapsed, fastBow.ReloadTime * progress),
+                "Early/late attempts must leave the ordinary reload unchanged.");
+            Invoke(bar, "LateUpdate");
+            Require(marker.color.g < 0.5f, "A spent attempt must dim the target.");
+            reloader.SetActiveWeapon(bow, bow.CreateInstanceData());
+            reloader.SetActiveWeapon(fastBow, data);
+            data.ReloadElapsed = fastBow.ReloadTime * fastBow.ActiveReloadTarget;
+            Require(!reloader.TryActiveReload(), "Spamming or swapping weapons must not grant another attempt.");
+            data.ReloadElapsed = fastBow.ReloadTime;
+            Invoke(reloader, "UpdateReloading");
+            Require(!data.IsReloading.Value && data.CurrentClipCount == fastBow.ClipSize,
+                "A missed attempt must still complete normally.");
+            while (data.CurrentClipCount > 0) data.RecordShot();
+            Require(!data.ActiveReloadAttempted, "A new reload must grant a new attempt.");
+        }
+        reloader.SetActiveWeapon(null, null);
+        Invoke(bar, "LateUpdate");
+        Require(!zone.enabled && !marker.enabled, "Unequip must hide active-reload targets.");
+    }
+
+    private static int EnabledTicks(List<SpriteRenderer> ticks)
+    {
+        int count = 0;
+        foreach (var tick in ticks) if (tick.enabled) count++;
+        return count;
+    }
+
+    private static void CheckLinearVariant(WedgeBow original, WedgeBow variant)
+    {
+        Require(variant.LinearVariantOf == original && variant.FocusExponent == 1f
+            && variant.FlipInventorySprite && !original.FlipInventorySprite
+            && variant.ItemSprite == original.ItemSprite, "Linear twin must link its original, inherit its icon, and flip only its inventory presentation.");
+        foreach (string property in new[] { "Damage", "ClipSize", "ReloadTime", "FireRateShotsPerSec",
+            "ProjectilePrefab", "ProjectileSpeedMultiplier", "KnockbackMode", "KnockbackForce", "EnergyCost",
+            "AllowMovementWhileCharging", "WideAngleDegrees", "FocusedAngleDegrees", "MovementAngleDegrees",
+            "FocusTimeSecs", "UnfocusTimeSecs", "StationaryVelocityThreshold" })
+        {
+            PropertyInfo info = typeof(WedgeBow).GetProperty(property);
+            Require(Equals(info.GetValue(original), info.GetValue(variant)), $"Linear twin differs in {property}.");
+        }
+        Require(!ReferenceEquals(original.CreateInstanceData(), variant.CreateInstanceData()),
+            "Linked tuning must not share ammo state.");
+
+        // Mutate disposable clones only: verify linkage is live, not a one-time balance copy.
+        var sourceClone = UnityEngine.Object.Instantiate(original);
+        var variantClone = UnityEngine.Object.Instantiate(variant);
+        try
+        {
+            var link = new SerializedObject(variantClone);
+            link.FindProperty("_linearVariantOf").objectReferenceValue = sourceClone;
+            link.ApplyModifiedPropertiesWithoutUndo();
+            var tuning = new SerializedObject(sourceClone);
+            tuning.FindProperty("_damage").floatValue = 17f;
+            tuning.FindProperty("_reloadTime").floatValue = 4.25f;
+            tuning.FindProperty("_focusTimeSecs").floatValue = 3.5f;
+            tuning.FindProperty("_activeReloadTarget").floatValue = 0.6f;
+            tuning.FindProperty("_activeReloadWindow").floatValue = 0.2f;
+            tuning.ApplyModifiedPropertiesWithoutUndo();
+            Require(variantClone.Damage == 17f && variantClone.ReloadTime == 4.25f
+                && variantClone.FocusTimeSecs == 3.5f && variantClone.FocusExponent == 1f
+                && variantClone.ActiveReloadTarget == 0.6f && variantClone.ActiveReloadWindow == 0.2f,
+                "Editing original balance must update the linear twin without changing its linear aim.");
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(variantClone);
+            UnityEngine.Object.DestroyImmediate(sourceClone);
         }
     }
 
@@ -348,6 +580,104 @@ public static class TargetRangeSimulationChecks
     private static void Invoke(object target, string name, params object[] arguments)
         => target.GetType().GetMethod(name, Private).Invoke(target, arguments);
 
+    private static void CheckTrainingCarryOverride(GameObject prefab, Transform parent, int capacity, float penaltyScale)
+    {
+        Require(capacity == 3 && Mathf.Approximately(penaltyScale, 1f / 3f),
+            "Training must permit three weight-one items with one-third carrying penalties.");
+        var player = UnityEngine.Object.Instantiate(prefab, parent);
+        Action restore = null;
+        try
+        {
+            var strength = player.GetComponentInChildren<PlayerStrength>(true);
+            var carry = strength.GetComponent<PlayerCarry>();
+            Invoke(strength, "Awake");
+            Invoke(strength, "Start");
+            int originalCapacity = carry.CarriedStack.Capacity;
+            float originalPenalty = strength.CarryingPenaltyScale;
+            string originalSave = strength.CaptureState();
+            int originalPickups = strength.TotalPickupCount;
+            restore = strength.BeginTemporaryCarryOverride(capacity, penaltyScale);
+            Require(carry.CarriedStack.Capacity == 3 && Mathf.Approximately(strength.CarryingPenaltyScale, penaltyScale),
+                "Temporary carry override must immediately update capacity and reactive penalty scale.");
+            strength.RegisterPickup("training-only-pickup");
+            Require(strength.TotalPickupCount == originalPickups && strength.CaptureState() == originalSave,
+                "Training pickups and override settings must not enter strength progression/save data.");
+            var log = Resources.Load<GameObject>("WorldObjects/Dry Log").GetComponent<IWeighty>();
+            for (int i = 0; i < 3; i++)
+            {
+                Require(carry.HasEnoughSpace(log.WeightyObject.Weight), "Training must allow each of three logs.");
+                carry.CarriedStack.Push(new StoredWeightyObject(log.WeightyObject, new SceneObjectRecord
+                    { PrefabId = log.PrefabId, PersistentID = $"training-carry-check-{i}" }));
+            }
+            Require(!carry.HasEnoughSpace(log.WeightyObject.Weight), "A fourth training log must exceed capacity.");
+            var movement = (PlayerMovementData)Get(strength.GetComponent<PlayerMovement>(), "_movementData");
+            Require(Mathf.Approximately(PlayerMovementData.GetLoadMultiplier(1f, movement.FullLoadSpeedMultiplier,
+                    strength.CarryingPenaltyScale), 0.9f)
+                && Mathf.Approximately(PlayerMovementData.GetLoadMultiplier(1f, movement.FullLoadForceMultiplier,
+                    strength.CarryingPenaltyScale), 1f - 0.4f / 3f),
+                "Full training load must reduce speed by 10% and driving force by roughly 13.3%.");
+            carry.ResetState();
+            Invoke(strength, "RefreshLevel");
+            Require(carry.CarriedStack.Capacity == capacity && Mathf.Approximately(strength.CarryingPenaltyScale, penaltyScale),
+                "Wave cleanup and level refresh must retain training carry settings.");
+            restore();
+            restore();
+            Require(carry.CarriedStack.Capacity == originalCapacity
+                && Mathf.Approximately(strength.CarryingPenaltyScale, originalPenalty) && strength.CaptureState() == originalSave,
+                "Override cleanup must be idempotent and restore normal strength without changing progress.");
+            strength.RegisterPickup("training-only-pickup");
+            Require(strength.TotalPickupCount == originalPickups + 1,
+                "Ignored training pickups must not pollute normal pickup deduplication.");
+        }
+        finally
+        {
+            player.GetComponentInChildren<PlayerCarry>(true).ResetState();
+            restore?.Invoke();
+            UnityEngine.Object.DestroyImmediate(player);
+        }
+    }
+
+    private static void CheckPlayerDive(GameObject prefab, Transform parent)
+    {
+        var player = UnityEngine.Object.Instantiate(prefab, parent);
+        try
+        {
+            var movement = player.GetComponentInChildren<PlayerMovement>(true);
+            var state = movement.GetComponent<PlayerState>();
+            var health = movement.GetComponent<PlayerHealth>();
+            var input = movement.GetComponent<UnityEngine.InputSystem.PlayerInput>();
+            var dive = input.actions.FindAction("Player/Dive");
+            Require(dive != null && dive.type == UnityEngine.InputSystem.InputActionType.Button,
+                "Player needs a Dive button action.");
+            bool spaceBound = false;
+            foreach (var binding in dive.bindings)
+                spaceBound |= binding.path == "<Keyboard>/space";
+            Require(spaceBound, "Dive must be bound to Space.");
+            var tuning = (PlayerMovementData)Get(movement, "_movementData");
+            tuning.ValidateConfiguration();
+            Require((int)PlayerStates.Barrowing == 9 && (int)PlayerStates.Diving == 10,
+                "Dive must append to existing state values, not renumber them.");
+            foreach (PlayerStates start in Enum.GetValues(typeof(PlayerStates)))
+            {
+                state.TransitionTo(start);
+                Require(state.CanDive() == (start is PlayerStates.Idle or PlayerStates.Crouched or PlayerStates.BowCharging or PlayerStates.ThrowCharging),
+                    "Dive eligibility must be limited to idle, crouched, bow charging and throw charging.");
+            }
+            state.TransitionTo(PlayerStates.Diving);
+            Require(!state.CanMove() && !state.CanInteract() && !state.CanCrouch() && !state.CanUseItem(),
+                "Diving must block normal movement, interaction, crouching and weapon use.");
+            Set(movement, "_stateController", state);
+            Set(movement, "_diveRemaining", tuning.DiveDuration);
+            Set(movement, "_nextDiveTime", 999f);
+            Set(health, "_movement", movement);
+            health.ResetForEncounter(invulnerable: true, health: 10f);
+            Require(state.Current.Value == PlayerStates.Idle && (float)Get(movement, "_diveRemaining") == 0f
+                && (float)Get(movement, "_nextDiveTime") == 0f && health.IsInvulnerable.Value,
+                "Encounter reset must clear dive and cooldown without clearing scene-granted protection.");
+        }
+        finally { UnityEngine.Object.DestroyImmediate(player); }
+    }
+
     private static void CheckPlayerDamageTint(GameObject prefab, Transform parent)
     {
         // Inactive prefab clone: no input, gameplay subscriptions, or health coroutines run.
@@ -389,7 +719,8 @@ public static class TargetRangeSimulationChecks
             Require(crouchRenderer.color == crouchOriginal, "Expired invulnerability must restore original colors.");
             health.IsInvulnerable.Value = true;
             update.Invoke(health, null);
-            health.ResetForEncounter(invulnerable: true);
+            health.ResetForEncounter(invulnerable: true, health: 10f);
+            Require(health.CurrentHealth.Value == 10f, "Encounter reset must apply prototype health without changing campaign tuning.");
             update.Invoke(health, null);
             Require(crouchRenderer.color == crouchOriginal, "Encounter reset must clear hit tint even while protected.");
         }

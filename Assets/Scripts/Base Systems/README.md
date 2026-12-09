@@ -10,13 +10,14 @@
 ## Flow
 
 - Bootstrapper → configured prefabs → scene manager loads saved world-object records, if present.
-- `SaveScene()` → Impermanent child records + exit game time → `<scene>[_<suffix>]_savedData.json`.
+- `SaveScene()` → Impermanent child records + in-flight thrown-object ground snapshots + exit game time → `<scene>[_<suffix>]_savedData.json`.
 - Load → replace Impermanent children with saved objects → process elapsed game minutes.
 - Player components → `PlayerComponents.json`; world objects implementing `ISceneSaveable` are excluded.
 - Inspector deletion → Bootstrapper's **own scene**, not the active scene → shared filename builder → delete exactly one file. Missing files are harmless; player/global saves and other suffixes are untouched.
 
 ## Invariants and gotchas
 
+- `UseItemInput` lives here but its hand-carry tap/hold/throw ownership is mapped in [player interaction](../Player/Interaction/README.md). Projectile payloads preserve in-flight records in the scene save, not player carry data; IDs/state survive as grounded objects on load. `ThrownObjectPayload.CaptureInFlight` adds these records without consuming the active flight.
 - Runtime scene save/load uses the active scene and `SceneSaveSuffix`. Transient scenes skip scene and player persistence.
 - **Standalone Scene** is a per-scene Bootstrapper override (enabled on `TargetRange`, not the shared prefab). Bootstrapper runs at order -2000, registers the scene as transient before spawning dependencies, and clears pending campaign spawns. Its static scene handle resets on subsystem registration and only applies while that scene is active, even after Bootstrapper destroys itself.
 - Standalone mode blocks all `SmoothSceneManager` transitions; death restores health in place unless a scene-owned death override handles it, and sleep restores energy without the overnight routine. Prefab spawning/configuration is otherwise unchanged: this removes campaign scene requirements, not shared asset dependencies.

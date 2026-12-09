@@ -11,6 +11,8 @@ public class EnemyHealth : MonoBehaviour, IDamageable
     public Reactive<float> CurrentHealth = new Reactive<float>(0);
     public Reactive<bool> IsInvulnerable = new(false);
 
+    public float MaxHealth => _maxHealth;
+
     public bool IsVulnerable => isActiveAndEnabled && CurrentHealth.Value > 0f && !IsInvulnerable.Value;
 
     private void OnEnable()

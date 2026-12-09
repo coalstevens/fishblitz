@@ -127,6 +127,7 @@ public class PlayerAnimatorController : MonoBehaviour
         switch (curr)
         {
             case PlayerStates.Idle:
+            case PlayerStates.ThrowCharging:
                 if (isRunning)
                     HandleRunning();
                 else
@@ -154,6 +155,7 @@ public class PlayerAnimatorController : MonoBehaviour
                 HandlePickingUp();
                 break;
             case PlayerStates.Crouched:
+            case PlayerStates.Diving:
                 HandleCrouched();
                 break;
             case PlayerStates.BowCharging:

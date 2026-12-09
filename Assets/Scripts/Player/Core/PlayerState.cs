@@ -13,7 +13,9 @@ public enum PlayerStates
     PickingUp,
     Crouched,
     BowCharging,
-    Barrowing
+    Barrowing,
+    Diving,
+    ThrowCharging
 }
 
 public class PlayerState : MonoBehaviour
@@ -37,9 +39,11 @@ public class PlayerState : MonoBehaviour
     private bool _transitioning;
 
     public bool CanMove() =>
-        Current.Value is PlayerStates.Idle or PlayerStates.Birding or PlayerStates.BowCharging or PlayerStates.Barrowing;
+        Current.Value is PlayerStates.Idle or PlayerStates.Birding or PlayerStates.BowCharging or PlayerStates.Barrowing or PlayerStates.ThrowCharging;
 
     public bool CanInteract() => Current.Value is PlayerStates.Idle;
+
+    public bool CanDive() => Current.Value is PlayerStates.Idle or PlayerStates.Crouched or PlayerStates.BowCharging or PlayerStates.ThrowCharging;
 
     public bool CanCrouch() => Current.Value is PlayerStates.Idle;
 
@@ -48,7 +52,7 @@ public class PlayerState : MonoBehaviour
     public bool CanUseItem() =>
         Current.Value is not (PlayerStates.Celebrating or PlayerStates.Catching or PlayerStates.Axing
             or PlayerStates.PickingUp or PlayerStates.Birding or PlayerStates.BowCharging
-            or PlayerStates.Barrowing);
+            or PlayerStates.Barrowing or PlayerStates.Diving or PlayerStates.ThrowCharging);
 
     private void Awake()
     {
@@ -92,7 +96,7 @@ public class PlayerState : MonoBehaviour
         switch (current)
         {
             case PlayerStates.BowCharging:
-                if (FindFirstObjectByType<WeaponWielder>() is { } wielder)
+                if (GetComponentInChildren<WeaponWielder>() is { } wielder)
                     wielder.AbortCharge();
                 break;
         }
