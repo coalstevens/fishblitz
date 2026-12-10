@@ -87690,6 +87690,7 @@ GameObject:
   m_Component:
   - component: {fileID: 4927552568565353523}
   - component: {fileID: 5053139975906843037}
+  - component: {fileID: 5053139975906843038}
   m_Layer: 0
   m_Name: Clouds
   m_TagString: Fog
@@ -88269,6 +88270,21 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 6812285457286002210, guid: e76509c62b69f40d082053d462c8b6c3, type: 3}
   m_PrefabInstance: {fileID: 4209383881099941354}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &5053139975906843038
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1185779435438635532}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f083b18b48f442dbbd201c28323611ad, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  _bakeShader: {fileID: 4800000, guid: 719ad57505414b86a980782abfb06728, type: 3}
+  _resolution: 256
+  _updatesPerSecond: 8
 --- !u!4 &4927552568565353523
 Transform:
   m_ObjectHideFlags: 0
@@ -88310,7 +88326,7 @@ SpriteRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 01b1a34b49c0c4250b768c2eb142461c, type: 2}
+  - {fileID: -876546973899608171, guid: c54f4de6af002431aae6a46c5a47c287, type: 3}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
