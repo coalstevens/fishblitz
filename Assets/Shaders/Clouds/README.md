@@ -9,10 +9,12 @@ use the cached cloud-shadow system, replacing the former uncached Clouds graph.
 | `Clouds.shadergraph` / `Clouds.mat` | Sprite Lit overlay; world position → `CloudShadows` → Base Color / Alpha. |
 | `CloudShadowBake.shader` | One low-resolution procedural draw into a linear alpha-mask texture (red channel). Explicit bake time; excludes the cache-reading wrapper to prevent feedback. |
 | [`CloudShadowCache.cs`](../../Scripts/Weather/CloudShadowCache.cs) | Owns two runtime render textures and one material, validates/recreates resources before use, bakes at a capped rate, publishes global textures/bounds/blend, releases resources on disable. Failures log once and disable the component. |
-| `Sawmill.unity` → `Clouds` | Stationary overlay sprite with the cache component and serialized bake-shader reference. |
+| `Assets/Core/Outside/Clouds.prefab` | Scene-local overlay with the cache and serialized bake-shader reference. Bootstrapper spawns it through BootConfig's Outside Prefabs. |
+| [`FitSpriteToWorldBounds.cs`](../../Scripts/Weather/FitSpriteToWorldBounds.cs) | Fits the overlay once in Start to the World-tagged object's Collider2D bounds, before the first LateUpdate bake; accounts for collider offset and sprite pivot. |
 
 ```text
-SpriteRenderer world XY bounds + Time.time
+Bootstrapper (Outside) → Clouds prefab → fit to World Collider2D in Start
+  → SpriteRenderer world XY bounds + Time.time
   → CloudShadowCache (256 longest edge, 8 updates/sec by default)
   → CloudShadowBake → CloudShadowsProcedural_float
   → current / previous linear R8 textures (ARGB32 fallback)
@@ -35,7 +37,8 @@ SpriteRenderer world XY bounds + Time.time
 - Runtime textures/materials are transient; nothing is saved or read back to CPU.
 - Disabled, missing or failed caches produce transparent shadows. There is **no
   procedural fallback** in the visible Shader Graph, including editor previews.
-  Other scenes using Clouds need their own cache component to show shadows.
+  Outside scenes receive the prefab/cache automatically; do not add scene-owned
+  copies. Inside scenes do not spawn it.
 - Initialization is idempotent in LateUpdate, not dependent solely on OnEnable.
   Static ownership/global enable reset at subsystem registration for Enter Play
   Mode with domain reload disabled. Missing materials and lost/null textures are
@@ -43,6 +46,11 @@ SpriteRenderer world XY bounds + Time.time
 - CPU Profiler marker `CloudShadowCache.ProceduralBake` isolates bake submissions;
   use GPU profiling/Frame Debugger to measure the actual graphics cost. The bake
   still searches 49 candidates per texel; per-cloud quads remain a future option.
-- Bake shader is referenced by the component in the scene so builds retain it.
-  For another scene, add `CloudShadowCache` to its Clouds overlay and assign
-  `CloudShadowBake.shader` (Reset also finds the shader in the editor).
+- Bake shader is referenced by the prefab's cache component so builds retain it.
+- Fitting requires one active World-tagged object with an enabled, nonzero
+  Collider2D, plus an assigned sprite. Keep the prefab unparented, unrotated,
+  unflipped and in Simple draw mode. Invalid setup logs and disables the overlay
+  and cache. Z is preserved; XY scale need not be uniform. Bounds are axis-aligned
+  coverage, not clipping to an irregular collider shape.
+- Fitting is scene-entry-only; runtime world-bound changes are not tracked.
+  Shader sampling is world-space, so fitting does not stretch cloud features.

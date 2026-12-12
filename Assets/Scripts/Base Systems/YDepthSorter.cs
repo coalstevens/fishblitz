@@ -26,7 +26,7 @@ public class YDepthSorter : MonoBehaviour
 
         Assert.IsTrue(
             _spriteRenderer != null || _sortingGroup != null || _canvas != null,
-            "StaticSpriteSorting: No SpriteRenderer, SortingGroup, or Canvas found on this GameObject."
+            "YDepthSorter: No SpriteRenderer, SortingGroup, or Canvas found on this GameObject."
         );
     }
 
