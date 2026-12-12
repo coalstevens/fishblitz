@@ -89,7 +89,7 @@ public static class WedgeBowEnemyChecks
 
     private static void CheckBasicPursuit(Scene scene, List<Action> cleanups)
     {
-        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Combat/BasicBowEnemy.prefab");
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Combat/Enemies/Archers/BasicBowEnemy.prefab");
         var actor = Object.Instantiate(prefab, new Vector3(100f, 0f, 0f), Quaternion.identity);
         SceneManager.MoveGameObjectToScene(actor, scene);
         var aim = actor.GetComponent<EnemyAimProvider>();
@@ -148,7 +148,7 @@ public static class WedgeBowEnemyChecks
         // Same visible target and ready decision: only the flank archetype should move.
         foreach (string name in new[] { "BasicBowEnemy", "FlankBowEnemy" })
         {
-            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Combat/{name}.prefab");
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Combat/Enemies/Archers/{name}.prefab");
             Require(prefab != null, $"{name} prefab must exist.");
             var actor = Object.Instantiate(prefab, new Vector3(48f, 0f, 0f), Quaternion.identity);
             SceneManager.MoveGameObjectToScene(actor, scene);
@@ -183,7 +183,7 @@ public static class WedgeBowEnemyChecks
 
     private static void CheckPerceptionAndControl(Scene scene, List<Action> cleanups)
     {
-        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Combat/FlankBowEnemy.prefab");
+        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Combat/Enemies/Archers/FlankBowEnemy.prefab");
         Require(prefab != null, "Enemy prefab must exist.");
         GameObject actor = Object.Instantiate(prefab, new Vector3(-4f, 0f, 0f), Quaternion.identity);
         SceneManager.MoveGameObjectToScene(actor, scene);

@@ -1,6 +1,6 @@
 # Projectiles — system map
 
-Faction-independent projectiles shared by weapons, pattern-firing enemies, and traps.
+Faction-independent projectiles shared by weapons, carried throws, and traps.
 
 ## Lifecycle
 
@@ -11,7 +11,7 @@ Faction-independent projectiles shared by weapons, pattern-firing enemies, and t
 
 ## Wiring and change points
 
-- Prefabs live in `Assets/Combat/`; they need `Projectile`, `Rigidbody2D`, `SpriteRenderer`, and a `ContactHitbox` on an active child or the root to damage targets.
+- Prefabs live in `Assets/Combat/Projectiles/`; they need `Projectile`, `Rigidbody2D`, `SpriteRenderer`, and a `ContactHitbox` on an active child or the root to damage targets.
 - Damage/faction come from the attacker at fire time, not the projectile prefab. The same prefab can serve multiple factions.
 - Spawn/orientation: `ProjectileEmitter`. Base speed, lifespan, obstacle mask, and flight lifecycle: `Projectile`. The emitter's per-shot speed multiplier is supplied by `RangedWeaponItem.ProjectileSpeedMultiplier` for shared weapon wielders; pooling never changes the prefab's base speed.
 - `ThrownObject.prefab` clones arrow flight/damage setup, with **Projectiles_1** and a centered hitbox; it additionally stops at low/ground obstacles. `ThrownObjectPayload` receives the original top-of-stack record after launch, searches up to 8 grid rings for an unoccupied cell with a free solid footprint, then uses normal `SceneSpawner.CalculateWorldPosition` offsets and record restore under Impermanent. Box/circle footprints are checked against the same physics scene; no safe space means retain/retry, not item destruction. A normal hit or lifespan expiry restores once; active records are included in scene saves as grounded objects (original ground position is the snapshot fallback if all landing cells are blocked).

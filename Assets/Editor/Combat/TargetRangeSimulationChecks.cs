@@ -36,7 +36,6 @@ public static class TargetRangeSimulationChecks
             var enemy = (GameObject)data.FindProperty("_enemyPrefab").objectReferenceValue;
             var flanker = (GameObject)data.FindProperty("_flankEnemyPrefab").objectReferenceValue;
             var chaser = (GameObject)data.FindProperty("_chaserEnemyPrefab").objectReferenceValue;
-            var cover = (GameObject)data.FindProperty("_coverPrefab").objectReferenceValue;
             var log = (GameObject)data.FindProperty("_dryLogPrefab").objectReferenceValue;
             int logCount = data.FindProperty("_logsPerWave").intValue;
             var inventory = (Inventory)data.FindProperty("_inventory").objectReferenceValue;
@@ -65,10 +64,10 @@ public static class TargetRangeSimulationChecks
                 && new SerializedObject(chaser.GetComponent<EnemyHealth>()).FindProperty("_maxHealth").floatValue == 2f,
                 "Prototype health must be player 10, archers 9, flying chaser 2.");
             Require(background != null && enemy != null && flanker != null && chaser != null
-                && cover != null && log != null && inventory != null && bow != null
+                && log != null && inventory != null && bow != null
                 && data.FindProperty("_font").objectReferenceValue != null,
                 "All scene references, including the HUD font, must be assigned.");
-            var enemyBow = AssetDatabase.LoadAssetAtPath<WedgeBow>("Assets/Combat/EnemyWedgeBow.asset");
+            var enemyBow = AssetDatabase.LoadAssetAtPath<WedgeBow>("Assets/Combat/Enemies/Archers/EnemyWedgeBow.asset");
             Require(enemyBow != null && enemyBow.Damage == 3f, "Enemy bow arrows must deal 3 damage.");
             var player = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Core/Player/Player.prefab");
             Require(player != null, "Player prefab must exist.");
@@ -107,8 +106,6 @@ public static class TargetRangeSimulationChecks
             Require(chaserHurtbox.isTrigger && chaserHurtbox.size == chaserBody.size
                 && chaserHitbox.isTrigger && chaserHitbox.size.x > chaserBody.size.x,
                 "Half-size chaser must retain a matching hurtbox and slightly wider contact attack trigger.");
-            Require(cover.GetComponent<Collider2D>() != null && !cover.GetComponent<Collider2D>().isTrigger,
-                "Arena obstacles must retain their solid movement-blocking footprint.");
             Require(logCount > 0 && log.GetComponent<GenericWeightyObject>() != null
                 && log.GetComponent<GenericWeightyObject>().PrefabId == "Dry Log"
                 && log.GetComponent<CircleCollider2D>() != null
@@ -120,9 +117,9 @@ public static class TargetRangeSimulationChecks
                     Require(!spawner.enabled, "Normal world spawners must be disabled in TargetRange.");
             var levels = (TargetRangeSimulation.Level[])Get(simulation, "_levels");
             Require(levels.Length == 5, "Expected five levels.");
-            int[] totals = { 1, 2, 1, 2, 1 };
+            int[] totals = { 1, 2, 1, 2, 2 };
             int[] flanks = { 0, 0, 1, 1, 0 };
-            int[] chasers = { 0, 0, 0, 0, 1 };
+            int[] chasers = { 0, 0, 0, 0, 2 };
             for (int i = 0; i < levels.Length; i++)
                 Require(levels[i].Enemies == totals[i] && levels[i].FlankEnemies == flanks[i]
                     && levels[i].ChaserEnemies == chasers[i],
@@ -215,12 +212,12 @@ public static class TargetRangeSimulationChecks
                     occupied.Clear();
                     occupied.Add(new Bounds(spawn, new Vector3(5f, 5f, 1f)));
                     var random = new System.Random(seed);
-                    for (int i = 0; i < level.Enemies + level.Cover + logCount; i++)
+                    for (int i = 0; i < level.Enemies + logCount; i++)
                     {
                         bool isEnemy = i < level.Enemies;
-                        bool isLog = i >= level.Enemies + level.Cover;
+                        bool isLog = !isEnemy;
                         var enemyType = (GameObject)selectEnemy.Invoke(brain, new object[] { level, i });
-                        object[] args = { isEnemy ? enemyType : isLog ? log : cover, random, isEnemy, null };
+                        object[] args = { isEnemy ? enemyType : log, random, isEnemy, null };
                         Require((bool)place.Invoke(brain, args), $"Layout failed: {level.Enemies} enemies, seed {seed}.");
                         var instance = (GameObject)args[3];
                         if (isEnemy) Require(instance.transform.position.x > arena.center.x, "Enemy must spawn on right.");

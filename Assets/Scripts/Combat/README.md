@@ -10,7 +10,7 @@ IAimProvider → WeaponWielder → ProjectileEmitter → Projectile
 ContactHitbox → Hurtbox → IDamageable (PlayerHealth / EnemyHealth)
 ```
 
-`ProjectileFiringEnemy` and `CannonTrap` fire through `ProjectileEmitter` directly, without `WeaponWielder`.
+`CannonTrap` fires through `ProjectileEmitter` directly, without `WeaponWielder`.
 
 ## Systems
 
@@ -18,8 +18,8 @@ ContactHitbox → Hurtbox → IDamageable (PlayerHealth / EnemyHealth)
 - [Projectiles](Projectiles/README.md): pooled spawning, flight, and return lifecycle.
 - [Damage](Damage/README.md): hit detection, damage payloads, defensive colliders, and knockback.
 - [Arena obstacles](Cover/README.md): physical low obstacles and projectile/navigation rules; crouch-based cover protection has been removed.
-- [Enemies](Enemies/README.md): movement, firing patterns, enemy health, and traps.
-- [Combat simulation](Simulation/README.md): standalone TargetRange five-level arena, random cover/enemies, death retries, and win loop.
+- [Enemies](Enemies/README.md): movement, tactical archers, enemy health, and traps.
+- [Combat simulation](Simulation/README.md): standalone TargetRange five-level arena, random enemies/logs, death retries, and win loop.
 
 ## Shared rules
 
@@ -31,7 +31,7 @@ ContactHitbox → Hurtbox → IDamageable (PlayerHealth / EnemyHealth)
 - `PhysicsMovementMotor2D` is the shared player/enemy locomotion motor. Controllers call `Drive` every `FixedUpdate`; the motor runs afterward (`DefaultExecutionOrder(100)`) and consumes the request once. Missing requests mean bounded idle braking, including stationary enemies and disabled controllers. `Configure(PhysicsMovementSettings)` receives a resolved copy from data, retained across missing requests and disable/re-enable. The motor has no serialized tuning or fallback constants. Owners configure it in `Awake`; `Start` asserts setup, and unconfigured motors apply no locomotion force.
 - The motor applies velocity-error feedback as a bounded force, without mass compensation or total-velocity clamps. Mass affects acceleration, impacts, and pushing. `VelocityGain` controls responsiveness; driving/braking limits control how strongly movement resists external motion. Passive Rigidbody damping also dissipates motion.
 - Controllers own intent, not body velocity. `HardStop` is reserved for resets/teleports/tutorial freezes; ordinary stops and movement-restricted states brake rather than cancel impacts.
-- Actor prefabs use dynamic, zero-gravity bodies, frozen rotation, continuous collision detection, mass 1 as an initial reference, and damping 0.5. `Assets/Combat/ActorBody.physicsMaterial2D` supplies frictionless, non-bouncy body contact; motor braking/damping represent top-down ground resistance. Tune mass and force together per creature.
+- Actor prefabs use dynamic, zero-gravity bodies, frozen rotation, continuous collision detection, mass 1 as an initial reference, and damping 0.5. `Assets/Combat/Physics/ActorBody.physicsMaterial2D` supplies frictionless, non-bouncy body contact; motor braking/damping represent top-down ground resistance. Tune mass and force together per creature.
 - Solid colliders supply natural creature pushing/impact momentum. Damage colliders remain separate triggers. Chaser contact damage has no extra scripted impulse; projectiles still supply explicit attack impulses. The People/FlyingEnemy/GroundEnemy collision pairs already permit physical contact; faction only filters damage.
 - Birds and their shared `SteeringForces` implementation are deliberately not migrated. Fixed cannon traps are not locomoting actors.
 
@@ -41,7 +41,6 @@ ContactHitbox → Hurtbox → IDamageable (PlayerHealth / EnemyHealth)
 | --- | --- |
 | `PlayerMovement` | `PlayerMovementData.Walking` / `.Wheelbarrow`; applies load penalties to a settings copy |
 | `FlyingChaser` | `FlyingChaserMovementData`: motor settings, wander/chase intent, locked fly-by speed/force/overshoot and recovery timing/braking |
-| `ProjectileFiringEnemy` | `ProjectileFiringEnemyMovementData`: motor settings plus idle/engage speeds |
 | `WedgeBowEnemyController` | `WedgeBowEnemyData`: motor settings plus tactical movement/timing/ranges |
 | `PhysicsMovementSetup` | `PhysicsMovementData`: explicit configuration for stationary actors without a locomotion controller |
 
@@ -55,5 +54,8 @@ Each actor has exactly one configuration owner. Enemy motor settings are configu
 ## Wiring
 
 - Player: `Assets/Core/Player/Player.prefab`; [health/state](../Player/Core/README.md) and [energy/survival](../Player/Survival/README.md) implementations remain player-owned.
-- Combat actor/projectile prefabs: `Assets/Combat/`. Movement assets alongside them: `ChaserMovementData.asset`, shared `ProjectileEnemyMovementData.asset` (SingleShot/SpreadShot/ParallellShot), and `BasicBowEnemyData.asset` / `FlankBowEnemyData.asset` (shared tactical controller, flanking disabled/enabled respectively). `StationaryMovementData.asset` remains available for stationary actors. The wedge enemy uses its own `EnemyWedgeBow.asset`, leaving player weapon balance separate.
+- `Assets/Combat/Enemies/Archers/`: Basic/Flank prefabs and tuning data, plus enemy-only `EnemyWedgeBow.asset` (player balance stays separate).
+- `Assets/Combat/Enemies/Chasers/`: flying chaser prefab and `ChaserMovementData.asset`.
+- `Assets/Combat/Projectiles/`: Arrow, Cannon_Shot and ThrownObject prefabs. `Physics/`: actor body material and stationary movement data. `UI/`: reload frame. `Simulation/`: six practice bow assets.
+- Obsolete Cover/SingleShot/SpreadShot/ParallellShot prefabs, pattern-firing controller and its movement data were removed. TargetRange no longer spawns cover; general obstacle physics/navigation remain.
 - Weapon assets: `Assets/Resources/Items/`.

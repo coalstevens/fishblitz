@@ -31,7 +31,7 @@ public static class CarriedThrowChecks
             var state = input.GetComponent<PlayerState>();
             var source = (WedgeBow)Get(input, "_throwWeapon");
             var projectilePrefab = (GameObject)Get(input, "_throwProjectile");
-            Require(source == AssetDatabase.LoadAssetAtPath<WedgeBow>("Assets/Combat/SimulationBow.asset"),
+            Require(source == AssetDatabase.LoadAssetAtPath<WedgeBow>("Assets/Combat/Simulation/SimulationBow.asset"),
                 "Throws must read medium-bow tuning live.");
             Require(projectilePrefab != null && projectilePrefab.GetComponent<ThrownObjectPayload>() != null
                 && projectilePrefab.GetComponent<Projectile>() != null

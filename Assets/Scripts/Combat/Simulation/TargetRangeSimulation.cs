@@ -20,14 +20,12 @@ public class TargetRangeSimulation : MonoBehaviour
         [Min(0)] public int FlankEnemies;
         [Tooltip("Number of the total enemies that use the flying contact-chaser prefab.")]
         [Min(0)] public int ChaserEnemies;
-        [Min(0)] public int Cover;
     }
 
     [SerializeField] private Tilemap _background;
     [SerializeField] private GameObject _enemyPrefab;
     [SerializeField] private GameObject _flankEnemyPrefab;
     [SerializeField] private GameObject _chaserEnemyPrefab;
-    [SerializeField] private GameObject _coverPrefab;
     [SerializeField] private GameObject _dryLogPrefab;
     [SerializeField, Min(0)] private int _logsPerWave = 8;
     [SerializeField] private Inventory _inventory;
@@ -48,11 +46,11 @@ public class TargetRangeSimulation : MonoBehaviour
     [SerializeField, Min(1)] private int _startLevel = 1;
     [SerializeField] private Level[] _levels =
     {
-        new() { Enemies = 1, Cover = 12 },
-        new() { Enemies = 2, Cover = 14 },
-        new() { Enemies = 1, FlankEnemies = 1, Cover = 16 },
-        new() { Enemies = 2, FlankEnemies = 1, Cover = 18 },
-        new() { Enemies = 1, ChaserEnemies = 1, Cover = 20 }
+        new() { Enemies = 1 },
+        new() { Enemies = 2 },
+        new() { Enemies = 1, FlankEnemies = 1 },
+        new() { Enemies = 2, FlankEnemies = 1 },
+        new() { Enemies = 1, ChaserEnemies = 1 }
     };
 
     public int CurrentLevel => _level + 1;
@@ -95,7 +93,6 @@ public class TargetRangeSimulation : MonoBehaviour
         Assert.IsNotNull(_enemyPrefab);
         Assert.IsNotNull(_flankEnemyPrefab);
         Assert.IsNotNull(_chaserEnemyPrefab);
-        Assert.IsNotNull(_coverPrefab);
         Assert.IsNotNull(_dryLogPrefab);
         Assert.IsNotNull(_dryLogPrefab.GetComponent<GenericWeightyObject>());
         Assert.IsNotNull(_inventory);
@@ -256,7 +253,7 @@ public class TargetRangeSimulation : MonoBehaviour
         _occupied.Add(new Bounds(_playerSpawn, new Vector3(5f, 5f, 1f)));
         var random = new System.Random(unchecked(_seed + _level * 7919));
         Level level = _levels[_level];
-        // Place opponents first so random cover cannot consume the enemy spawn zone.
+        // Reserve the enemy spawn zone before scattering logs.
         for (int i = 0; i < level.Enemies; i++)
         {
             GameObject prefab = GetEnemyPrefab(level, i);
@@ -269,8 +266,6 @@ public class TargetRangeSimulation : MonoBehaviour
             // Opponents wait through the level announcement rather than getting a free opening shot.
             enemy.SetActive(false);
         }
-        for (int i = 0; i < level.Cover; i++)
-            if (!TryPlace(_coverPrefab, random, rightSide: false, out _)) return PlacementFailed();
         for (int i = 0; i < _logsPerWave; i++)
         {
             if (!TryPlace(_dryLogPrefab, random, rightSide: false, out var log)) return PlacementFailed();
