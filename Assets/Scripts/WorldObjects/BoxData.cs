@@ -13,6 +13,10 @@ public class BoxData : ScriptableObject
     [Header("Requirements")]
     public List<RequiredObject> RequiredObjects = new();
 
+    [Header("Progression")]
+    [Tooltip("Completes the saved sawmill repair instead of spawning a prize.")]
+    public bool CompletesSawmillRepair;
+
     [Header("Prize")]
     public GameObject PrizePrefab;
     public Inventory.Item PrizeItem;

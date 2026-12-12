@@ -3,16 +3,35 @@
 ## Runtime ownership
 
 - `SceneReference`: serialized scene name/GUID pair. Runtime loading uses the name; GUIDs support editor rename synchronization and exact-path validation.
-- `SmoothSceneManager` / `LevelChanger`: scene transitions. Their string overloads are not statically validated; serialized loading destinations must opt into validation.
+- `LevelChanger`: destination scene/spawn ID and optional **End TWN Run On Exit** boundary effect. `SceneTransition` children own walk-through/interact activation; `SceneSpawn` children label local arrivals with stable scene-unique IDs. `Core/SceneConnection.prefab` is the reusable authoring layout. LevelChanger no longer owns activation callbacks or coordinate spawns: every connection requires a destination spawn ID and a child SceneTransition.
+- `SceneArrival`: stages a named arrival, resolves only in the intended non-additive scene, then reapplies position/body/motor under the fade after Start/player restoration. Missing/duplicate markers log errors, never choose an arbitrary match.
+- `SmoothSceneManager` / `SceneTransitionOverlay`: validate destination availability and serialize loading through one global guard. Save source world → optional boundary hook → save player/global components → assign target suffix → fade/load → complete named arrival → fade in. String overloads are not statically validated; serialized destinations must opt into validation.
 - `RequireSceneInBuildAttribute`: mark a `SceneReference` field, list, or containing field when its values are **loading destinations**. Unannotated references identify scenes as lookup/configuration data and need not be enabled in every build.
 
 ### Annotated destinations
 
 - `LevelChanger._toScene`, `IntroManager._toScene`, `Maron._warpScene`.
 - `PlayerHealth._respawnScene`, `PlayerEnergyManager._sleepScene`.
-- `TwnDetour._detourScene`, `WeightedScene.Scene` (procedural scene pools/forks).
+- `TwnDetour._detourScene`, `TwnRouteSection.Scenes`, and `TwnConfig.StartScene` / `ForkScene` / `MergeScene` (authored route destinations).
 
-Rain, narrator, drying, camera, fish, and spawn-table scene keys remain lookup-only. `TwnConfig.StartScene` is an activation/comparison key, not a loading call; `InteriorScenes` and `ExcludedFromTwnClear` enumerate persistence data. Actual detour destinations are checked on `TwnDetour`.
+Rain, narrator, drying, camera, fish, and spawn-table scene keys remain lookup-only. TWN `InteriorScenes` and `ExcludedFromTwnClear` enumerate persistence data; actual detour destinations are checked on `TwnDetour`. TWN config shape errors (empty required scenes, empty/duplicate path scenes, ambiguous fork bindings) also block scoped builds. [TWN](../TheWayNorth/README.md) owns authored topology and location identity; `SmoothSceneManager` asks it for a unique location's save suffix on external campaign loads with no explicit suffix.
+
+## Ordinary scene connections
+
+```text
+Sawmill / To Lobby (Ends TWN Run)        Lobby / To Sawmill
+  Spawn [from-lobby]                      Spawn [from-sawmill]
+  Transition [walk-through collider]      Transition [walk-through collider]
+```
+
+- LevelChanger's **Trigger: Interact / Walkthrough** dropdown edits its single child SceneTransition directly; multiple transitions are configured individually. No `OnInteract` compatibility field remains. Walkthrough needs a trigger collider; Interact accepts a solid collider too, preserving the shed door's physical blocking. Collider layers/geometry stay on the Transition, so player-cursor lookup finds the activation component on the collider object.
+- Root LevelChanger targets the **other scene's** spawn ID; its own Spawn is for return arrivals. Move roots/children freely; keep spawns outside transition colliders, allowing room for the player's body. Gizmos distinguish orange transitions from cyan spawns; root labels and Inspector describe destination and reset effect.
+- Lobby's shed entrance targets `AbandonedShed / from-lobby`; the shed exit targets `Lobby / from-abandoned-shed`. Named arrivals sit inside the shed and outside the Lobby entrance, clear of the transition colliders. Lobby's marker is a child of Abandoned Shed; the interior marker is under Room beside the existing exit trigger. Activation now belongs to child SceneTransitions; existing repair scripts, sound references, solid interaction colliders and walk-through trigger geometry are preserved. Outside's older shed entrance shares the interior `from-lobby` doorway arrival; the shed exit still leads to Lobby.
+- Outside ↔ WaterfallCave now targets `from-outside` (cave) / `from-waterfall-cave` (Outside), replacing coordinate destinations. Outside's arrival is farther south of the cave mouth to avoid immediate re-entry; both markers live beside their connections under World/Room.
+- `Assets/Archive/Level Change Trigger Zone.prefab` remains referenced by AbandonedShed/Outside/WaterfallCave, but is migrated: its original LevelChanger/collider IDs remain stable while the collider now belongs to its child Transition. Scene prefab overrides still address the same collider.
+- Only Sawmill → Lobby ends TWN. Normal backtracking, Maron, death/sleep and detours do not. Special-scene world saves and campaign components are retained; see [TWN](../TheWayNorth/README.md).
+- Lobby is enabled in global and School scene lists. School also includes Lobby's existing shed/outside/cave destinations; standalone TrainingGrounds remains unchanged.
+- **Tools → Scene Connections → Run Connection And Region Reset Checks** inspects Sawmill/Lobby, Lobby/shed and Outside/cave reciprocal wiring, named arrivals, transition ownership, collider/spawn separation, active build inclusion, wilderness-only clear scope and an isolated restore/reset fixture. It does not touch campaign save files. Actual fade/arrival timing and exit/reload/reentry need Play Mode testing.
 
 ## Build flow
 

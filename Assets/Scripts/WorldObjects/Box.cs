@@ -33,6 +33,7 @@ public class Box : MonoBehaviour, IWeightyObjectContainer, UseItemInput.IUsableT
     private BoxAnimator _boxAnimator;
     private bool _hasInteracted = false;
     private bool _isComplete = false;
+    private bool _winInProgress;
     private Coroutine _fadeRoutine;
 
     private class BoxSaveData
@@ -79,6 +80,8 @@ public class Box : MonoBehaviour, IWeightyObjectContainer, UseItemInput.IUsableT
     public void ResetState() { }
 
     public WeightyObjectStack WeightyStack => _weightyContainer;
+    private bool IsAlreadyCompleted => _isComplete || (_boxData.CompletesSawmillRepair
+        && SawmillRepairProgress.Instance != null && SawmillRepairProgress.Instance.IsRepaired);
 
     private void Awake()
     {
@@ -92,17 +95,24 @@ public class Box : MonoBehaviour, IWeightyObjectContainer, UseItemInput.IUsableT
 
     }
 
-    private void Start()
+    private IEnumerator Start()
     {
         SetBlurbVisible(false);
         _boxAnimator.SetAlertVisible(!_hasInteracted);
         _boxAnimator.ResetToClosed();
         UpdateUI();
+        if (!_boxData.CompletesSawmillRepair) yield break;
+        // Global progression restoration runs in Start; world saves may recreate this box first.
+        yield return null;
+        var progress = SawmillRepairProgress.Instance;
+        Assert.IsNotNull(progress);
+        if (_isComplete) progress.CompleteRepair();
+        if (progress.IsRepaired && !_winInProgress) Destroy(gameObject);
     }
 
     public bool CursorInteract(Vector3 cursorLocation)
     {
-        if (_isComplete) return false;
+        if (IsAlreadyCompleted) return false;
         _boxAnimator.ClearAlert();
         UpdateUI();
         ShowBlurb();
@@ -144,7 +154,7 @@ public class Box : MonoBehaviour, IWeightyObjectContainer, UseItemInput.IUsableT
 
     public bool TryAddItem(StoredWeightyObject item)
     {
-        if (_isComplete) return false;
+        if (IsAlreadyCompleted) return false;
         UpdateUI();
         ShowBlurb();
 
@@ -268,6 +278,12 @@ public class Box : MonoBehaviour, IWeightyObjectContainer, UseItemInput.IUsableT
     private void Win()
     {
         _isComplete = true;
+        _winInProgress = true;
+        if (_boxData.CompletesSawmillRepair)
+        {
+            Assert.IsNotNull(SawmillRepairProgress.Instance);
+            SawmillRepairProgress.Instance.CompleteRepair();
+        }
 
         ReduceOpacityWhenPlayerBehind opacityScript = _blurb.GetComponent<ReduceOpacityWhenPlayerBehind>();
         if (opacityScript != null)
@@ -290,6 +306,11 @@ public class Box : MonoBehaviour, IWeightyObjectContainer, UseItemInput.IUsableT
     {
         yield return new WaitForSeconds(_boxAnimator.GetClipLength("Win"));
 
+        if (_boxData.CompletesSawmillRepair)
+        {
+            Destroy(gameObject);
+            yield break;
+        }
         if (_boxData.PrizePrefab != null)
         {
             Vector3 spawnPos = transform.position + _boxData.PrizeSpawnOffset;

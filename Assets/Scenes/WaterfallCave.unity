@@ -10386,6 +10386,7 @@ Transform:
   m_Children:
   - {fileID: 1568978150}
   - {fileID: 1358323011}
+  - {fileID: 1800000601}
   - {fileID: 2131501957}
   - {fileID: 848306390}
   - {fileID: 1659991962}
@@ -11117,10 +11118,6 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 0}
     - target: {fileID: -6743142901353792221, guid: 0a5186921094b4ab9b66875e919d00ad, type: 3}
-      propertyPath: toScene
-      value: Level 3
-      objectReference: {fileID: 0}
-    - target: {fileID: -6743142901353792221, guid: 0a5186921094b4ab9b66875e919d00ad, type: 3}
       propertyPath: _toScene._sceneName
       value: Outside
       objectReference: {fileID: 0}
@@ -11129,24 +11126,8 @@ PrefabInstance:
       value: 8c9cfa26abfee488c85f1582747f6a02
       objectReference: {fileID: 0}
     - target: {fileID: -6743142901353792221, guid: 0a5186921094b4ab9b66875e919d00ad, type: 3}
-      propertyPath: _playerData
-      value: 
-      objectReference: {fileID: 11400000, guid: e1a7058445f9b4d60934811ba9779fc7, type: 2}
-    - target: {fileID: -6743142901353792221, guid: 0a5186921094b4ab9b66875e919d00ad, type: 3}
-      propertyPath: _spawnLocation.x
-      value: 55.9
-      objectReference: {fileID: 0}
-    - target: {fileID: -6743142901353792221, guid: 0a5186921094b4ab9b66875e919d00ad, type: 3}
-      propertyPath: _spawnLocation.y
-      value: -18.5
-      objectReference: {fileID: 0}
-    - target: {fileID: -6743142901353792221, guid: 0a5186921094b4ab9b66875e919d00ad, type: 3}
-      propertyPath: _sceneSpawnLocation.x
-      value: 38.5
-      objectReference: {fileID: 0}
-    - target: {fileID: -6743142901353792221, guid: 0a5186921094b4ab9b66875e919d00ad, type: 3}
-      propertyPath: _sceneSpawnLocation.y
-      value: 42.7
+      propertyPath: _destinationSpawnId
+      value: from-waterfall-cave
       objectReference: {fileID: 0}
     - target: {fileID: 36427767451397515, guid: 0a5186921094b4ab9b66875e919d00ad, type: 3}
       propertyPath: m_Name
@@ -21541,6 +21522,51 @@ EdgeCollider2D:
   m_AdjacentEndPoint: {x: 0, y: 0}
   m_UseAdjacentStartPoint: 0
   m_UseAdjacentEndPoint: 0
+--- !u!1 &1800000600
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1800000601}
+  - component: {fileID: 1800000602}
+  m_Layer: 0
+  m_Name: Spawn - From Outside
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1800000601
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1800000600}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -2.25, y: 3, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 746302772}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1800000602
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1800000600}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1c11920bfb6a4bc09a6f3219c27e2162, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  _id: from-outside
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

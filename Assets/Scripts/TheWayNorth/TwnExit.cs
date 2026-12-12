@@ -2,12 +2,7 @@ using UnityEngine;
 
 public class TwnExit : MonoBehaviour
 {
-    public enum ForkDirection { None, Left, Right }
-
-    [SerializeField] private ForkDirection _forkDirection;
-
     public string ExitId => gameObject.name;
-    public ForkDirection ForkDir => _forkDirection;
 
     public TwnSpawn GetSpawn(string label)
     {

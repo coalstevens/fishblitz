@@ -15,20 +15,54 @@ MonoBehaviour:
   StartScene:
     _sceneName: Sawmill
     _sceneGuid: a8bf9cca5101f47c08df70d15dbfcad4
-  Biomes:
-  - {fileID: 11400000, guid: 3514093f61c0c4708bf61202dcf285c5, type: 2}
+  Opening:
+    Scenes:
+    - _sceneName: Canyon0
+      _sceneGuid: 6e4a55005cf974bf99046b743846d437
+    - _sceneName: Canyon1
+      _sceneGuid: 7016d5b262fa64f06bb5df74bb08ceec
+    - _sceneName: Canyon2
+      _sceneGuid: 559945dbc52c84e1b8ffa867c89c23bb
+    - _sceneName: Canyon3
+      _sceneGuid: 32f89c9252afe4fd9920f323c804236f
+    RandomizeOrder: 0
+  ForkScene:
+    _sceneName: CanyonFork
+    _sceneGuid: ac55fb6b81f86449fb718c412d604659
+  Branches:
+  - Id: cave
+    ExitId: Exit Right
+    Path:
+      Scenes:
+      - _sceneName: Cave1
+        _sceneGuid: 5a934419a54ca448fa269ed625c907e8
+      - _sceneName: Cave2
+        _sceneGuid: 9c222e02fd3ce4e889e776a3ebfafc27
+      - _sceneName: Cave3
+        _sceneGuid: c3093347c710401ea94eeaf503a63e8c
+      - _sceneName: Cave4
+        _sceneGuid: f89ad3c12d6c45209855482d0f6014d3
+      RandomizeOrder: 1
+    InitiallyUnlocked: 1
+  - Id: forest
+    ExitId: Exit Left
+    Path:
+      Scenes:
+      - _sceneName: Forest1
+        _sceneGuid: dcb924f627354dc0b47af1f6fba6f6f2
+      - _sceneName: Forest2
+        _sceneGuid: 3ff1d16b592745a08cb0a36d5a19473c
+      - _sceneName: Forest3
+        _sceneGuid: 0dd4404cebd24d1ab131e47597feeb04
+      - _sceneName: Forest4
+        _sceneGuid: 7ccb5aea4b5e41ddabfaaa9e6518a0d4
+      RandomizeOrder: 1
+    InitiallyUnlocked: 0
+  MergeScene:
+    _sceneName: LoggersRest
+    _sceneGuid: f877939db5e6473dbe318d7f25aadf19
   InteriorScenes:
   - _sceneName: SawmillInterior
     _sceneGuid: 89ec82456327942ca85c2140dc4294ee
   ExcludedFromTwnClear: []
-  NetworkDepth: 2
-  DepthBiomePools:
-  - Depth: 1
-    PossibleBiomes:
-    - Biome: {fileID: 11400000, guid: 3514093f61c0c4708bf61202dcf285c5, type: 2}
-      Weight: 1
-  - Depth: 2
-    PossibleBiomes:
-    - Biome: {fileID: 11400000, guid: 3514093f61c0c4708bf61202dcf285c5, type: 2}
-      Weight: 1
-  AlwaysRegenerateNetwork: 1
+  AlwaysRegenerateRoute: 0

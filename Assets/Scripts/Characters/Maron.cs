@@ -46,15 +46,17 @@ public class Maron : MonoBehaviour, InteractInput.IInteractable, ISaveable
     {
         if (_isSawmillMaron)
         {
-            bool present = _state == MaronStates.Warped;
-            if (present)
-            {
-                _state = MaronStates.Sawmill;
-                SceneSaveLoadManager.SavePlayerComponents();
-            }
+            bool present = _state == MaronStates.Warped || _state == MaronStates.Sawmill;
+            if (_state == MaronStates.Warped) _state = MaronStates.Sawmill;
+            // Do not save during restoration: other global components may not be restored yet.
             gameObject.SetActive(present);
         }
-        else if (_state != MaronStates.Idle)
+        else if (_state == MaronStates.Warped || _state == MaronStates.Sawmill)
+        {
+            // Campaign relocation persists across wilderness resets; do not overwrite it with Idle.
+            gameObject.SetActive(false);
+        }
+        else
         {
             _state = MaronStates.Idle;
         }

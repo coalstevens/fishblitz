@@ -5,15 +5,17 @@
 | `Bootstrapper` / `BootstrapperConfig` | Spawn shared and inside/outside prefabs; skip existing persistent prefabs; destroy the Bootstrapper after `Awake`. |
 | `SceneSaveLoadManager` | Save/load direct children of the Impermanent container; separately persist global player components. |
 | `JsonPersistence` in `Persistence.cs` | JSON file operations beneath `Application.persistentDataPath`. |
-| `Editor/BootstrapperEditor.cs` | Edit Mode button to delete the selected Bootstrapper's scene save, with confirmation and optional suffix. |
+| `Editor/BootstrapperEditor.cs` | Edit Mode dropdown of existing normal/TWN/legacy numbered saves for the selected Bootstrapper's scene; exact path and single-file deletion confirmation. |
 
 ## Flow
 
 - Bootstrapper → configured prefabs → scene manager loads saved world-object records, if present.
+- Outside Prefabs includes `Assets/Core/Outside/Clouds.prefab`: scene-local, never persistent or saved. `FitSpriteToWorldBounds` fits its sprite to the World-tagged object's Collider2D in Start, before `CloudShadowCache` bakes in LateUpdate. No authored scene copies; [cloud map](../../Shaders/Clouds/README.md).
 - `SaveScene()` → Impermanent child records + in-flight thrown-object ground snapshots + exit game time → `<scene>[_<suffix>]_savedData.json`.
 - Load → replace Impermanent children with saved objects → process elapsed game minutes.
-- Player components → `PlayerComponents.json`; world objects implementing `ISceneSaveable` are excluded.
-- Inspector deletion → Bootstrapper's **own scene**, not the active scene → shared filename builder → delete exactly one file. Missing files are harmless; player/global saves and other suffixes are untouched.
+- Player components → `PlayerComponents.json`; world objects implementing `ISceneSaveable` are excluded. Writes merge current owners into existing entries, retaining absent scene-local owners (Maron). A present owner's empty/null payload explicitly removes its entry (ended TWN run); absence is not a reset. `SawmillRepairProgress` on the persistent WorldState prefab uses this global save to coordinate the exterior wheel and interior mill; [repair map](../Buildings/README.md).
+- `Characters/Maron` shares one global progression ID across route and Sawmill instances. Warped/Sawmill states keep the Sawmill NPC present and hide route copies, including in fresh wilderness runs. Restoration never saves midway through restoring other components; later normal saves capture the relocation.
+- Inspector deletion → Bootstrapper's **own scene**, not the active scene → discover existing filenames in persistentDataPath → dropdown (TWN preferred, then normal) → shared filename builder → delete exactly one selected file. Discovery never opens scenes. Missing files are harmless; player/global saves and other suffixes are untouched.
 
 ## Invariants and gotchas
 
@@ -22,9 +24,17 @@
 - **Standalone Scene** is a per-scene Bootstrapper override (enabled on `TargetRange`, not the shared prefab). Bootstrapper runs at order -2000, registers the scene as transient before spawning dependencies, and clears pending campaign spawns. Its static scene handle resets on subsystem registration and only applies while that scene is active, even after Bootstrapper destroys itself.
 - Standalone mode blocks all `SmoothSceneManager` transitions; death restores health in place unless a scene-owned death override handles it, and sleep restores energy without the overnight routine. Prefab spawning/configuration is otherwise unchanged: this removes campaign scene requirements, not shared asset dependencies.
 - Transient suppression covers `SceneSaveLoadManager` scene/player-component files, not independent inventory/tutorial/settings persistence. Do not treat standalone mode as a full save-data sandbox.
-- Inspector deletion is editor-only and unavailable during Play Mode, on prefab assets/stages, or in unsaved scenes. Its optional suffix is editor state, not serialized Bootstrapper configuration; blank targets the normal save, a number targets that TWN variant.
+- Inspector deletion is editor-only and unavailable during Play Mode, on prefab assets/stages, or in unsaved scenes. The dropdown recognizes unsuffixed saves, `twn-<location-id>` variants and legacy integer suffixes; unrelated scene names/custom suffixes and backups are excluded. Selection is editor state, retained while its file exists; no-files disables deletion. Player/global progression (including sawmill repair) is never reset by this tool.
+- **Tools → Persistence → Run Scene Save Discovery Checks** exercises filename recognition, TWN/normal defaults, scene isolation and missing directories using disposable temp files only.
 - Deletion has no Undo and does not modify scene objects. The next scene entry without a save uses authored objects; saving loaded objects again would recreate the file.
-- `ClearTWNSaves` separately clears numbered variants for a supplied set of scene names.
+- `ClearTWNSaves` separately clears legacy numbered and authored `twn-<location-id>` variants for a supplied set of scene names; unsuffixed saves remain untouched. [TWN](../TheWayNorth/README.md) supplies only opening/fork/branch wilderness, not Sawmill/LoggersRest/special interiors. Both fresh-run cleanup and the explicit Sawmill → Lobby boundary use that same scope.
+- Region exit ordering belongs to `SmoothSceneManager`: save departing world under its current key → TWN `EndRun` clears wilderness and in-memory run state → save global components → load Lobby. Inactive TWN serializes no payload, while other component progress remains. Returning to Sawmill uses its stable `twn-sawmill` key even before a fresh run exists.
+
+## World Y-depth sorting
+
+- `YDepthSorter` replaces the deleted `StaticSpriteSorting`. It sorts a same-object SpriteRenderer, otherwise SortingGroup, otherwise Canvas: `-round(worldY * precision) + layer offset`. Static mode sorts on enable/start; dynamic mode also updates every frame.
+- Legacy Gerard, fallen-tree, grass and Outside-scene components now reference YDepthSorter with precision 100 and zero ground/low/high offsets. Existing dynamic flags are preserved; component IDs and prefab overrides stay intact. Bird offset retains the sorter default of 75.
+- New components need a compatible rendering target on the same object. Do not add a competing sorter to that object. Verify player/NPC/tree overlap visually after asset migrations.
 
 ## Display-aware game camera
 
@@ -44,6 +54,7 @@
 - Root screen-space UI uses Constant Pixel Size, applying the resolved scale to both CanvasScaler and Canvas in LateUpdate. This prevents resolution-based CanvasScaler settings from overriding pixel scale. Overlay/camera render modes are preserved; nested canvases inherit root scale and world-space UI is untouched.
 - Wiring: HUD and Narrator scenes, title/sleep menus, and the player prefab's screen-space HUD/menu/dialogue canvases. Standalone menus without a gameplay camera use `DisplayPixelScale.ResolveCurrentDisplay()` defaults; gameplay canvases prefer the camera's calibration and retry camera lookup after additive loads.
 - Narrator messages: `Narrator` owns queue/lifetime/stacking; `PixelCanvasTextRenderer` renders the same pixel font as the HUD. `Assets/Scenes/Narrator.unity` uses reference PPU 32 and **unit-scale message container/prefab**, so the root canvas applies pixel scaling exactly once (no extra container magnification). Spawn/stack positions use RectTransform anchors in canvas-local pixels, not world/screen positions. Scene padding is 20 left / 75 bottom, with 20-pixel message spacing; these scale with the HUD.
+- First-visit messages optionally route to PlayerDialogue after an unscaled delay (AbandonedShed: 2 seconds). The player dialogue object must stay active; missing dialogue warns and skips the message rather than throwing. Dialogue lifecycle/rendering: [presentation map](../Player/Presentation/README.md).
 - Verification: post two Narrator messages alongside player HUD text; compare glyph pixel size and stacking. Resize the Game View/window and change display scale: narrator text, margins and line spacing should follow the same root scale without a second multiplier or drifting existing messages. Queue/fade timing remains unscaled and unchanged.
 - WebGL verification: fresh page load → player tracking; resize/fullscreen → correct viewport and bounded follow, no unsupported-display exceptions. Replace the player → tracking reacquires. Viewport larger than arena → centered axis without jitter. Desktop display-scale behavior should remain unchanged.
 - Higher density displays can show less world/UI layout space at the same window resolution. No player override yet.

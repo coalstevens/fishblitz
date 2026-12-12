@@ -12,6 +12,7 @@
 - Maps live beside their scripts. Update them when ownership, flow, persistence, or invariants change.
 - Player: `Assets/Scripts/Player/README.md` (links to core, movement, interaction/carrying, survival, inventory, presentation, and tooltips)
 - Combat: `Assets/Scripts/Combat/README.md` (links to weapons, projectiles, damage, and enemies)
+- The Way North: `Assets/Scripts/TheWayNorth/README.md` (authored scene lists, optional path shuffling, traversal, unlocks, and persistence)
 
 ## Patterns Used
 

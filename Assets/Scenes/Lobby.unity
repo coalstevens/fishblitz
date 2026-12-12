@@ -908,6 +908,7 @@ Transform:
   m_Children:
   - {fileID: 1228443295}
   - {fileID: 509748892}
+  - {fileID: 1800000101}
   - {fileID: 490456920}
   - {fileID: 91905776}
   - {fileID: 1710522861}
@@ -1648,7 +1649,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 509748892}
-  - component: {fileID: 509748894}
   - component: {fileID: 509748893}
   - component: {fileID: 509748895}
   m_Layer: 8
@@ -1667,10 +1667,11 @@ Transform:
   m_GameObject: {fileID: 509748891}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 1.488, y: -1.919, z: -0.1273103}
+  m_LocalPosition: {x: 1.5, y: 0.5, z: -0.1273103}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children: []
+  m_Children:
+  - {fileID: 1800000301}
   m_Father: {fileID: 303902245}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &509748893
@@ -1685,11 +1686,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4816bccb1acfe4a6aa0f9049304496ae, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  OnInteract: 1
   _toScene:
     _sceneName: AbandonedShed
     _sceneGuid: be4671e640d0d4bc58e22cf753334e28
-  _spawnLocation: {x: -0.5, y: 0.7, z: 0}
+  _destinationSpawnId: from-lobby
+  _endsTwnRun: 0
   _sound: {fileID: 11400000, guid: 4f36fb999df5c4fdca6f55d9b1923a2f, type: 2}
   _audioSource: {fileID: 509748895}
 --- !u!61 &509748894
@@ -1698,7 +1699,7 @@ BoxCollider2D:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 509748891}
+  m_GameObject: {fileID: 1800000300}
   m_Enabled: 1
   serializedVersion: 3
   m_Density: 1
@@ -1726,7 +1727,7 @@ BoxCollider2D:
   m_UsedByEffector: 0
   m_CompositeOperation: 0
   m_CompositeOrder: 0
-  m_Offset: {x: 0.010944366, y: 2.4088612}
+  m_Offset: {x: 0, y: 0}
   m_SpriteTilingProperty:
     border: {x: 0, y: 0, z: 0, w: 0}
     pivot: {x: 0, y: 0}
@@ -1736,7 +1737,7 @@ BoxCollider2D:
     drawMode: 0
     adaptiveTiling: 0
   m_AutoTiling: 0
-  m_Size: {x: 0.96170044, y: 0.94405746}
+  m_Size: {x: 1, y: 1}
   m_EdgeRadius: 0
 --- !u!82 &509748895
 AudioSource:
@@ -25644,6 +25645,11 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 3881477795247010830, guid: 5834f62d332c1486b8eb62f140cf2ecb, type: 3}
   m_PrefabInstance: {fileID: 907481609}
   m_PrefabAsset: {fileID: 0}
+--- !u!4 &910406285 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 1001, guid: 970e23471f334e558a8095c3f05db0e3, type: 3}
+  m_PrefabInstance: {fileID: 8800000000000000000}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &937870848
 GameObject:
   m_ObjectHideFlags: 0
@@ -27729,6 +27735,51 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 3881477795247010830, guid: 5834f62d332c1486b8eb62f140cf2ecb, type: 3}
   m_PrefabInstance: {fileID: 1782370801}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1800000100
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1800000101}
+  - component: {fileID: 1800000102}
+  m_Layer: 0
+  m_Name: Spawn - From Abandoned Shed
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1800000101
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1800000100}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 1.5, y: -0.5, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 303902245}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1800000102
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1800000100}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1c11920bfb6a4bc09a6f3219c27e2162, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _id: from-abandoned-shed
 --- !u!1001 &1832568217
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -43562,6 +43613,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 303902245}
+  - {fileID: 910406285}
   m_Father: {fileID: 542403488}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &2122740366
@@ -43692,6 +43744,113 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 6812285457286002210, guid: 1007c5c0a6f8e4af9bf64599a9edda1f, type: 3}
   m_PrefabInstance: {fileID: 2293097538818809647}
   m_PrefabAsset: {fileID: 0}
+--- !u!1001 &8800000000000000000
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 2104484628}
+    m_Modifications:
+    - target: {fileID: 1000, guid: 970e23471f334e558a8095c3f05db0e3, type: 3}
+      propertyPath: m_Name
+      value: To Sawmill
+      objectReference: {fileID: 0}
+    - target: {fileID: 1001, guid: 970e23471f334e558a8095c3f05db0e3, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -23.08
+      objectReference: {fileID: 0}
+    - target: {fileID: 1001, guid: 970e23471f334e558a8095c3f05db0e3, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 5.27
+      objectReference: {fileID: 0}
+    - target: {fileID: 1001, guid: 970e23471f334e558a8095c3f05db0e3, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1001, guid: 970e23471f334e558a8095c3f05db0e3, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1001, guid: 970e23471f334e558a8095c3f05db0e3, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1002, guid: 970e23471f334e558a8095c3f05db0e3, type: 3}
+      propertyPath: _destinationSpawnId
+      value: from-lobby
+      objectReference: {fileID: 0}
+    - target: {fileID: 1002, guid: 970e23471f334e558a8095c3f05db0e3, type: 3}
+      propertyPath: _toScene._sceneGuid
+      value: a8bf9cca5101f47c08df70d15dbfcad4
+      objectReference: {fileID: 0}
+    - target: {fileID: 1002, guid: 970e23471f334e558a8095c3f05db0e3, type: 3}
+      propertyPath: _toScene._sceneName
+      value: Sawmill
+      objectReference: {fileID: 0}
+    - target: {fileID: 2002, guid: 970e23471f334e558a8095c3f05db0e3, type: 3}
+      propertyPath: _id
+      value: from-sawmill
+      objectReference: {fileID: 0}
+    - target: {fileID: 3003, guid: 970e23471f334e558a8095c3f05db0e3, type: 3}
+      propertyPath: m_Size.y
+      value: 3.9455745
+      objectReference: {fileID: 0}
+    - target: {fileID: 3003, guid: 970e23471f334e558a8095c3f05db0e3, type: 3}
+      propertyPath: m_Offset.y
+      value: -0.27863538
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 970e23471f334e558a8095c3f05db0e3, type: 3}
+--- !u!1 &1800000300
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1800000301}
+  - component: {fileID: 509748894}
+  - component: {fileID: 1800000302}
+  m_Layer: 8
+  m_Name: Transition
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1800000301
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1800000300}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 509748892}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1800000302
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1800000300}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7aa1b419e94340679cc13a9e5b9c5852, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  _activation: 1
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

@@ -1,5 +1,5 @@
 using System.Collections;
-using System.Threading.Tasks;
+using OysterUtils;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -43,6 +43,8 @@ public class SceneTransitionOverlay : MonoBehaviour
     }
   }
 
+  private void OnDestroy() => SmoothSceneManager.FinishTransition();
+
   public void LoadScene(string toSceneName)
   {
     StartCoroutine(SceneRoutine(toSceneName));
@@ -56,6 +58,10 @@ public class SceneTransitionOverlay : MonoBehaviour
 
     // Load the new scene first, so the setup routine can operate on it properly
     yield return LoadSceneAsync(toSceneName);
+
+    // Start/player-component restoration must finish before applying a named arrival.
+    yield return null;
+    SceneArrival.Complete(SceneManager.GetActiveScene());
 
     // Let the transition out animation play
     animator.SetBool("SceneVisible", true);

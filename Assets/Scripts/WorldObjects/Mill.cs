@@ -28,6 +28,7 @@ public class Mill : MonoBehaviour, IWeightyObjectContainer, UseItemInput.IUsable
     [SerializeField] private Transform _plankStack;
     
     [Header("Settings")]
+    [SerializeField] private bool _requiresSawmillRepair;
     [SerializeField] private float _idleTimeoutSeconds = 30f;
     
     [Header("Container")]
@@ -44,6 +45,9 @@ public class Mill : MonoBehaviour, IWeightyObjectContainer, UseItemInput.IUsable
     private Coroutine _feedCoroutine;
     private bool _isFeedingInProgress;
     private string _persistentID;
+    private SawmillRepairProgress _repairProgress;
+    public bool IsOperational => !_requiresSawmillRepair
+        || (SawmillRepairProgress.Instance != null && SawmillRepairProgress.Instance.IsRepaired);
     
     public string PrefabId => IDENTIFIER;
     public string PersistentID { get => _persistentID; set => _persistentID = value; }
@@ -100,6 +104,13 @@ public class Mill : MonoBehaviour, IWeightyObjectContainer, UseItemInput.IUsable
     private void OnEnable()
     {
         _unsubscribeHooks.Add(_millState.OnChange((curr, prev) => OnStateChange()));
+        if (_requiresSawmillRepair)
+        {
+            _repairProgress = SawmillRepairProgress.Instance;
+            Assert.IsNotNull(_repairProgress);
+            _repairProgress.Changed += OnStateChange;
+            _unsubscribeHooks.Add(() => { if (_repairProgress != null) _repairProgress.Changed -= OnStateChange; });
+        }
         OnStateChange();
     }
     
@@ -157,6 +168,11 @@ public class Mill : MonoBehaviour, IWeightyObjectContainer, UseItemInput.IUsable
     private void OnStateChange()
     {
         _logger.Info($"State change -> {_millState.Value}");
+        if (!IsOperational)
+        {
+            EnterIdle();
+            return;
+        }
         switch (_millState.Value)
         {
             case MillStates.Idle:
@@ -192,6 +208,7 @@ public class Mill : MonoBehaviour, IWeightyObjectContainer, UseItemInput.IUsable
 
     public bool CursorInteract(Vector3 cursorLocation)
     {
+        if (!IsOperational) return RejectUnrepaired();
         _logger.Info($"CursorInteract: player interacted at {cursorLocation}, state={_millState.Value}, planks={GetActivePlankCount()}/10");
 
         int activePlanks = GetActivePlankCount();
@@ -263,8 +280,15 @@ public class Mill : MonoBehaviour, IWeightyObjectContainer, UseItemInput.IUsable
         return true;
     }
 
+    private bool RejectUnrepaired()
+    {
+        Narrator.Instance?.PostMessage("the sawmill needs repairing first.");
+        return false;
+    }
+
     public bool TryAddItem(StoredWeightyObject item)
     {
+        if (!IsOperational) return RejectUnrepaired();
         string itemName = item?.Type != null ? item.Type.name : "null";
         _logger.Info($"TryAddItem: player fed '{itemName}', state={_millState.Value}, feeding={_isFeedingInProgress}, planks={GetActivePlankCount()}/10");
 

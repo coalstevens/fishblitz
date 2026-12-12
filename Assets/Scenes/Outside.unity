@@ -99043,10 +99043,15 @@ MonoBehaviour:
   m_GameObject: {fileID: 358513032}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d1762d59fc76c4d6ea378ec77f30147c, type: 3}
+  m_Script: {fileID: 11500000, guid: 8557d4d66e6e5463abac94a951400c8a, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::StaticSpriteSorting
-  enableDynamicSorting: 1
+  m_EditorClassIdentifier: Assembly-CSharp::YDepthSorter
+  _enableDynamicSorting: 1
+  _yPrecision: 100
+  _groundOffset: 0
+  _lowOffset: 0
+  _highOffset: 0
+  _birdOffset: 75
 --- !u!1001 &359555684
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -119445,10 +119450,6 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 0}
     - target: {fileID: -6743142901353792221, guid: 0a5186921094b4ab9b66875e919d00ad, type: 3}
-      propertyPath: toScene
-      value: Level 3
-      objectReference: {fileID: 0}
-    - target: {fileID: -6743142901353792221, guid: 0a5186921094b4ab9b66875e919d00ad, type: 3}
       propertyPath: _toScene._sceneName
       value: WaterfallCave
       objectReference: {fileID: 0}
@@ -119457,24 +119458,8 @@ PrefabInstance:
       value: 9f8277e80af79474cb83d11e8a7d083a
       objectReference: {fileID: 0}
     - target: {fileID: -6743142901353792221, guid: 0a5186921094b4ab9b66875e919d00ad, type: 3}
-      propertyPath: _playerData
-      value: 
-      objectReference: {fileID: 11400000, guid: e1a7058445f9b4d60934811ba9779fc7, type: 2}
-    - target: {fileID: -6743142901353792221, guid: 0a5186921094b4ab9b66875e919d00ad, type: 3}
-      propertyPath: _spawnLocation.x
-      value: -2.25
-      objectReference: {fileID: 0}
-    - target: {fileID: -6743142901353792221, guid: 0a5186921094b4ab9b66875e919d00ad, type: 3}
-      propertyPath: _spawnLocation.y
-      value: 3
-      objectReference: {fileID: 0}
-    - target: {fileID: -6743142901353792221, guid: 0a5186921094b4ab9b66875e919d00ad, type: 3}
-      propertyPath: _sceneSpawnLocation.x
-      value: 38.5
-      objectReference: {fileID: 0}
-    - target: {fileID: -6743142901353792221, guid: 0a5186921094b4ab9b66875e919d00ad, type: 3}
-      propertyPath: _sceneSpawnLocation.y
-      value: 42.7
+      propertyPath: _destinationSpawnId
+      value: from-outside
       objectReference: {fileID: 0}
     - target: {fileID: 36427767451397515, guid: 0a5186921094b4ab9b66875e919d00ad, type: 3}
       propertyPath: m_Name
@@ -137942,6 +137927,7 @@ Transform:
   - {fileID: 1944300940}
   - {fileID: 1062174705}
   - {fileID: 529425196}
+  - {fileID: 1800000501}
   - {fileID: 1109300884}
   - {fileID: 1517006268}
   - {fileID: 1269939726}
@@ -589888,7 +589874,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1838567526}
-  - component: {fileID: 1838567528}
   - component: {fileID: 1838567527}
   m_Layer: 0
   m_Name: Level Change On Interact Trigger Zone
@@ -589909,7 +589894,8 @@ Transform:
   m_LocalPosition: {x: 1.488, y: -1.919, z: -0.1273103}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children: []
+  m_Children:
+  - {fileID: 1800000401}
   m_Father: {fileID: 1242887865}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1838567527
@@ -589924,12 +589910,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4816bccb1acfe4a6aa0f9049304496ae, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  OnInteract: 1
   _toScene:
     _sceneName: AbandonedShed
     _sceneGuid: be4671e640d0d4bc58e22cf753334e28
-  _spawnLocation: {x: -0.5, y: 0.7, z: 0}
-  _playerData: {fileID: 11400000, guid: e1a7058445f9b4d60934811ba9779fc7, type: 2}
+  _destinationSpawnId: from-lobby
   _sound: {fileID: 8300000, guid: 5ef32318af9214b5c9ded0b1fb0137dc, type: 3}
   _audioSource: {fileID: 0}
 --- !u!61 &1838567528
@@ -589938,7 +589922,7 @@ BoxCollider2D:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1838567525}
+  m_GameObject: {fileID: 1800000400}
   m_Enabled: 1
   serializedVersion: 3
   m_Density: 1
@@ -719958,10 +719942,15 @@ MonoBehaviour:
   m_GameObject: {fileID: 6802670000335842920}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d1762d59fc76c4d6ea378ec77f30147c, type: 3}
+  m_Script: {fileID: 11500000, guid: 8557d4d66e6e5463abac94a951400c8a, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: 
-  enableDynamicSorting: 0
+  m_EditorClassIdentifier: Assembly-CSharp::YDepthSorter
+  _enableDynamicSorting: 0
+  _yPrecision: 100
+  _groundOffset: 0
+  _lowOffset: 0
+  _highOffset: 0
+  _birdOffset: 75
 --- !u!114 &6802670000335842922
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -720573,10 +720562,15 @@ MonoBehaviour:
   m_GameObject: {fileID: 2198270269650926695}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d1762d59fc76c4d6ea378ec77f30147c, type: 3}
+  m_Script: {fileID: 11500000, guid: 8557d4d66e6e5463abac94a951400c8a, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::StaticSpriteSorting
-  enableDynamicSorting: 1
+  m_EditorClassIdentifier: Assembly-CSharp::YDepthSorter
+  _enableDynamicSorting: 1
+  _yPrecision: 100
+  _groundOffset: 0
+  _lowOffset: 0
+  _highOffset: 0
+  _birdOffset: 75
 --- !u!212 &8001494045731990590
 SpriteRenderer:
   serializedVersion: 2
@@ -720700,6 +720694,97 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!1 &1800000400
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1800000401}
+  - component: {fileID: 1838567528}
+  - component: {fileID: 1800000402}
+  m_Layer: 0
+  m_Name: Transition
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1800000401
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1800000400}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1838567526}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1800000402
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1800000400}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7aa1b419e94340679cc13a9e5b9c5852, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  _activation: 1
+--- !u!1 &1800000500
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1800000501}
+  - component: {fileID: 1800000502}
+  m_Layer: 0
+  m_Name: Spawn - From Waterfall Cave
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1800000501
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1800000500}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 55.9, y: -19.1, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 746302772}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1800000502
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1800000500}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1c11920bfb6a4bc09a6f3219c27e2162, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  _id: from-waterfall-cave
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

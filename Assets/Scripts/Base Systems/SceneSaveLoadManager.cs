@@ -140,12 +140,18 @@ public class SceneSaveLoadManager : MonoBehaviour {
         var _saveables = FindAllSaveables();
         if (_saveables.Count == 0) return;
 
-        var _saveData = new PlayerComponentsSaveData();
+        // Scene-local campaign owners (e.g. Maron) may be absent here. Preserve their entries.
+        var _saveData = JsonPersistence.JsonExists(PLAYER_SAVE_FILE)
+            ? JsonPersistence.FromJson<PlayerComponentsSaveData>(PLAYER_SAVE_FILE) ?? new PlayerComponentsSaveData()
+            : new PlayerComponentsSaveData();
+        _saveData.ComponentStates ??= new Dictionary<string, string>();
         foreach (var _saveable in _saveables) {
             try {
                 var _json = _saveable.CaptureState();
                 if (!string.IsNullOrEmpty(_json))
                     _saveData.ComponentStates[_saveable.SaveableId] = _json;
+                else
+                    _saveData.ComponentStates.Remove(_saveable.SaveableId); // Present owner explicitly cleared its state (TWN end-run).
             }
             catch (System.Exception ex) {
                 Debug.LogError($"Failed to save component '{_saveable.SaveableId}': {ex.Message}");
@@ -292,7 +298,9 @@ public class SceneSaveLoadManager : MonoBehaviour {
             if (lastUnderscore < 0) continue;
             string sceneName = baseName.Substring(0, lastUnderscore);
             string suffix = baseName.Substring(lastUnderscore + 1);
-            if (int.TryParse(suffix, out _) && twnSceneNames.Contains(sceneName))
+            // Clear legacy numbered runs and authored location variants, never unsuffixed saves.
+            if ((int.TryParse(suffix, out _) || suffix.StartsWith("twn-", System.StringComparison.Ordinal))
+                && twnSceneNames.Contains(sceneName))
                 JsonPersistence.DeleteFile(fileName);
         }
     }

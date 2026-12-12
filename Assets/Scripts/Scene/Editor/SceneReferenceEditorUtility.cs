@@ -262,6 +262,15 @@ public static class SceneReferenceEditorUtility
     private static bool ScanObject(Object asset, string path, HashSet<string> guidFilter,
         HashSet<string> buildScenes, bool synchronize, List<ValidationIssue> issues)
     {
+        if (asset is TwnConfig routeConfig && guidFilter == null)
+            foreach (string error in routeConfig.Validate())
+                issues.Add(new ValidationIssue
+                {
+                    AssetPath = path,
+                    FieldPath = asset.name + " (TwnConfig)",
+                    Reason = error,
+                    IsBuildBlocking = buildScenes != null
+                });
         var serializedObject = new SerializedObject(asset);
         SerializedProperty iterator = serializedObject.GetIterator();
         bool changed = false;
