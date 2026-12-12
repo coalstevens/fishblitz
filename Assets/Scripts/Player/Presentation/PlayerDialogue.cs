@@ -6,10 +6,19 @@ public class PlayerDialogue : MonoBehaviour
     public static PlayerDialogue Instance;
     private DialogueController _characterDialogueController;
     
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics() => Instance = null;
+
     private void Awake()
     {
         Instance = this;
         _characterDialogueController = GetComponent<DialogueController>();
+    }
+
+    private void OnDestroy()
+    {
+        if (Instance == this)
+            Instance = null;
     }
 
     public void PostMessage(string message) 

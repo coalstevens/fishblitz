@@ -38,7 +38,7 @@ public class PlayerHealth : MonoBehaviour, IDamageable
     public Reactive<bool> IsInvulnerable = new Reactive<bool>(false);
 
     public bool IsVulnerable => isActiveAndEnabled && !_hasDied && !_processingHit
-        && CurrentHealth.Value > 0f && !IsInvulnerable.Value && !(_movement != null && _movement.IsDiving);
+        && CurrentHealth.Value > 0f && !IsInvulnerable.Value;
 
     /// <summary>Scene-owned death replacement; null preserves normal campaign respawn.</summary>
     public System.Action DeathOverride { get; set; }
@@ -168,9 +168,8 @@ public class PlayerHealth : MonoBehaviour, IDamageable
 
     private void LateUpdate()
     {
-        // Dive and hit-earned protection share cyan; arena announcements stay untinted.
-        bool showTint = !_hasDied && ((_hitInvulnerability && IsInvulnerable.Value)
-            || (_movement != null && _movement.IsDiving));
+        // Only hit-earned protection is tinted; dodges and arena announcements stay untinted.
+        bool showTint = !_hasDied && _hitInvulnerability && IsInvulnerable.Value;
         GameObject sprite = showTint && _animatorController != null
             ? _animatorController.ActiveSprite : null;
         if (sprite != _tintedSprite)

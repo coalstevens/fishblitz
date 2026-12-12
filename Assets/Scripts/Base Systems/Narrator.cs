@@ -160,7 +160,15 @@ public class Narrator : MonoBehaviour
         yield return new WaitForSecondsRealtime(delay);
         if (narrator)
             PostMessage(message);
-        else 
-            PlayerDialogue.Instance.PostMessage(message);
+        else
+        {
+            var dialogue = PlayerDialogue.Instance;
+            if (dialogue == null)
+            {
+                Debug.LogWarning($"Narrator: No active PlayerDialogue for first-visit message in {SceneManager.GetActiveScene().name}. Message skipped.", this);
+                yield break;
+            }
+            dialogue.PostMessage(message);
+        }
     }
 }
