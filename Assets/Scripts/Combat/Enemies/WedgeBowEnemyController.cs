@@ -7,7 +7,7 @@ using UnityEngine.SceneManagement;
 [DefaultExecutionOrder(-20)]
 [DisallowMultipleComponent]
 [RequireComponent(typeof(EnemyAimProvider), typeof(WeaponWielder), typeof(PhysicsMovementMotor2D))]
-[RequireComponent(typeof(Rigidbody2D), typeof(BoxCollider2D), typeof(FactionMember))]
+[RequireComponent(typeof(Rigidbody2D), typeof(Collider2D), typeof(FactionMember))]
 public class WedgeBowEnemyController : MonoBehaviour, IAIWeaponControl
 {
     public enum CombatState { Acquire, Reposition, Settle, Draw, Recover }
@@ -65,7 +65,7 @@ public class WedgeBowEnemyController : MonoBehaviour, IAIWeaponControl
         LayerMask movement = _data.MovementObstacles;
         if (movement.value == 0)
             movement = LayerMask.GetMask("LowObstacle", "HighObstacle", "WorldBorder");
-        _navigation = new EnemyTacticalNavigation(GetComponent<BoxCollider2D>(), movement);
+        _navigation = new EnemyTacticalNavigation(GetComponent<Collider2D>(), movement);
     }
 
     private void OnEnable()

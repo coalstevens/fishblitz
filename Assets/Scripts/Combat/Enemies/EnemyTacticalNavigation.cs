@@ -19,7 +19,7 @@ public sealed class EnemyTacticalNavigation
     private readonly Vector2 _bodyOffset;
     private readonly ContactFilter2D _filter;
 
-    public EnemyTacticalNavigation(BoxCollider2D body, LayerMask obstacles)
+    public EnemyTacticalNavigation(Collider2D body, LayerMask obstacles)
     {
         _scene = body.gameObject.scene.GetPhysicsScene2D();
         // Don't inflate: a padded footprint can start inside cover while the real body is merely touching it.

@@ -21,6 +21,7 @@ public static class WedgeBowEnemyChecks
         try
         {
             CheckGeometry(scene);
+            CheckGeometry(scene, useCapsule: true);
             CheckPerceptionAndControl(scene, cleanups);
             CheckArchetypes(scene, cleanups);
             CheckBasicPursuit(scene, cleanups);
@@ -35,7 +36,7 @@ public static class WedgeBowEnemyChecks
         }
     }
 
-    private static void CheckGeometry(Scene scene)
+    private static void CheckGeometry(Scene scene, bool useCapsule = false)
     {
         GameObject coverObject = Create(scene, "Cover", Vector2.zero);
         coverObject.layer = LayerMask.NameToLayer("LowObstacle");
@@ -45,8 +46,20 @@ public static class WedgeBowEnemyChecks
 
         GameObject actor = Create(scene, "Navigation body", new Vector2(-4f, 0f));
         actor.AddComponent<Rigidbody2D>().gravityScale = 0f;
-        BoxCollider2D body = actor.AddComponent<BoxCollider2D>();
-        body.size = Vector2.one;
+        Collider2D body;
+        if (useCapsule)
+        {
+            var capsule = actor.AddComponent<CapsuleCollider2D>();
+            capsule.size = new Vector2(0.75f, 1f);
+            capsule.offset = new Vector2(0.1f, 0.2f);
+            body = capsule;
+        }
+        else
+        {
+            var box = actor.AddComponent<BoxCollider2D>();
+            box.size = Vector2.one;
+            body = box;
+        }
         Physics2D.SyncTransforms();
         var navigation = new EnemyTacticalNavigation(body, LayerMask.GetMask("LowObstacle"));
         Vector2 goal = new Vector2(2f, 0f);
