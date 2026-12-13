@@ -20,14 +20,14 @@ Actor behavior and health; shared weapon aiming lives in [Weapons](../Weapons/RE
 
 ```text
 Wander → observed target → Chase → within 6 units: predict movement, lock strike point + direction
-  → Charge (no target steering) → miss: fly 8 units past locked point → Recover/arc 2.75s
+  → Charge (no target steering) → miss: fly 2 units past locked point → Recover/arc 2.75s
   → actual ContactHitbox.OnHit: Recover/arc 1s
   → resume chase / wander after recovery
 ```
 
 - Lunge aim leads the last visible velocity by estimated travel time plus observation age, capped at **0.3 seconds / 1.5 units**. Only the initial strike point changes: no mid-charge homing, no hidden-motion extrapolation, and no lead for stationary targets. Velocity is sampled by `EnemyAimProvider` only with sight; the chaser never reads live player input or velocity itself. Overshoot starts beyond the predicted strike point.
 - Fly-by speed is 14 units/s with drive force 18; regular pursuit is unchanged. A 2.5-second charge timeout prevents grinding against tall geometry or arena borders. Obstacle avoidance remains active; hidden/player movement never bends a committed attack back toward the target.
-- Recovery disables the attack component (not the solid body/hurtbox) and ignores target reacquisition/damage alerts until its timer ends. The first 0.6s coast/brake with force 3, then the remaining recovery curves sideways at speed 4/force 6 around the locked observation, softly maintaining a 9-unit radius. This changes the next attack angle instead of reversing down the same line. A clockwise/counterclockwise sign is picked once on enable, never flipped per decision. Visible-target approach adds up to 0.3 tangential bias inside 18 units; hidden-position investigation and committed charges stay direct. Impacts and overshoot momentum are not zeroed. Charge, miss/hit recovery, memory and subscriptions reset on disable/re-enable.
+- Recovery disables the attack component (not the solid body/hurtbox) and ignores target reacquisition/damage alerts until its timer ends. The first 0.25s coast/brake with force 6, then the remaining recovery curves sideways at speed 4/force 6 around the locked observation, softly maintaining a 6.5-unit radius. This changes the next attack angle instead of reversing down the same line. A clockwise/counterclockwise sign is picked once on enable, never flipped per decision. Visible-target approach adds up to 0.3 tangential bias inside twice the orbit radius (currently 13 units); hidden-position investigation and committed charges stay direct. Impacts and overshoot momentum are not zeroed. Charge, miss/hit recovery, memory and subscriptions reset on disable/re-enable.
 - `ChaserMovementData.asset` owns range, charge speed/force, lead horizon/distance cap, overshoot distance, safety timeout, miss/hit delay, recovery coast/braking, orbit radius/speed/force and approach-sideways weight. The child `ContactHitbox` owns damage and reports only successful hits; rejected invulnerable contacts count as misses.
 
 ## Wedge bow tactical opponent
