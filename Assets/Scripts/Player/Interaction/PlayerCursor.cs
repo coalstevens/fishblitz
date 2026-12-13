@@ -72,10 +72,10 @@ public class PlayerCursor : MonoBehaviour
     private void OnEnable()
     {
         _playerMovement = GetComponent<PlayerMovement>();
-        _grid = FindFirstObjectByType<Grid>();
+        _grid = FindAnyObjectByType<Grid>();
         Assert.IsNotNull(_grid, "Grid not found in scene.");
 
-        _worldObjectOccupancyMap = FindFirstObjectByType<WorldObjectOccupancyMap>();
+        _worldObjectOccupancyMap = FindAnyObjectByType<WorldObjectOccupancyMap>();
         Assert.IsNotNull(_worldObjectOccupancyMap, "WorldObjectOccupancyMap not found in scene.");
 
         SceneManager.sceneLoaded += OnSceneLoaded;
@@ -88,8 +88,8 @@ public class PlayerCursor : MonoBehaviour
 
     private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
-        _grid = FindFirstObjectByType<Grid>();
-        _worldObjectOccupancyMap = FindFirstObjectByType<WorldObjectOccupancyMap>();
+        _grid = FindAnyObjectByType<Grid>();
+        _worldObjectOccupancyMap = FindAnyObjectByType<WorldObjectOccupancyMap>();
     }
 
     public T FindTarget<T>() where T : class
@@ -112,7 +112,7 @@ public class PlayerCursor : MonoBehaviour
     public string FindInteractableTileMapByTags(List<string> tilemapTags)
     {
         List<string> foundInteractableTags = new();
-        Tilemap[] tilemaps = FindObjectsByType<Tilemap>(FindObjectsSortMode.None);
+        Tilemap[] tilemaps = FindObjectsByType<Tilemap>();
         Vector3Int cursorPosition = GridPosition;
 
         foreach (Tilemap tilemap in tilemaps)

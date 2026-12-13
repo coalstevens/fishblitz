@@ -8,7 +8,7 @@ public class DevMenu : MonoBehaviour
     public void Respawn()
     {
         CloseMenu();
-        var health = FindFirstObjectByType<PlayerHealth>();
+        var health = FindAnyObjectByType<PlayerHealth>();
         if (health != null)
             health.RespawnAtDeathPosition();
     }
@@ -19,7 +19,7 @@ public class DevMenu : MonoBehaviour
         GameReset.ResetPlayerState(_playerInventory);
         GameReset.ResetClock();
 
-        var health = FindFirstObjectByType<PlayerHealth>();
+        var health = FindAnyObjectByType<PlayerHealth>();
         if (health == null)
             return;
 

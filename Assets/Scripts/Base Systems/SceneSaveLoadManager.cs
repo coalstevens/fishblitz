@@ -32,10 +32,10 @@ public class SceneSaveLoadManager : MonoBehaviour {
     }
 
     // Scene-local experiments can opt out without deleting or replacing normal saves.
-    private static readonly HashSet<int> TransientScenes = new();
-    public static bool IsCurrentSceneTransient => TransientScenes.Contains(SceneManager.GetActiveScene().handle);
-    public static void RegisterTransientScene(Scene scene) => TransientScenes.Add(scene.handle);
-    public static void UnregisterTransientScene(Scene scene) => TransientScenes.Remove(scene.handle);
+    private static readonly HashSet<ulong> TransientScenes = new();
+    public static bool IsCurrentSceneTransient => TransientScenes.Contains(SceneManager.GetActiveScene().handle.GetRawData());
+    public static void RegisterTransientScene(Scene scene) => TransientScenes.Add(scene.handle.GetRawData());
+    public static void UnregisterTransientScene(Scene scene) => TransientScenes.Remove(scene.handle.GetRawData());
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetTransientScenes() => TransientScenes.Clear();
@@ -203,7 +203,7 @@ public class SceneSaveLoadManager : MonoBehaviour {
     // so they must not be captured into the global PlayerComponents file.
     private static List<ISaveable> FindAllSaveables() {
         var _results = new List<ISaveable>();
-        var _allMonoBehaviours = FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None);
+        var _allMonoBehaviours = FindObjectsByType<MonoBehaviour>();
         foreach (var _mb in _allMonoBehaviours) {
             if (_mb is ISceneSaveable) continue;
             if (_mb is ISaveable _saveable)

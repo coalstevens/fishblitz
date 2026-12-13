@@ -12,11 +12,11 @@ public static class GameReset
 
     public static void ResetPlayerState(Inventory playerInventory = null)
     {
-        var _energyManager = Object.FindFirstObjectByType<PlayerEnergyManager>();
-        var _dryingManager = Object.FindFirstObjectByType<PlayerDryingManager>();
-        var _temperatureManager = Object.FindFirstObjectByType<PlayerTemperatureManager>();
-        var _strengthManager = Object.FindFirstObjectByType<PlayerStrength>();
-        var _playerTooltips = Object.FindFirstObjectByType<PlayerTooltips>();
+        var _energyManager = Object.FindAnyObjectByType<PlayerEnergyManager>();
+        var _dryingManager = Object.FindAnyObjectByType<PlayerDryingManager>();
+        var _temperatureManager = Object.FindAnyObjectByType<PlayerTemperatureManager>();
+        var _strengthManager = Object.FindAnyObjectByType<PlayerStrength>();
+        var _playerTooltips = Object.FindAnyObjectByType<PlayerTooltips>();
 
         if (_energyManager != null) _energyManager.ResetState();
         if (_dryingManager != null) _dryingManager.ResetState();
@@ -30,21 +30,21 @@ public static class GameReset
         if (playerInventory != null)
             playerInventory.ActiveItemSlot.Value = 0;
 
-        var _playerCarry = Object.FindFirstObjectByType<PlayerCarry>();
+        var _playerCarry = Object.FindAnyObjectByType<PlayerCarry>();
         if (_playerCarry != null)
         {
             _playerCarry.IsCarrying.Value = false;
             _playerCarry.CarriedStack.Clear();
         }
 
-        var _playerWheelBarrow = Object.FindFirstObjectByType<PlayerWheelBarrow>();
+        var _playerWheelBarrow = Object.FindAnyObjectByType<PlayerWheelBarrow>();
         if (_playerWheelBarrow != null)
         {
             _playerWheelBarrow.IsHoldingWheelBarrow.Value = false;
             _playerWheelBarrow.WheelBarrowStack.Clear();
         }
 
-        var _playerState = Object.FindFirstObjectByType<PlayerState>();
+        var _playerState = Object.FindAnyObjectByType<PlayerState>();
         if (_playerState != null)
             _playerState.ResetPlayerState();
     }

@@ -30,7 +30,7 @@ public partial class BirdBrain : MonoBehaviour, IFlockMate
             IsTagged.Value = true;
             if (SpeciesData.CaptureSoundData != null)
                 AudioManager.PlaySFX(AudioManager.Instance.GetComponent<AudioSource>(), SpeciesData.CaptureSoundData);
-            FindFirstObjectByType<PlayerCaptureLogs>().BirdingLog.AddToLog(SpeciesData.SpeciesName);
+            FindAnyObjectByType<PlayerCaptureLogs>().BirdingLog.AddToLog(SpeciesData.SpeciesName);
         }
     }
 
@@ -151,7 +151,7 @@ public partial class BirdBrain : MonoBehaviour, IFlockMate
     {
         List<Tilemap> results = new List<Tilemap>();
 
-        Tilemap[] allTilemaps = FindObjectsByType<Tilemap>(FindObjectsSortMode.None);
+        Tilemap[] allTilemaps = FindObjectsByType<Tilemap>();
         foreach (var tilemap in allTilemaps)
         {
             if (((1 << tilemap.gameObject.layer) & mask) != 0)

@@ -9,7 +9,7 @@ public class PlayerAudioManager : MonoBehaviour
         get
         {
             if (_instance == null)
-                _instance = FindFirstObjectByType<PlayerAudioManager>();
+                _instance = FindAnyObjectByType<PlayerAudioManager>();
             return _instance;
         }
     }

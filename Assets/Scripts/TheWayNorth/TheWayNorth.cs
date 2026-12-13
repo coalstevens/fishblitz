@@ -32,14 +32,14 @@ public class TheWayNorth : MonoBehaviour, ISaveable
     private string _expectedScene;
 
 #if UNITY_EDITOR
-    private static int _editorLaunchSceneHandle;
+    private static ulong _editorLaunchSceneHandle;
     private static bool _editorLaunchNeedsSpawn;
     private static bool _editorLaunchHadPendingSpawn;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void CaptureEditorLaunch()
     {
-        _editorLaunchSceneHandle = SceneManager.GetActiveScene().handle;
+        _editorLaunchSceneHandle = SceneManager.GetActiveScene().handle.GetRawData();
         _editorLaunchHadPendingSpawn = PlayerSceneData.HasPendingSpawn;
         _editorLaunchNeedsSpawn = true;
     }
@@ -112,14 +112,14 @@ public class TheWayNorth : MonoBehaviour, ISaveable
         if (!_editorLaunchNeedsSpawn) return;
         _editorLaunchNeedsSpawn = false;
         Scene scene = SceneManager.GetActiveScene();
-        if (scene.handle != _editorLaunchSceneHandle || _editorLaunchHadPendingSpawn
+        if (scene.handle.GetRawData() != _editorLaunchSceneHandle || _editorLaunchHadPendingSpawn
             || PlayerSceneData.HasPendingSpawn || _transitioning) return;
         bool isRouteScene = scene.name == _config.StartScene.SceneName
             || scene.name == _config.ForkScene.SceneName || scene.name == _config.MergeScene.SceneName
             || _config.Opening.Scenes.Any(s => s.SceneName == scene.name)
             || _config.Branches.Any(b => b.Path.Scenes.Any(s => s.SceneName == scene.name));
         if (!isRouteScene) return;
-        var player = FindFirstObjectByType<PlayerSceneData>();
+        var player = FindAnyObjectByType<PlayerSceneData>();
         Assert.IsNotNull(player);
         Vector3 position = GetEditorLaunchSpawn(scene);
         player.transform.position = position;
@@ -406,8 +406,8 @@ public class TheWayNorth : MonoBehaviour, ISaveable
         string label = _pendingLabel;
         bool arrival = _pendingArrival;
         ClearPendingSpawn();
-        var entrances = FindObjectsByType<TwnEntrance>(FindObjectsSortMode.None).Where(e => e.gameObject.scene == scene).ToArray();
-        var exits = FindObjectsByType<TwnExit>(FindObjectsSortMode.None).Where(e => e.gameObject.scene == scene).ToArray();
+        var entrances = FindObjectsByType<TwnEntrance>().Where(e => e.gameObject.scene == scene).ToArray();
+        var exits = FindObjectsByType<TwnExit>().Where(e => e.gameObject.scene == scene).ToArray();
 
         TwnEntrance entrance = null;
         TwnExit exit = null;
@@ -423,7 +423,7 @@ public class TheWayNorth : MonoBehaviour, ISaveable
         }
         TwnSpawn spawn = entrance != null ? entrance.GetSpawn(label) : exit != null ? exit.GetSpawn(label) : null;
         if (arrival && spawn == null && !string.IsNullOrEmpty(label))
-            spawn = FindObjectsByType<TwnSpawn>(FindObjectsSortMode.None).FirstOrDefault(s => s.gameObject.scene == scene && s.Label == label);
+            spawn = FindObjectsByType<TwnSpawn>().FirstOrDefault(s => s.gameObject.scene == scene && s.Label == label);
         if (entrance == null && exit == null && spawn == null)
         {
             if (arrival) _logger.Info("TWN warp: using default spawn.");
@@ -440,7 +440,7 @@ public class TheWayNorth : MonoBehaviour, ISaveable
         Vector3 position = spawn != null ? spawn.transform.position : entrance != null ? entrance.transform.position : exit.transform.position;
         PlayerSceneData.PendingSpawnPosition = position;
         PlayerSceneData.HasPendingSpawn = true;
-        var player = FindFirstObjectByType<PlayerSceneData>();
+        var player = FindAnyObjectByType<PlayerSceneData>();
         Assert.IsNotNull(player);
         player.SceneSpawnPosition = position;
     }

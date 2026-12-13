@@ -15,7 +15,7 @@ public class FlyAgaric2 : Inventory.Item, Diet.IFood, UseItemInput.IUsableWithou
     {
         if (_inventory.TryRemoveActiveItem(1))
         {
-            Diet.EatFood(FindFirstObjectByType<PlayerEnergyManager>(), this);
+            Diet.EatFood(FindAnyObjectByType<PlayerEnergyManager>(), this);
             return true;
         }
         return false;

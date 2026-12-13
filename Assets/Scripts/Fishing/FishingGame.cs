@@ -71,7 +71,7 @@ public class FishingGame : MonoBehaviour
     private void Awake() {
         _instance = this;
         _bar = GetComponent<SpriteRenderer>();
-        _captureLogs = FindFirstObjectByType<PlayerCaptureLogs>();
+        _captureLogs = FindAnyObjectByType<PlayerCaptureLogs>();
     }
 
     // Play the fishing mini game

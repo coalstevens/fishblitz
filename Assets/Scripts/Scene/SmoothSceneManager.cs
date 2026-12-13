@@ -41,7 +41,7 @@ namespace OysterUtils
             IsLoading = true;
             try
             {
-                var saveLoadManager = UnityEngine.Object.FindFirstObjectByType<SceneSaveLoadManager>();
+                var saveLoadManager = UnityEngine.Object.FindAnyObjectByType<SceneSaveLoadManager>();
                 if (saveLoadManager != null) saveLoadManager.SaveScene();
                 afterSourceSaved?.Invoke();
                 SceneSaveLoadManager.SavePlayerComponents();

@@ -25,8 +25,8 @@ public class ThrownObjectPayload : MonoBehaviour, IProjectileLanding
         Assert.IsNull(_item);
         _item = item;
         _prefab = Resources.Load<GameObject>("WorldObjects/" + item.Record.PrefabId);
-        _grid = FindFirstObjectByType<Grid>();
-        _occupancy = FindFirstObjectByType<WorldObjectOccupancyMap>();
+        _grid = FindAnyObjectByType<Grid>();
+        _occupancy = FindAnyObjectByType<WorldObjectOccupancyMap>();
         var container = GameObject.FindGameObjectWithTag("Impermanent");
         Assert.IsNotNull(_prefab);
         Assert.IsNotNull(_grid);

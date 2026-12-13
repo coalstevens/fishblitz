@@ -12,7 +12,7 @@ public class EnergyBar : MonoBehaviour
 
     private void OnEnable()
     {
-        _energyManager = FindFirstObjectByType<PlayerEnergyManager>();
+        _energyManager = FindAnyObjectByType<PlayerEnergyManager>();
         _energyBar = GetComponent<Image>();
         _maxWidth = _energyBar.rectTransform.rect.width;
         _unsubscribe = _energyManager.CurrentEnergy.OnChange(curr => UpdateEnergyBar(curr));

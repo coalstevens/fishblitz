@@ -38,7 +38,7 @@ public class WoodRack : MonoBehaviour, InteractInput.IInteractable, GameClock.IT
 
     private void OnEnable()
     {
-        _energyManager = FindFirstObjectByType<PlayerEnergyManager>();
+        _energyManager = FindAnyObjectByType<PlayerEnergyManager>();
         _heatSensitive = GetComponent<HeatSensitive>();
         _spriteRenderer = GetComponent<SpriteRenderer>();
         _unsubscribeCBs.Add(_numWetLogs.OnChange(_ => UpdateRackSprite()));

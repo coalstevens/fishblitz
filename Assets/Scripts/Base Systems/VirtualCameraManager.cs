@@ -16,7 +16,7 @@ public class VirtualCameraManager : MonoBehaviour
 
     private void OnEnable()
     {
-        _sceneData = FindFirstObjectByType<PlayerSceneData>();
+        _sceneData = FindAnyObjectByType<PlayerSceneData>();
         SceneManager.sceneLoaded += OnSceneLoaded;
     }
 

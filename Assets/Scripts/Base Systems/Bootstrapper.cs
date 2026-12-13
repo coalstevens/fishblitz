@@ -12,17 +12,17 @@ public class Bootstrapper : MonoBehaviour
     [SerializeField] private bool _standaloneScene;
 
     public bool StandaloneScene => _standaloneScene;
-    private static int _standaloneSceneHandle = -1;
-    public static bool IsStandaloneScene => _standaloneSceneHandle == SceneManager.GetActiveScene().handle;
+    private static ulong? _standaloneSceneHandle;
+    public static bool IsStandaloneScene => _standaloneSceneHandle == SceneManager.GetActiveScene().handle.GetRawData();
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetStandaloneScene() => _standaloneSceneHandle = -1;
+    private static void ResetStandaloneScene() => _standaloneSceneHandle = null;
 
     private void Awake()
     {
         if (_standaloneScene)
         {
-            _standaloneSceneHandle = gameObject.scene.handle;
+            _standaloneSceneHandle = gameObject.scene.handle.GetRawData();
             SceneSaveLoadManager.RegisterTransientScene(gameObject.scene);
             PlayerSceneData.HasPendingSpawn = false;
         }

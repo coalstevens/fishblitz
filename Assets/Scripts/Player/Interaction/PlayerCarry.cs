@@ -30,7 +30,7 @@ public class PlayerCarry : MonoBehaviour, ISaveable
 
     private void OnEnable()
     {
-        _grid = FindFirstObjectByType<Grid>();
+        _grid = FindAnyObjectByType<Grid>();
         Assert.IsNotNull(_grid);
 
         GameObject _player = GameObject.FindGameObjectWithTag("Player");

@@ -38,7 +38,7 @@ public class Journal : MonoBehaviour
         _pageEntries.Clear();
         _resolvedLogs.Clear();
 
-        var captureLogs = FindFirstObjectByType<PlayerCaptureLogs>();
+        var captureLogs = FindAnyObjectByType<PlayerCaptureLogs>();
         foreach (var page in _journalPages)
         {
             _pageEntries.Add(CollectJournalPageEntries(page));

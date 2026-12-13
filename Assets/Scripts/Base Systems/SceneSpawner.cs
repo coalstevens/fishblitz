@@ -303,7 +303,7 @@ public class SceneSpawner : MonoBehaviour
             }
         }
 
-        GameObject[] existingObjects = GameObject.FindObjectsByType<GameObject>(FindObjectsSortMode.None);
+        GameObject[] existingObjects = GameObject.FindObjectsByType<GameObject>();
         HashSet<GameObject> nearTypeSet = new HashSet<GameObject>(nearTypes);
         foreach (var obj in existingObjects)
         {

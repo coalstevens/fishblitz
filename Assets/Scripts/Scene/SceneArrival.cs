@@ -50,7 +50,7 @@ public static class SceneArrival
     {
         if (scene.name != _scene) return;
         var spawns = SceneSpawn.Find(scene, _spawnId);
-        var player = Object.FindFirstObjectByType<PlayerSceneData>();
+        var player = Object.FindAnyObjectByType<PlayerSceneData>();
         if (spawns.Length == 1 && player != null)
         {
             Vector3 position = spawns[0].transform.position;

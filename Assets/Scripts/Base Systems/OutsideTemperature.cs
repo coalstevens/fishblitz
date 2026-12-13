@@ -72,7 +72,7 @@ public class OutsideTemperature : MonoBehaviour, IHeatSource
     private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
         _playerTemperatureManager = GameObject.FindGameObjectWithTag("Player")?.GetComponent<PlayerTemperatureManager>();
-        _sceneGrid = GameObject.FindFirstObjectByType<Grid>();
+        _sceneGrid = GameObject.FindAnyObjectByType<Grid>();
         if (_sceneGrid != null)
             AddToAllHeatSensitives(_sceneGrid.transform);
     }

@@ -77,7 +77,7 @@ public class TutorialExperiment : MonoBehaviour
 
     private void Start()
     {
-        _movement = FindFirstObjectByType<PlayerMovement>();
+        _movement = FindAnyObjectByType<PlayerMovement>();
         Assert.IsNotNull(_movement);
         _carry = _movement.GetComponent<PlayerCarry>();
         _input = _movement.GetComponent<PlayerInput>();

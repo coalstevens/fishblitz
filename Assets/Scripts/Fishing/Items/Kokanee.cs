@@ -28,7 +28,7 @@ public class Kokanee : Inventory.Item, Diet.IFood, UseItemInput.IUsableWithoutTa
     {
         if (_inventory.TryRemoveActiveItem(1))
         {
-            Diet.EatFood(FindFirstObjectByType<PlayerEnergyManager>(), this);
+            Diet.EatFood(FindAnyObjectByType<PlayerEnergyManager>(), this);
             return true;
         }
         return false;

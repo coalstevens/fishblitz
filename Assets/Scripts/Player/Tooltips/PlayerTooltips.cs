@@ -34,7 +34,7 @@ public class PlayerTooltips : MonoBehaviour, ISaveable
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void ResetTooltipSaveOnPlay()
     {
-        PlayerTooltips tooltips = FindFirstObjectByType<PlayerTooltips>();
+        PlayerTooltips tooltips = FindAnyObjectByType<PlayerTooltips>();
         if (tooltips == null || !tooltips._resetTooltipSaveOnPlay)
             return;
 

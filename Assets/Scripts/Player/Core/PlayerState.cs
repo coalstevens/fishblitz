@@ -26,7 +26,7 @@ public class PlayerState : MonoBehaviour
         get
         {
             if (_instance == null)
-                _instance = FindFirstObjectByType<PlayerState>();
+                _instance = FindAnyObjectByType<PlayerState>();
             return _instance;
         }
     }

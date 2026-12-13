@@ -121,7 +121,7 @@ public class TargetRangeSimulation : MonoBehaviour
     {
         // Bootstrapper creates the player in Awake; let its Start/spawn consumers finish first.
         yield return null;
-        _movement = FindFirstObjectByType<PlayerMovement>();
+        _movement = FindAnyObjectByType<PlayerMovement>();
         Assert.IsNotNull(_movement);
         _health = _movement.GetComponent<PlayerHealth>();
         _input = _movement.GetComponent<PlayerInput>();
@@ -347,14 +347,14 @@ public class TargetRangeSimulation : MonoBehaviour
             _carry.StopAllCoroutines();
             _carry.ResetState();
         }
-        foreach (GenericWeightyObject log in FindObjectsByType<GenericWeightyObject>(FindObjectsSortMode.None))
+        foreach (GenericWeightyObject log in FindObjectsByType<GenericWeightyObject>())
         {
             if (log.gameObject.scene != gameObject.scene || !_logIds.Contains(log.PersistentID)) continue;
             log.gameObject.SetActive(false);
             Destroy(log.gameObject);
         }
         _logIds.Clear();
-        foreach (Projectile projectile in FindObjectsByType<Projectile>(FindObjectsSortMode.None))
+        foreach (Projectile projectile in FindObjectsByType<Projectile>())
             if (projectile.gameObject.scene == gameObject.scene)
                 projectile.FinishFlight(discardPayload: true);
         _enemies.Clear();

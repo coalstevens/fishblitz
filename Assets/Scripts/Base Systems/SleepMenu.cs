@@ -13,9 +13,9 @@ public class SleepMenu : MonoBehaviour
 
     private void Start()
     {
-        _energyManager = FindFirstObjectByType<PlayerEnergyManager>();
-        _temperatureManager = FindFirstObjectByType<PlayerTemperatureManager>();
-        _sceneData = FindFirstObjectByType<PlayerSceneData>();
+        _energyManager = FindAnyObjectByType<PlayerEnergyManager>();
+        _temperatureManager = FindAnyObjectByType<PlayerTemperatureManager>();
+        _sceneData = FindAnyObjectByType<PlayerSceneData>();
         StartCoroutine(SleepRoutine());
     }
 
