@@ -54,8 +54,8 @@ Each actor has exactly one configuration owner. Enemy motor settings are configu
 ## Wiring
 
 - Player: `Assets/Core/Player/Player.prefab`; [health/state](../Player/Core/README.md) and [energy/survival](../Player/Survival/README.md) implementations remain player-owned.
-- `Assets/Combat/Enemies/Archers/`: Basic/Flank prefabs and tuning data, plus enemy-only `EnemyWedgeBow.asset` (player balance stays separate).
+- `Assets/Combat/Enemies/Archers/`: Mulcher/Flank prefabs and tuning data, plus enemy-only `MulcherWeapon.asset` / `EnemyWedgeBow.asset` (player balance stays separate).
 - `Assets/Combat/Enemies/Chasers/`: flying chaser prefab and `ChaserMovementData.asset`.
-- `Assets/Combat/Projectiles/`: Arrow, Cannon_Shot and ThrownObject prefabs. `Physics/`: actor body material and stationary movement data. `UI/`: reload frame. `Simulation/`: six practice bow assets.
+- `Assets/Combat/Projectiles/`: Arrow, MulcherCone, Cannon_Shot and ThrownObject prefabs. `Physics/`: actor body material and stationary movement data. `UI/`: reload frame. `Simulation/`: six practice bow assets.
 - Obsolete Cover/SingleShot/SpreadShot/ParallellShot prefabs, pattern-firing controller and its movement data were removed. TargetRange no longer spawns cover; general obstacle physics/navigation remain.
 - Weapon assets: `Assets/Resources/Items/`.

@@ -2,12 +2,17 @@ using UnityEngine;
 
 public class WedgeBowView : MonoBehaviour
 {
+    [Tooltip("Draw the aim cone only as an editor selection gizmo; never create in-game renderers.")]
+    [SerializeField] private bool _gizmoOnly;
     [SerializeField] private Transform _rotationPivot;
     [SerializeField] private float _wedgeRadius = 2.0f;
     [SerializeField] private float _edgeWidth = 0.05f;
     [SerializeField] private Color _wedgeColor = new Color(1f, 1f, 1f, 0.25f);
     [SerializeField] private Color _edgeColor = new Color(1f, 1f, 0.6f, 0.8f);
 
+    private bool _wedgeVisible;
+    private float _aimAngle;
+    private float _currentAngleDegrees;
     private GameObject _wedgeRoot;
     private LineRenderer _edgeLeft;
     private LineRenderer _edgeRight;
@@ -24,7 +29,7 @@ public class WedgeBowView : MonoBehaviour
 
     private void CreateWedgeUI()
     {
-        if (_wedgeRoot != null) return;
+        if (_gizmoOnly || _wedgeRoot != null) return;
 
         _wedgeRoot = new GameObject("WedgeUI");
         _wedgeRoot.transform.SetParent(transform, false);
@@ -83,26 +88,57 @@ public class WedgeBowView : MonoBehaviour
 
     public void ShowWedge()
     {
+        _wedgeVisible = true;
+        if (_gizmoOnly) return;
         if (_wedgeRoot == null) CreateWedgeUI();
         _wedgeRoot.SetActive(true);
     }
 
     public void HideWedge()
     {
+        _wedgeVisible = false;
         if (_wedgeRoot != null)
             _wedgeRoot.SetActive(false);
     }
+
+    private void OnDisable() => HideWedge();
 
     public void SetAim(Vector2 worldPoint)
     {
         Vector2 origin = _rotationPivot != null ? (Vector2)_rotationPivot.position : (Vector2)transform.position;
         Vector2 direction = worldPoint - origin;
         float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
+        _aimAngle = angle;
         if (_rotationPivot != null)
             _rotationPivot.rotation = Quaternion.Euler(0f, 0f, angle);
         if (_wedgeRoot != null)
             _wedgeRoot.transform.rotation = Quaternion.Euler(0f, 0f, angle);
     }
+
+#if UNITY_EDITOR
+    private void OnDrawGizmosSelected()
+    {
+        if (!_gizmoOnly || !_wedgeVisible || !isActiveAndEnabled) return;
+        Matrix4x4 previousMatrix = Gizmos.matrix;
+        Color previousColor = Gizmos.color;
+        Gizmos.matrix = Matrix4x4.TRS(transform.position, Quaternion.Euler(0f, 0f, _aimAngle), transform.lossyScale);
+        Gizmos.color = _edgeColor;
+        float halfAngle = _currentAngleDegrees * 0.5f;
+        int segments = Mathf.Max(8, Mathf.RoundToInt(_currentAngleDegrees / 5f));
+        Vector3 previous = Quaternion.Euler(0f, 0f, -halfAngle) * Vector3.right * _wedgeRadius;
+        Gizmos.DrawLine(Vector3.zero, previous);
+        for (int i = 1; i <= segments; i++)
+        {
+            float angle = Mathf.Lerp(-halfAngle, halfAngle, i / (float)segments);
+            Vector3 point = Quaternion.Euler(0f, 0f, angle) * Vector3.right * _wedgeRadius;
+            Gizmos.DrawLine(previous, point);
+            previous = point;
+        }
+        Gizmos.DrawLine(Vector3.zero, previous);
+        Gizmos.matrix = previousMatrix;
+        Gizmos.color = previousColor;
+    }
+#endif
 
     private void OnDestroy()
     {
@@ -114,6 +150,7 @@ public class WedgeBowView : MonoBehaviour
 
     public void UpdateWedge(float currentAngleDegrees)
     {
+        _currentAngleDegrees = currentAngleDegrees;
         if (_wedgeRoot == null || !_wedgeRoot.activeSelf) return;
         if (_wedgeMesh == null) return;
 

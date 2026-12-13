@@ -91,14 +91,14 @@ public static class TargetRangeSimulationChecks
             Require(chaser.GetComponent<FlyingChaser>() != null && chaser.GetComponent<EnemyHealth>() != null
                 && chaser.GetComponent<EnemyAimProvider>() != null && chaser.GetComponent<FactionMember>() != null,
                 "Chaser prefab must have contact-chase behavior, shared perception, health and faction.");
-            Require(chaser.GetComponent<SpriteRenderer>().sprite == enemy.GetComponent<SpriteRenderer>().sprite
-                && (Vector2)chaser.transform.localScale == (Vector2)enemy.transform.localScale * 0.5f,
-                "Chaser must use the simple enemy sprite at half the archer's dimensions.");
+            Require(chaser.GetComponent<SpriteRenderer>().sprite == flanker.GetComponent<SpriteRenderer>().sprite
+                && (Vector2)chaser.transform.localScale == (Vector2)flanker.transform.localScale * 0.5f,
+                "Chaser must use the simple flank-archer sprite at half its dimensions (Mulcher visuals are independent).");
             var chaserBody = chaser.GetComponent<BoxCollider2D>();
             Require(chaserBody != null && !chaserBody.isTrigger
                 && Vector2.Scale(chaserBody.size, chaser.transform.localScale)
-                    == Vector2.Scale(enemy.GetComponent<BoxCollider2D>().size, enemy.transform.localScale) * 0.5f,
-                "Chaser solid box must be half the archer body size.");
+                    == Vector2.Scale(flanker.GetComponent<BoxCollider2D>().size, flanker.transform.localScale) * 0.5f,
+                "Chaser solid box must be half the flank-archer body size.");
             Require((chaserBody.includeLayers.value & LayerMask.GetMask("WorldBorder")) != 0,
                 "Chaser body must include arena-border collisions while retaining its flying layer.");
             var chaserHurtbox = chaser.GetComponentInChildren<Hurtbox>().GetComponent<BoxCollider2D>();

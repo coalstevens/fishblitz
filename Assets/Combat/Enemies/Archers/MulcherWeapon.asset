@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b7e8f9a0c1d2e3f4a5b6c7d8e9f0a1b2, type: 3}
+  m_Name: MulcherWeapon
+  m_EditorClassIdentifier: Assembly-CSharp::WedgeBow
+  ItemSprite: {fileID: -831576813117946790, guid: 42eee980563f645449d76446684cb039, type: 3}
+  ItemLabel: Mulcher
+  StackCapacity: 1
+  FireRateShotsPerSec: 2
+  ReloadTime: 1.8
+  ClipSize: 3
+  ProjectilePrefab: {fileID: 4808849940970867615, guid: 1dc3928365474adb8d6a904877449870, type: 3}
+  ProjectileSpeedMultiplier: 1.4
+  Damage: 3
+  KnockbackMode: 2
+  KnockbackForce: 15
+  EnergyCost: 0
+  _allowMovementWhileCharging: 0
+  _wideAngleDegrees: 65
+  _focusedAngleDegrees: 8
+  _movementAngleDegrees: 30
+  _focusTimeSecs: 0.6
+  _unfocusTimeSecs: 0.5
+  _stationaryVelocityThreshold: 0.15
