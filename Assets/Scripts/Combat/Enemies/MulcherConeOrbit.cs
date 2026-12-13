@@ -3,6 +3,7 @@ using UnityEngine.Assertions;
 
 /// <summary>Cosmetic ammo display. WeaponWielder/Reloader remain the ammo and timing authority.</summary>
 [RequireComponent(typeof(WeaponWielder))]
+[DisallowMultipleComponent]
 public class MulcherConeOrbit : MonoBehaviour
 {
     [SerializeField] private Transform _orbitCenter;
@@ -53,6 +54,8 @@ public class MulcherConeOrbit : MonoBehaviour
             ? Mathf.Clamp01(data.ReloadElapsed / Mathf.Max(0.0001f, weapon.ReloadTime)) : 1f;
         float expansion = Mathf.SmoothStep(0f, 1f, progress);
         int remaining = hasWeapon ? Mathf.Clamp(data.CurrentClipCount, 0, _cones.Length) : 0;
+        Vector3 center = _orbitCenter.position;
+        float radius = _radius * expansion;
 
         for (int i = 0; i < _cones.Length; i++)
         {
@@ -60,12 +63,20 @@ public class MulcherConeOrbit : MonoBehaviour
             // At zero progress the third shot leaves all cones disabled. The next reload
             // tick regrows the same children; no Instantiate/Destroy or second ammo counter.
             bool visible = reloading ? progress > 0f : i < remaining;
-            cone.gameObject.SetActive(visible);
+            if (!visible)
+            {
+                if (cone.gameObject.activeSelf) cone.gameObject.SetActive(false);
+                continue;
+            }
+
             float radians = (_angle + i * 360f / _cones.Length) * Mathf.Deg2Rad;
             Vector3 offset = new Vector3(Mathf.Cos(radians), Mathf.Sin(radians), 0f);
-            cone.position = _orbitCenter.position + offset * (_radius * expansion);
-            cone.localScale = _fullScales[i] * expansion;
-            cone.rotation = Quaternion.identity;
+            cone.position = center + offset * radius;
+            Vector3 scale = _fullScales[i] * expansion;
+            if (cone.localScale != scale) cone.localScale = scale;
+            if (cone.rotation != Quaternion.identity) cone.rotation = Quaternion.identity;
+            // Restore the slot before OnEnable updates the visual motion and sorting.
+            if (!cone.gameObject.activeSelf) cone.gameObject.SetActive(true);
         }
     }
 }

@@ -7,7 +7,7 @@ using UnityEngine.SceneManagement;
 [DefaultExecutionOrder(-20)]
 [DisallowMultipleComponent]
 [RequireComponent(typeof(EnemyAimProvider), typeof(WeaponWielder), typeof(PhysicsMovementMotor2D))]
-[RequireComponent(typeof(Rigidbody2D), typeof(Collider2D), typeof(FactionMember))]
+[RequireComponent(typeof(Rigidbody2D), typeof(FactionMember))]
 public class WedgeBowEnemyController : MonoBehaviour, IAIWeaponControl
 {
     public enum CombatState { Acquire, Reposition, Settle, Draw, Recover }
@@ -65,7 +65,13 @@ public class WedgeBowEnemyController : MonoBehaviour, IAIWeaponControl
         LayerMask movement = _data.MovementObstacles;
         if (movement.value == 0)
             movement = LayerMask.GetMask("LowObstacle", "HighObstacle", "WorldBorder");
-        _navigation = new EnemyTacticalNavigation(GetComponent<Collider2D>(), movement);
+        var colliders = GetComponents<Collider2D>();
+        Assert.AreEqual(1, colliders.Length, "Archers need exactly one root body collider; keep hurtboxes on children.");
+        var bodyCollider = GetComponent<Collider2D>();
+        Assert.IsNotNull(bodyCollider, "Author a concrete body collider on the archer root.");
+        Assert.IsTrue(bodyCollider.enabled && !bodyCollider.isTrigger && bodyCollider.attachedRigidbody == _body,
+            "Archer body collider must be enabled, solid and attached to its Rigidbody2D.");
+        _navigation = new EnemyTacticalNavigation(bodyCollider, movement);
     }
 
     private void OnEnable()
