@@ -44,7 +44,7 @@ ContactHitbox → Hurtbox → IDamageable (PlayerHealth / EnemyHealth)
 | `WedgeBowEnemyController` | `WedgeBowEnemyData`: motor settings plus tactical movement/timing/ranges |
 | `PhysicsMovementSetup` | `PhysicsMovementData`: explicit configuration for stationary actors without a locomotion controller |
 
-Each actor has exactly one configuration owner. Enemy motor settings are configured at initialization; player settings refresh reactively. FlyingChaser and bow enemies share `EnemyAimProvider` perception; the chaser only uses observations and retains its flying steering/contact attack, not archer tactics. `FlyingChaserEnemy.prefab` uses a half-scale version of the archers' simple sprite with matching box body/hurtbox. Enemy spatial/detection/firing behavior still lives on the behavior components. Runtime configuration is not saved.
+Each actor has exactly one configuration owner. Enemy motor settings are configured at initialization; player settings refresh reactively. FlyingChaser and bow enemies share `EnemyAimProvider` perception; the chaser only uses observations and retains its flying steering/contact attack, not archer tactics. `Rotorseed.prefab` (formerly FlyingChaserEnemy, GUID preserved) uses its own Aseprite art and imported Idle/Spin controller through `RotorseedView`; Spin during the committed charge and recovery; Idle otherwise. Its half-scale box body/hurtbox are unchanged. Enemy spatial/detection/firing behavior still lives on the behavior components. Runtime configuration is not saved.
 
 ## Verification
 
