@@ -49,6 +49,10 @@ public class UseItemInput : MonoBehaviour
     private PlayerCarry _playerCarry;
     private PlayerWheelBarrow _playerWheelBarrow;
     private bool _useItemQueued;
+    private Axe _swingAxe;
+    private Axe.IUseableWithAxe _axeTarget;
+    private float _swingStartedAt;
+    private bool _axeImpactApplied;
 
     [Header("Carried-object throwing")]
     [SerializeField, Min(0.01f)] private float _throwHoldThreshold = 0.2f;
@@ -98,11 +102,16 @@ public class UseItemInput : MonoBehaviour
         _useAction.canceled += OnCarryPressReleased;
         _unsubscribeState = _state.Current.OnChange(next =>
         {
+            if (next != PlayerStates.Axing) CancelAxeSwing();
             if (_pressItem != null && next != PlayerStates.ThrowCharging
                 && (_throwCharging || !_state.CanUseItem()))
                 CancelCarryUse();
         });
-        _unsubscribeHealth = _health.CurrentHealth.OnChange(_ => CancelCarryUse());
+        _unsubscribeHealth = _health.CurrentHealth.OnChange(_ =>
+        {
+            CancelCarryUse();
+            CancelAxeSwing();
+        });
         _unsubscribeStack = _playerCarry.CarriedStack.StoredObjects.OnChange(_ =>
         {
             if (_pressItem != null && (_playerCarry.CarriedCount == 0 || _playerCarry.Peek() != _pressItem))
@@ -121,6 +130,7 @@ public class UseItemInput : MonoBehaviour
         _unsubscribeStack?.Invoke();
         _unsubscribeHealth?.Invoke();
         CancelCarryUse();
+        CancelAxeSwing();
         _useItemQueued = false;
         _carryPressReserved = false;
         _nextThrowTime = 0f;
@@ -128,6 +138,7 @@ public class UseItemInput : MonoBehaviour
 
     private void Update()
     {
+        UpdateAxeSwing();
         UpdateCarryUse();
         if (!_useItemQueued) return;
         _useItemQueued = false;
@@ -297,10 +308,58 @@ public class UseItemInput : MonoBehaviour
         }
 
         if (!_playerEnergyManager.IsSufficientEnergyAvailable(_activeItem as PlayerEnergyManager.IEnergyDepleting)) return true;
+        if (_activeItem is Axe axe)
+        {
+            _swingAxe = axe;
+            _axeTarget = targetWorldObject as Axe.IUseableWithAxe;
+            _axeImpactApplied = false;
+            _swingStartedAt = Time.time;
+            _state.TransitionTo(PlayerStates.Axing);
+            return true;
+        }
         if (TryUseItemOnWorldObject(_activeItem, _activeItemInstanceData, cursorLocation, targetWorldObject)) return true;
         if (TryUseItemOnTileMap(_activeItem, _activeItemInstanceData, targetTilemapTag, cursorLocation)) return true;
         if (TryUseItemWithoutTarget(_activeItem, _activeItemInstanceData)) return true;
         return false;
+    }
+
+    private void UpdateAxeSwing()
+    {
+        if (_swingAxe == null) return;
+        if (_state.Current.Value != PlayerStates.Axing || !_input.inputIsActive
+            || !_useAction.enabled || !_movement.isActiveAndEnabled || _health.CurrentHealth.Value <= 0f)
+        {
+            CancelAxeSwing();
+            return;
+        }
+
+        float elapsed = Time.time - _swingStartedAt;
+        if (!_axeImpactApplied && elapsed >= Axe.ImpactTime)
+        {
+            _axeImpactApplied = true;
+            // Interfaces bypass Unity's destroyed-object null check. Lock the original
+            // target for this swing; never retarget during windup.
+            if (_axeTarget is Component target && target != null && target.gameObject.activeInHierarchy
+                && _playerEnergyManager.IsSufficientEnergyAvailable(_swingAxe))
+            {
+                Axe axe = _swingAxe;
+                Axe.IUseableWithAxe hit = _axeTarget;
+                _playerEnergyManager.DepleteEnergy(axe.EnergyCost);
+                axe.PlayHitSound();
+                hit.OnUseAxe();
+            }
+        }
+        if (_swingAxe != null && elapsed >= Axe.SwingDuration) CancelAxeSwing();
+    }
+
+    private void CancelAxeSwing()
+    {
+        bool wasSwinging = _swingAxe != null;
+        _swingAxe = null;
+        _axeTarget = null;
+        _axeImpactApplied = false;
+        if (wasSwinging && _state != null && _state.Current.Value == PlayerStates.Axing)
+            _state.TransitionTo(PlayerStates.Idle);
     }
 
     private bool TryUseItemOnWorldObject(Inventory.Item item, Inventory.ItemInstanceData instanceData, Vector3Int cursorLocation, IUsableTarget interactableWorldObject)

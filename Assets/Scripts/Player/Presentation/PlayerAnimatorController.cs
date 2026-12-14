@@ -424,10 +424,9 @@ public class PlayerAnimatorController : MonoBehaviour
         {
             case CompassDirection.SouthEast:
             case CompassDirection.SouthWest:
-                CurrentAnimator.Play("S_Chopping");
+                CurrentAnimator.Play("S_Chop");
                 break;
         }
-        Invoke(nameof(SetPlayerIdle), 0.610f);
     }
 
     private void PlayIdleBow()

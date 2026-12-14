@@ -1,7 +1,7 @@
 using UnityEngine;
 
 [CreateAssetMenu(fileName = "NewAxe", menuName = "Items/Axe")]
-public class Axe : Inventory.Item, UseItemInput.IUsableOnWorldObject, UseItemInput.IUsableWithoutTarget, PlayerEnergyManager.IEnergyDepleting, UseItemInput.IUsableWithSound
+public class Axe : Inventory.Item, PlayerEnergyManager.IEnergyDepleting
 {
     [SerializeField] private int _energyCost = 2;
     public interface IUseableWithAxe : UseItemInput.IUsableTarget
@@ -11,27 +11,13 @@ public class Axe : Inventory.Item, UseItemInput.IUsableOnWorldObject, UseItemInp
 
     [SerializeField] private SoundData _chopSound;
 
+    // S_Chop: final frame starts at 480 ms; the seven-frame clip ends at 550 ms.
+    public const float ImpactTime = 0.480f;
+    public const float SwingDuration = 0.550f;
     public int EnergyCost => _energyCost;
 
-    public bool UseWithoutTarget(Inventory.ItemInstanceData instanceData)
-    {
-        PlayerState.Instance.TransitionTo(PlayerStates.Axing);
-        return false;
-    }
-
-    public void PlayHitSound(Inventory.ItemInstanceData instanceData)
+    public void PlayHitSound()
     {
         AudioManager.PlaySFX(AudioManager.Instance.GetComponent<AudioSource>(), _chopSound);
-    }
-
-    public bool UseOnWorldObject(Inventory.ItemInstanceData instanceData, UseItemInput.IUsableTarget interactableWorldObject, Vector3Int cursorLocation)
-    {
-        if (interactableWorldObject is IUseableWithAxe _worldObject)
-        {
-            PlayerState.Instance.TransitionTo(PlayerStates.Axing);
-            _worldObject.OnUseAxe();
-            return true;
-        }
-        return false;
     }
 }
