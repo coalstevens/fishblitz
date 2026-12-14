@@ -37,7 +37,7 @@ public class SleepMenu : MonoBehaviour
         yield return new WaitForSecondsRealtime(2f);
 
         Diet.ResetDailyIntake(_energyManager);
-        _energyManager.CurrentEnergy.Value = Mathf.RoundToInt(_energyFromDiet + _energyFromSleep);
+        _energyManager.SetEnergy(Mathf.RoundToInt(_energyFromDiet + _energyFromSleep));
 
         PlayerSlept?.Invoke();
         GameClock.Instance.SkipToTime(GameClock.Instance.GameDay + 1, SleepQuality.GetAwakeHour(_temperatureManager.ActualPlayerTemperature.Value), 0);

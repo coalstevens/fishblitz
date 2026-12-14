@@ -17,6 +17,8 @@ public class PlayerEnergyManager : MonoBehaviour, ISaveable, IEnergyUser
     [Header("Energy")]
     public Reactive<int> CurrentEnergy = new Reactive<int>(0);
     [SerializeField] private int _maxEnergy = 100;
+    [Tooltip("Bypass energy costs and keep the energy bar full. Not stored in save data.")]
+    [SerializeField] private bool _infiniteEnergy;
     public int MaxEnergy => _maxEnergy;
 
     [Header("Diet")]
@@ -52,6 +54,7 @@ public class PlayerEnergyManager : MonoBehaviour, ISaveable, IEnergyUser
     {
         _playerTemperatureManager = GetComponent<PlayerTemperatureManager>();
         _playerSceneData = GetComponent<PlayerSceneData>();
+        SetEnergy(CurrentEnergy.Value);
     }
 
     public void Sleep()
@@ -68,13 +71,24 @@ public class PlayerEnergyManager : MonoBehaviour, ISaveable, IEnergyUser
         LevelChanger.ChangeLevel(_sleepScene);
     }
 
-    public bool CanSpend(int amount) => CurrentEnergy.Value >= amount;
+    public bool CanSpend(int amount) => _infiniteEnergy || CurrentEnergy.Value >= amount;
+
+    // All replacements (including sleep/load) respect the temporary energy bypass.
+    public void SetEnergy(int energy)
+    {
+        CurrentEnergy.Value = _infiniteEnergy ? MaxEnergy : Mathf.Clamp(energy, 0, MaxEnergy);
+    }
 
     public void Spend(int amount) => DepleteEnergy(amount);
 
     public void DepleteEnergy(int energy)
     {
         Assert.IsTrue(energy >= 0, "Energy to deplete must be non negative.");
+        if (_infiniteEnergy)
+        {
+            SetEnergy(MaxEnergy);
+            return;
+        }
         if (CurrentEnergy.Value >= energy)
         {
             CurrentEnergy.Value -= energy;
@@ -95,6 +109,11 @@ public class PlayerEnergyManager : MonoBehaviour, ISaveable, IEnergyUser
     public void RecoverEnergy(int energy)
     {
         Assert.IsTrue(energy >= 0, "Energy to recover must be non negative.");
+        if (_infiniteEnergy)
+        {
+            SetEnergy(MaxEnergy);
+            return;
+        }
         if (CurrentEnergy.Value + energy <= MaxEnergy)
         {
             CurrentEnergy.Value += energy;
@@ -110,7 +129,7 @@ public class PlayerEnergyManager : MonoBehaviour, ISaveable, IEnergyUser
 
     public bool IsEnergyAvailable()
     {
-        return CurrentEnergy.Value > 0;
+        return _infiniteEnergy || CurrentEnergy.Value > 0;
     }
 
     public bool IsSufficientEnergyAvailable(IEnergyDepleting energyDepletingThing)
@@ -141,8 +160,8 @@ public class PlayerEnergyManager : MonoBehaviour, ISaveable, IEnergyUser
     public void RestoreState(string json)
     {
         var _state = JsonConvert.DeserializeObject<State>(json);
-        CurrentEnergy.Value = _state.CurrentEnergy;
         _maxEnergy = _state.MaxEnergy;
+        SetEnergy(_state.CurrentEnergy);
         TodaysProtein = _state.TodaysProtein;
         TodaysCarbs = _state.TodaysCarbs;
         TodaysNutrients = _state.TodaysNutrients;
@@ -152,7 +171,7 @@ public class PlayerEnergyManager : MonoBehaviour, ISaveable, IEnergyUser
 
     public void ResetState()
     {
-        CurrentEnergy.Value = _maxEnergy;
+        SetEnergy(MaxEnergy);
         TodaysProtein = 0;
         TodaysCarbs = 0;
         TodaysNutrients = 0;
