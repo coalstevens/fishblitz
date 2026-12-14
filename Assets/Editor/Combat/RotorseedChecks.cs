@@ -11,7 +11,7 @@ using Object = UnityEngine.Object;
 /// <summary>Rotorseed art bindings and charge/recovery animation, without modifying source scenes.</summary>
 public static class RotorseedChecks
 {
-    private const string ArtPath = "Assets/Art/Enemies/Rotorseed.aseprite";
+    private const string ArtPath = "Assets/Art/Characters/Enemies/Rotorseed.aseprite";
     private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
 
     [MenuItem("Tools/Combat/Run Rotorseed Checks")]

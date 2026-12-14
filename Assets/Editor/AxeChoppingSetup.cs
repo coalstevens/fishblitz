@@ -9,8 +9,8 @@ using UnityEngine.Assertions;
 [InitializeOnLoad]
 public class AxeChoppingSetup : AssetPostprocessor
 {
-    private const string AxePath = "Assets/Art/Main Character/Axe_Main.aseprite";
-    private const string ControllerPath = "Assets/Art/Main Character/Main_Flat.controller";
+    private const string AxePath = "Assets/Art/Characters/Main Character/Axe_Main.aseprite";
+    private const string ControllerPath = "Assets/Art/Characters/Main Character/Main_Flat.controller";
 
     static AxeChoppingSetup()
     {
