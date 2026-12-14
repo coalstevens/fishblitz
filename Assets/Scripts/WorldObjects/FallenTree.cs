@@ -4,6 +4,7 @@ using DG.Tweening;
 using ReactiveUnity;
 using UnityEngine;
 
+[RequireComponent(typeof(SpawnLooseItemsOnDisable))]
 public abstract class FallenTree : MonoBehaviour, InteractInput.IInteractable, Axe.IUseableWithAxe
 {
     [SerializeField] protected bool _fallsEast;
@@ -27,12 +28,15 @@ public abstract class FallenTree : MonoBehaviour, InteractInput.IInteractable, A
     Action _unsubscribeCB;
     SpriteRenderer _spriteRenderer;
     Collider2D _collider;
+    private SpawnLooseItemsOnDisable _drops;
 
     private void Awake()
     {
         _animator = GetComponent<Animator>();
         _spriteRenderer = GetComponentInChildren<SpriteRenderer>();
         _collider = GetComponent<Collider2D>();
+        _drops = GetComponent<SpawnLooseItemsOnDisable>();
+        _drops.SuppressAutomaticDrops();
 
     }
 
@@ -106,6 +110,17 @@ public abstract class FallenTree : MonoBehaviour, InteractInput.IInteractable, A
             Shake();
             return;
         }
+        // Release the trunk footprint before selecting landing cells. If the area is
+        // completely full, retain the tree so its logs are never silently discarded.
+        bool releaseSpace = TryGetComponent<OccupyWorldObjectSpace>(out var occupiedSpace) && occupiedSpace.enabled;
+        if (releaseSpace) occupiedSpace.enabled = false;
+        if (!_drops.TrySpawnFallenTreeLogs())
+        {
+            if (releaseSpace) occupiedSpace.enabled = true;
+            Shake();
+            return;
+        }
+        gameObject.SetActive(false);
         Destroy(gameObject);
     }
 

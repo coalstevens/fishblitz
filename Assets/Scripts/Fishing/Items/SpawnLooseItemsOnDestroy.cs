@@ -13,6 +13,14 @@ public class SpawnLooseItemsOnDisable : MonoBehaviour
     [SerializeField] float _speed = 1;
     [SerializeField] float _drag = 1;
 
+    // Fallen trees explicitly spawn world objects on the final axe hit, never on unload/disable.
+    public void SuppressAutomaticDrops() => _spawnOnDisable = false;
+
+    public bool TrySpawnFallenTreeLogs()
+    {
+        return FallenTreeLogBounce.TrySpawn(_spawnArea, _itemsToSpawn, _speed, _drag);
+    }
+
     private void OnDisable()
     {
         if (!_spawnOnDisable)

@@ -18,6 +18,6 @@ public class Axe : Inventory.Item, PlayerEnergyManager.IEnergyDepleting
 
     public void PlayHitSound()
     {
-        AudioManager.PlaySFX(AudioManager.Instance.GetComponent<AudioSource>(), _chopSound);
+        PlayerAudioManager.Instance.PlayOneShot(_chopSound);
     }
 }
