@@ -9,7 +9,18 @@
 /[Bb]uilds/
 /[Ll]ogs/
 /[Uu]ser[Ss]ettings/
-Assets/Misc/Fishblitz Dev Picsgit rm -r --cached "Assets/Misc/Fishblitz Dev Pics"/
+/UIElementsSchema/
+
+# Local development screenshots
+/Assets/Misc/Fishblitz Dev Pics/
+/Assets/Misc/Fishblitz Dev Pics.meta
+
+# macOS Finder metadata (all directories)
+.DS_Store
+
+# Local analysis trash and dashboard output
+/.ua/.trash-*/
+/.ua/dashboard.log
 
 # MemoryCaptures can get excessive in size.
 # They also could contain extremely sensitive data
@@ -36,6 +47,7 @@ ExportedObj/
 *.csproj
 *.unityproj
 *.sln
+*.slnx
 *.suo
 *.tmp
 *.user
@@ -55,6 +67,7 @@ ExportedObj/
 
 # Unity3D generated file on crash reports
 sysinfo.txt
+mono_crash.*
 
 # Builds
 *.apk
