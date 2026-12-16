@@ -1,0 +1,191 @@
+using System;
+using System.Collections.Generic;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Tilemaps;
+
+public static class GroundCoverChecks
+{
+    [MenuItem("Tools/Spawning/Run Ground Cover Checks")]
+    public static void Run()
+    {
+        var root = new GameObject("Ground cover check fixture", typeof(Grid));
+        root.hideFlags = HideFlags.HideAndDontSave;
+        var grass = ScriptableObject.CreateInstance<Tile>();
+        var blocker = ScriptableObject.CreateInstance<Tile>();
+        var marker = ScriptableObject.CreateInstance<Tile>();
+        var profile = ScriptableObject.CreateInstance<GroundCoverProfile>();
+        var randomState = UnityEngine.Random.state;
+        try
+        {
+            var originalWorldCellSize = root.GetComponent<Grid>().cellSize;
+            var markers = Map(root, "Markers");
+            var terrain = Map(root, "Terrain");
+            terrain.transform.localPosition = new Vector3(10, 0, 0);
+            var overlay = Map(root, "Overlay");
+            overlay.GetComponent<TilemapRenderer>().sortingOrder = 1;
+            var outputRoot = new GameObject("Grass grid", typeof(Grid));
+            outputRoot.transform.SetParent(root.transform, false);
+            var output = Map(outputRoot, "Output");
+            var outputGrid = outputRoot.GetComponent<Grid>();
+            profile.SpacingPixels = 32;
+            GroundCoverGenerator.ConfigureOutput(outputGrid, output, profile, Vector3.zero);
+            var occupancyTiles = Map(root, "Occupancy");
+            var occupancy = occupancyTiles.gameObject.AddComponent<WorldObjectOccupancyMap>();
+            for (int x = 10; x <= 13; x++) markers.SetTile(new Vector3Int(x, 0, 0), marker);
+            for (int x = 0; x <= 3; x++) terrain.SetTile(new Vector3Int(x, 0, 0), grass);
+            overlay.SetTile(new Vector3Int(11, 0, 0), blocker);
+            occupancyTiles.SetTile(new Vector3Int(12, 0, 0), marker);
+            profile.ValidTerrain.Add(grass);
+            profile.PatchThreshold = -1; // Isolate terrain/occupancy checks from noise.
+            var maps = new[] { terrain, overlay };
+            var cells = GroundCoverGenerator.CollectCells(markers, output, maps, occupancy, profile, 123);
+            Check(cells.SetEquals(new[] { new Vector3Int(10, 0, 0), new Vector3Int(13, 0, 0) }),
+                "World-space terrain lookup, top-layer filtering, marker bounds or occupancy failed.");
+            profile.ObstacleClearance = 1;
+            cells = GroundCoverGenerator.CollectCells(markers, output, maps, occupancy, profile, 123);
+            Check(cells.SetEquals(new[] { new Vector3Int(10, 0, 0) }), "Obstacle clearance failed.");
+            profile.ObstacleClearance = 0;
+            for (int pixels = 8; pixels <= 32; pixels++)
+            {
+                profile.SpacingPixels = pixels;
+                GroundCoverGenerator.ConfigureOutput(outputGrid, output, profile, new Vector3(0.007f, 0.007f, 0));
+                cells = GroundCoverGenerator.CollectCells(markers, output, maps, occupancy, profile, 123);
+                Check(cells.Count > 0, "Spacing produced no samples.");
+                foreach (var cell in cells)
+                {
+                    var world = output.GetCellCenterWorld(cell);
+                    Check(Mathf.Abs(world.x * 32 - Mathf.Round(world.x * 32)) < 0.001f &&
+                        Mathf.Abs(world.y * 32 - Mathf.Round(world.y * 32)) < 0.001f,
+                        $"{pixels}-pixel spacing produced a subpixel anchor.");
+                    var owner = markers.WorldToCell(world);
+                    Check(owner == new Vector3Int(10, 0, 0) || owner == new Vector3Int(13, 0, 0),
+                        "Subcell sampling escaped markers or ignored terrain/occupancy.");
+                }
+                int expectedCount = 0;
+                // Independent world-pixel enumeration, including odd spacings crossing tile boundaries.
+                for (int x = pixels / 2; x < 14 * 32; x += pixels)
+                    for (int y = pixels / 2; y < 32; y += pixels)
+                        if ((x >= 10 * 32 && x < 11 * 32) || x >= 13 * 32) expectedCount++;
+                Check(cells.Count == expectedCount, $"{pixels}-pixel spacing skipped or duplicated samples.");
+                if (pixels == 16) Check(cells.Count == 8, "Half-unit spacing should yield four clumps per valid world cell.");
+            }
+            Check(root.GetComponent<Grid>().cellSize == originalWorldCellSize, "Grass changed the world grid.");
+            profile.PatchThreshold = 0.48f;
+            int seed = GroundCoverGenerator.StableSeed("Lobby|", profile.SeedOffset);
+            Check(seed == GroundCoverGenerator.StableSeed("Lobby|", profile.SeedOffset), "Unstable seed.");
+            Check(seed != GroundCoverGenerator.StableSeed("Lobby|other-location", profile.SeedOffset), "Location seed ignored.");
+            var samples = new List<bool>();
+            for (int x = -30; x < 30; x++)
+                samples.Add(GroundCoverGenerator.IsPatchSample(new Vector3(x, 2, 0), profile, seed));
+            Check(samples.Contains(true) && samples.Contains(false), "Noise does not produce patches and gaps.");
+            var before = UnityEngine.Random.state;
+            for (int x = -30; x < 30; x++)
+                Check(samples[x + 30] == GroundCoverGenerator.IsPatchSample(new Vector3(x, 2, 0), profile, seed),
+                    "Repeated sampling changed grass.");
+            float next = UnityEngine.Random.value;
+            UnityEngine.Random.state = before;
+            Check(next == UnityEngine.Random.value, "Sampling consumed shared random state.");
+
+            var lobbyProfile = AssetDatabase.LoadAssetAtPath<GroundCoverProfile>("Assets/SpawnPresets/LobbyGrass.asset");
+            Check(lobbyProfile != null && lobbyProfile.Tile != null && lobbyProfile.ValidTerrain.Count > 0,
+                "Lobby profile references are incomplete.");
+            Check(lobbyProfile.SpacingPixels == 24, "Lobby should use three-quarter-unit / 24-pixel spacing.");
+            CheckHeightRules(root, lobbyProfile);
+            CheckLayerExclusion(root, grass);
+            var shortProfile = AssetDatabase.LoadAssetAtPath<GroundCoverProfile>("Assets/SpawnPresets/LobbyShortGrass.asset");
+            var shortTile = AssetDatabase.LoadAssetAtPath<RuleTile>("Assets/Art/World/Tilemaps/Grass/Short Grass.asset");
+            Check(shortProfile != null && shortProfile.Tile == shortTile && shortProfile.Priority > lobbyProfile.Priority,
+                "Short filler must run after the existing grass profile.");
+            Check(shortProfile.SpacingPixels == 24 && shortProfile.SeedOffset != lobbyProfile.SeedOffset &&
+                shortProfile.NoiseScale > lobbyProfile.NoiseScale && shortProfile.PatchThreshold > lobbyProfile.PatchThreshold,
+                "Short filler should use separate, smaller and sparser patches at the existing spacing.");
+            Debug.Log("Ground cover checks passed: all 8–32 pixel spacings, subcell coverage/alignment, terrain transforms/overlays, occupancy/clearance, deterministic patches, random isolation and Lobby profile.");
+        }
+        finally
+        {
+            UnityEngine.Random.state = randomState;
+            UnityEngine.Object.DestroyImmediate(root);
+            UnityEngine.Object.DestroyImmediate(grass);
+            UnityEngine.Object.DestroyImmediate(blocker);
+            UnityEngine.Object.DestroyImmediate(marker);
+            UnityEngine.Object.DestroyImmediate(profile);
+        }
+    }
+
+    private static void CheckHeightRules(GameObject root, GroundCoverProfile profile)
+    {
+        var tile = AssetDatabase.LoadAssetAtPath<RuleTile>("Assets/Art/World/Tilemaps/Grass/Generated Grass.asset");
+        var original = AssetDatabase.LoadAssetAtPath<RuleTile>("Assets/Art/World/Tilemaps/Grass/Long Grass.asset");
+        Check(tile != null && profile.Tile == tile && tile != original, "Generated grass must use its own RuleTile.");
+        var small = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/World/Tilemaps/Grass/Small Grass.prefab");
+        var medium = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/World/Tilemaps/Grass/Medium Grass.prefab");
+        var tall = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/World/Tilemaps/Grass/Tall Grass.prefab");
+        Check(small != null && medium != null && tall != null, "Grass prefab references are incomplete.");
+        var map = Map(root, "Height rules");
+        var shortTile = AssetDatabase.LoadAssetAtPath<RuleTile>("Assets/Art/World/Tilemaps/Grass/Short Grass.asset");
+        Check(shortTile != null, "Short-only RuleTile missing.");
+        var shortMap = Map(root, "Short-only height rules");
+        var offsets = new[]
+        {
+            Vector3Int.left, Vector3Int.right, Vector3Int.up, Vector3Int.down,
+            new Vector3Int(-1, -1, 0), new Vector3Int(1, -1, 0),
+            new Vector3Int(-1, 1, 0), new Vector3Int(1, 1, 0)
+        };
+        var positions = new Vector3Int[9];
+        Array.Copy(offsets, positions, offsets.Length);
+        positions[8] = Vector3Int.zero;
+        var tiles = new TileBase[9];
+        tiles[8] = tile;
+        for (int mask = 0; mask < 256; mask++)
+        {
+            for (int i = 0; i < offsets.Length; i++) tiles[i] = (mask & (1 << i)) != 0 ? tile : null;
+            map.SetTiles(positions, tiles);
+            map.RefreshAllTiles();
+            var expected = mask == 255 ? tall : (mask & 15) == 15 ? medium : small;
+            Check(map.GetObjectToInstantiate(Vector3Int.zero) == expected,
+                $"Grass height mismatch for neighbor mask {mask}: expected {expected.name}.");
+            var shortTiles = new TileBase[9];
+            for (int i = 0; i < shortTiles.Length; i++) shortTiles[i] = tiles[i] != null ? shortTile : null;
+            shortMap.SetTiles(positions, shortTiles);
+            shortMap.RefreshAllTiles();
+            Check(shortMap.GetObjectToInstantiate(Vector3Int.zero) == small,
+                $"Short-only grass grew taller for neighbor mask {mask}.");
+            Check(map.GetObjectToInstantiate(Vector3Int.zero) == expected,
+                "Separate filler tilemap changed existing grass height.");
+        }
+    }
+
+    private static void CheckLayerExclusion(GameObject root, Tile tile)
+    {
+        var earlier = Map(root, "Earlier claimed cells");
+        earlier.SetTile(Vector3Int.zero, tile);
+        var fineRoot = new GameObject("Filler grid", typeof(Grid));
+        fineRoot.transform.SetParent(root.transform, false);
+        fineRoot.GetComponent<Grid>().cellSize = new Vector3(0.5f, 0.5f, 0);
+        var filler = Map(fineRoot, "Filler");
+        filler.tileAnchor = new Vector3(0.5f, 0.5f, 0);
+        var cells = new HashSet<Vector3Int>
+        {
+            Vector3Int.zero, Vector3Int.right, Vector3Int.up, new Vector3Int(1, 1, 0), new Vector3Int(2, 2, 0)
+        };
+        GroundCoverGenerator.ExcludeClaimedCells(cells, filler, new[] { earlier });
+        Check(cells.SetEquals(new[] { new Vector3Int(2, 2, 0) }), "Filler failed to exclude earlier cells through world space.");
+        Check(earlier.HasTile(Vector3Int.zero), "Filler removed existing grass.");
+        var repeated = new HashSet<Vector3Int>(cells);
+        GroundCoverGenerator.ExcludeClaimedCells(cells, filler, new[] { earlier });
+        Check(cells.SetEquals(repeated), "Repeated exclusion changed surviving filler cells.");
+    }
+
+    private static Tilemap Map(GameObject root, string name)
+    {
+        var go = new GameObject(name, typeof(Tilemap), typeof(TilemapRenderer));
+        go.transform.SetParent(root.transform, false);
+        return go.GetComponent<Tilemap>();
+    }
+
+    private static void Check(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
+}

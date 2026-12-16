@@ -28264,6 +28264,9 @@ MonoBehaviour:
   SpawnConfigs:
   - {fileID: 11400000, guid: cd000061483974cc38f62c801ee7effb, type: 2}
   - {fileID: 11400000, guid: 0967f0c563dff4f73b0969f996a4b91e, type: 2}
+  _groundCoverProfiles:
+  - {fileID: 11400000, guid: 13ab14771ac54dd2b046bac8cb10f2e0, type: 2}
+  - {fileID: 11400000, guid: c735cff241804fe499e615566538045f, type: 2}
   _logger:
     _info: 0
     _verbose: 0
@@ -43611,6 +43614,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 2049337514}
+  - component: {fileID: 2049337515}
   m_Layer: 0
   m_Name: WorldObjectSpawners
   m_TagString: Untagged
@@ -43618,6 +43622,18 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!114 &2049337515
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2049337513}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 793ba8be2e34446ba73a20b592b74a87, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::GroundCoverGenerator
 --- !u!4 &2049337514
 Transform:
   m_ObjectHideFlags: 0

@@ -5,6 +5,8 @@ using UnityEngine.Tilemaps;
 public class SceneSpawner : MonoBehaviour
 {
     [SerializeField] private List<SpawnObjectInfo> SpawnConfigs = new();
+    [SerializeField] private List<GroundCoverProfile> _groundCoverProfiles = new();
+    public IReadOnlyList<GroundCoverProfile> GroundCoverProfiles => _groundCoverProfiles;
     [SerializeField] private Logger _logger = new();
     private Tilemap _tilemap;
     private List<Tilemap> _worldTilemaps;
