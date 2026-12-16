@@ -16,6 +16,12 @@ public class GroundCoverProfile : ScriptableObject
     [Min(0.001f)] public float NoiseScale = 0.18f;
     [Range(0f, 1f)] public float PatchThreshold = 0.48f;
     public int SeedOffset = 137;
+    [Tooltip("Optional short-only tile for a sparse fringe outside the solid patch. Separate from height-rule neighbors.")]
+    public TileBase EdgeTile;
+    [Tooltip("Noise-value band below Patch Threshold where the fringe fades out; not a world-space distance.")]
+    [Range(0f, 0.3f)] public float EdgeFadeWidth;
+    [Tooltip("Clump probability at the inner edge of the fringe; fades to zero outward.")]
+    [Range(0f, 1f)] public float EdgeDensity = 0.65f;
     [Tooltip("Extra grass-grid cells checked around each clump. Physical clearance changes with spacing.")]
     [Min(0)] public int ObstacleClearance = 0;
     public string SortingLayer = "Main";

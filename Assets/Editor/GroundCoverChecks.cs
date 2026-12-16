@@ -70,6 +70,19 @@ public static class GroundCoverChecks
                 Check(cells.Count == expectedCount, $"{pixels}-pixel spacing skipped or duplicated samples.");
                 if (pixels == 16) Check(cells.Count == 8, "Half-unit spacing should yield four clumps per valid world cell.");
             }
+            // Fringe collection must obey the identical marker/terrain/occupancy filters.
+            var eligible = new HashSet<Vector3Int>(cells);
+            profile.EdgeTile = grass;
+            profile.EdgeFadeWidth = 0.3f;
+            profile.PatchThreshold = 0.7f;
+            var expectedFringe = new HashSet<Vector3Int>();
+            foreach (var cell in eligible)
+                if (GroundCoverGenerator.IsFringeSample(output.GetCellCenterWorld(cell), cell, profile, 123))
+                    expectedFringe.Add(cell);
+            var fringeCells = GroundCoverGenerator.CollectCells(markers, output, maps, occupancy, profile, 123, fringe: true);
+            Check(fringeCells.SetEquals(expectedFringe), "Fringe escaped terrain, marker or occupancy restrictions.");
+            profile.EdgeTile = null;
+            profile.EdgeFadeWidth = 0f;
             Check(root.GetComponent<Grid>().cellSize == originalWorldCellSize, "Grass changed the world grid.");
             profile.PatchThreshold = 0.48f;
             int seed = GroundCoverGenerator.StableSeed("Lobby|", profile.SeedOffset);
@@ -91,7 +104,10 @@ public static class GroundCoverChecks
             Check(lobbyProfile != null && lobbyProfile.Tile != null && lobbyProfile.ValidTerrain.Count > 0,
                 "Lobby profile references are incomplete.");
             Check(lobbyProfile.SpacingPixels == 24, "Lobby should use three-quarter-unit / 24-pixel spacing.");
+            Check(lobbyProfile.EdgeTile != null && lobbyProfile.EdgeFadeWidth > 0f && lobbyProfile.EdgeDensity > 0f,
+                "Lobby main grass should have a sparse fringe configured.");
             CheckHeightRules(root, lobbyProfile);
+            CheckFringe(lobbyProfile);
             CheckLayerExclusion(root, grass);
             var shortProfile = AssetDatabase.LoadAssetAtPath<GroundCoverProfile>("Assets/SpawnPresets/LobbyShortGrass.asset");
             var shortTile = AssetDatabase.LoadAssetAtPath<RuleTile>("Assets/Art/World/Tilemaps/Grass/Short Grass.asset");
@@ -100,7 +116,7 @@ public static class GroundCoverChecks
             Check(shortProfile.SpacingPixels == 24 && shortProfile.SeedOffset != lobbyProfile.SeedOffset &&
                 shortProfile.NoiseScale > lobbyProfile.NoiseScale && shortProfile.PatchThreshold > lobbyProfile.PatchThreshold,
                 "Short filler should use separate, smaller and sparser patches at the existing spacing.");
-            Debug.Log("Ground cover checks passed: all 8–32 pixel spacings, subcell coverage/alignment, terrain transforms/overlays, occupancy/clearance, deterministic patches, random isolation and Lobby profile.");
+            Debug.Log("Ground cover checks passed: all 8–32 pixel spacings, terrain/occupancy, deterministic patches/fringes, fringe density falloff, core separation, random isolation and Lobby wiring.");
         }
         finally
         {
@@ -109,6 +125,58 @@ public static class GroundCoverChecks
             UnityEngine.Object.DestroyImmediate(grass);
             UnityEngine.Object.DestroyImmediate(blocker);
             UnityEngine.Object.DestroyImmediate(marker);
+            UnityEngine.Object.DestroyImmediate(profile);
+        }
+    }
+
+    private static void CheckFringe(GroundCoverProfile source)
+    {
+        var profile = UnityEngine.Object.Instantiate(source);
+        var randomState = UnityEngine.Random.state;
+        try
+        {
+            float threshold = profile.PatchThreshold;
+            float width = profile.EdgeFadeWidth;
+            Check(GroundCoverGenerator.FringeProbability(threshold - width, profile) == 0f,
+                "Outer fringe boundary should have no grass.");
+            Check(GroundCoverGenerator.FringeProbability(threshold + 0.001f, profile) == 0f,
+                "Fringe must never enter the solid core.");
+            Check(Mathf.Abs(GroundCoverGenerator.FringeProbability(threshold, profile) - profile.EdgeDensity) < 0.0001f,
+                "Inner fringe boundary should use Edge Density.");
+            Check(Mathf.Abs(GroundCoverGenerator.FringeProbability(threshold - width * 0.5f, profile)
+                - profile.EdgeDensity * 0.5f) < 0.0001f, "Fringe density should fade smoothly outward.");
+            int seed = GroundCoverGenerator.StableSeed("Fringe check", profile.SeedOffset);
+            int selected = 0, changedSeed = 0;
+            for (int x = -50; x < 50; x++)
+                for (int y = -50; y < 50; y++)
+                {
+                    var cell = new Vector3Int(x, y, 0);
+                    var world = new Vector3((x + 0.5f) * profile.SpacingUnits, (y + 0.5f) * profile.SpacingUnits, 0);
+                    bool core = GroundCoverGenerator.IsPatchSample(world, profile, seed);
+                    bool fringe = GroundCoverGenerator.IsFringeSample(world, cell, profile, seed);
+                    Check(!core || !fringe, "Core and fringe overlap.");
+                    Check(fringe == GroundCoverGenerator.IsFringeSample(world, cell, profile, seed),
+                        "Fringe is not deterministic.");
+                    if (fringe) selected++;
+                    if (fringe != GroundCoverGenerator.IsFringeSample(world, cell, profile, seed + 1)) changedSeed++;
+                }
+            Check(selected > 0 && selected < 10000 && changedSeed > 0, "Fringe lacks scatter or ignores its seed.");
+            float next = UnityEngine.Random.value;
+            UnityEngine.Random.state = randomState;
+            Check(next == UnityEngine.Random.value, "Fringe consumed shared random state.");
+            profile.EdgeFadeWidth = 0f;
+            Check(GroundCoverGenerator.FringeProbability(threshold, profile) == 0f, "Zero fade width must disable fringe.");
+            profile.EdgeFadeWidth = width;
+            profile.EdgeDensity = 0f;
+            Check(GroundCoverGenerator.FringeProbability(threshold, profile) == 0f, "Zero density must disable fringe.");
+            profile.EdgeDensity = 1f;
+            profile.EdgeTile = null;
+            Check(!GroundCoverGenerator.IsFringeSample(Vector3.zero, Vector3Int.zero, profile, seed),
+                "Missing edge tile must disable fringe.");
+        }
+        finally
+        {
+            UnityEngine.Random.state = randomState;
             UnityEngine.Object.DestroyImmediate(profile);
         }
     }
@@ -137,12 +205,25 @@ public static class GroundCoverChecks
         positions[8] = Vector3Int.zero;
         var tiles = new TileBase[9];
         tiles[8] = tile;
+        // Tall needs immediate neighbors plus second-ring cardinals, not the outer diagonals.
+        var outerRing = new List<Vector3Int>();
+        for (int x = -2; x <= 2; x++)
+            for (int y = -2; y <= 2; y++)
+                if (Mathf.Abs(x) == 2 || Mathf.Abs(y) == 2)
+                {
+                    var cell = new Vector3Int(x, y, 0);
+                    outerRing.Add(cell);
+                    map.SetTile(cell, tile);
+                }
         for (int mask = 0; mask < 256; mask++)
         {
             for (int i = 0; i < offsets.Length; i++) tiles[i] = (mask & (1 << i)) != 0 ? tile : null;
             map.SetTiles(positions, tiles);
             map.RefreshAllTiles();
-            var expected = mask == 255 ? tall : (mask & 15) == 15 ? medium : small;
+            int cardinalCount = 0;
+            for (int i = 0; i < 4; i++)
+                if ((mask & (1 << i)) != 0) cardinalCount++;
+            var expected = mask == 255 ? tall : cardinalCount >= 3 ? medium : small;
             Check(map.GetObjectToInstantiate(Vector3Int.zero) == expected,
                 $"Grass height mismatch for neighbor mask {mask}: expected {expected.name}.");
             var shortTiles = new TileBase[9];
@@ -150,10 +231,29 @@ public static class GroundCoverChecks
             shortMap.SetTiles(positions, shortTiles);
             shortMap.RefreshAllTiles();
             Check(shortMap.GetObjectToInstantiate(Vector3Int.zero) == small,
-                $"Short-only grass grew taller for neighbor mask {mask}.");
+                $"Fringe/filler must use Small Grass for neighbor mask {mask}.");
             Check(map.GetObjectToInstantiate(Vector3Int.zero) == expected,
                 "Separate filler tilemap changed existing grass height.");
         }
+        // Missing second-ring cardinals still yields medium; outer diagonals no
+        // longer suppress tall grass along curved and irregular patch interiors.
+        foreach (var cell in outerRing)
+        {
+            map.SetTile(cell, null);
+            map.RefreshAllTiles();
+            bool cardinal = cell.x == 0 || cell.y == 0;
+            Check(map.GetObjectToInstantiate(Vector3Int.zero) == (cardinal ? medium : tall),
+                "Only second-ring cardinal gaps should suppress tall grass.");
+            map.SetTile(cell, tile);
+            map.RefreshAllTiles();
+            Check(map.GetObjectToInstantiate(Vector3Int.zero) == tall,
+                "A complete interior should still produce tall grass.");
+        }
+        foreach (var cell in outerRing)
+            if (cell.x != 0 && cell.y != 0) map.SetTile(cell, null);
+        map.RefreshAllTiles();
+        Check(map.GetObjectToInstantiate(Vector3Int.zero) == tall,
+            "Immediate 3x3 plus second-ring cardinals must be sufficient for tall grass.");
     }
 
     private static void CheckLayerExclusion(GameObject root, Tile tile)
@@ -175,6 +275,12 @@ public static class GroundCoverChecks
         var repeated = new HashSet<Vector3Int>(cells);
         GroundCoverGenerator.ExcludeClaimedCells(cells, filler, new[] { earlier });
         Check(cells.SetEquals(repeated), "Repeated exclusion changed surviving filler cells.");
+        var edge = Map(fineRoot, "Claimed sparse fringe");
+        edge.tileAnchor = filler.tileAnchor;
+        edge.SetTile(new Vector3Int(2, 2, 0), tile);
+        GroundCoverGenerator.ExcludeClaimedCells(cells, filler, new[] { earlier, edge });
+        Check(cells.Count == 0 && edge.HasTile(new Vector3Int(2, 2, 0)),
+            "Later filler must respect claimed fringe cells without deleting them.");
     }
 
     private static Tilemap Map(GameObject root, string name)

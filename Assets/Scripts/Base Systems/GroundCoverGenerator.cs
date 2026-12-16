@@ -33,6 +33,8 @@ public class GroundCoverGenerator : MonoBehaviour
         var terrain = terrainRoot.GetComponentsInChildren<Tilemap>();
         var outputs = new Dictionary<GroundCoverProfile, Tilemap>();
         var cellsByProfile = new Dictionary<GroundCoverProfile, HashSet<Vector3Int>>();
+        var edges = new Dictionary<GroundCoverProfile, Tilemap>();
+        var edgeCellsByProfile = new Dictionary<GroundCoverProfile, HashSet<Vector3Int>>();
         var profileOrder = new List<GroundCoverProfile>();
         foreach (var spawner in GetComponentsInChildren<SceneSpawner>(true))
         {
@@ -49,20 +51,25 @@ public class GroundCoverGenerator : MonoBehaviour
                     var root = new GameObject($"Ground Cover - {profile.name}", typeof(Grid));
                     SceneManager.MoveGameObjectToScene(root, gameObject.scene);
                     _outputs.Add(root);
-                    var go = new GameObject("Clumps", typeof(Tilemap), typeof(TilemapRenderer));
-                    go.transform.SetParent(root.transform, false);
-                    output = go.GetComponent<Tilemap>();
+                    output = CreateLayer(root.transform, "Clumps", profile);
                     ConfigureOutput(root.GetComponent<Grid>(), output, profile, grid.transform.position);
-                    var renderer = go.GetComponent<TilemapRenderer>();
-                    renderer.sortingLayerName = profile.SortingLayer;
-                    renderer.sortingOrder = profile.SortingOrder;
                     outputs.Add(profile, output);
                     cellsByProfile.Add(profile, new HashSet<Vector3Int>());
                     profileOrder.Add(profile);
+                    if (profile.EdgeTile != null && profile.EdgeFadeWidth > 0f && profile.EdgeDensity > 0f)
+                    {
+                        var edge = CreateLayer(root.transform, "Sparse edge", profile);
+                        edge.tileAnchor = output.tileAnchor;
+                        edges.Add(profile, edge);
+                        edgeCellsByProfile.Add(profile, new HashSet<Vector3Int>());
+                    }
                 }
 
                 int seed = StableSeed(gameObject.scene.path + "|" + SceneSaveLoadManager.SceneSaveSuffix, profile.SeedOffset);
                 cellsByProfile[profile].UnionWith(CollectCells(markers, output, terrain, occupancy, profile, seed));
+                if (edges.TryGetValue(profile, out var edgeOutput))
+                    edgeCellsByProfile[profile].UnionWith(
+                        CollectCells(markers, edgeOutput, terrain, occupancy, profile, seed, fringe: true));
             }
         }
 
@@ -73,14 +80,37 @@ public class GroundCoverGenerator : MonoBehaviour
             var output = outputs[profile];
             var cells = cellsByProfile[profile];
             ExcludeClaimedCells(cells, output, claimed);
-            var positions = new List<Vector3Int>(cells).ToArray();
-            var tiles = new TileBase[positions.Length];
-            for (int i = 0; i < tiles.Length; i++) tiles[i] = profile.Tile;
-            output.SetTiles(positions, tiles);
-            // Separate tilemaps keep filler from changing earlier RuleTile neighbors.
-            output.RefreshAllTiles();
+            PlaceTiles(output, cells, profile.Tile);
             claimed.Add(output);
+            if (edges.TryGetValue(profile, out var edge))
+            {
+                var edgeCells = edgeCellsByProfile[profile];
+                // Neither earlier profiles nor this profile's solid core may be overwritten.
+                ExcludeClaimedCells(edgeCells, edge, claimed);
+                PlaceTiles(edge, edgeCells, profile.EdgeTile);
+                claimed.Add(edge); // Later filler respects both core and fringe.
+            }
         }
+    }
+
+    private static Tilemap CreateLayer(Transform parent, string name, GroundCoverProfile profile)
+    {
+        var go = new GameObject(name, typeof(Tilemap), typeof(TilemapRenderer));
+        go.transform.SetParent(parent, false);
+        var renderer = go.GetComponent<TilemapRenderer>();
+        renderer.sortingLayerName = profile.SortingLayer;
+        renderer.sortingOrder = profile.SortingOrder;
+        return go.GetComponent<Tilemap>();
+    }
+
+    private static void PlaceTiles(Tilemap output, HashSet<Vector3Int> cells, TileBase tile)
+    {
+        var positions = new List<Vector3Int>(cells).ToArray();
+        var tiles = new TileBase[positions.Length];
+        for (int i = 0; i < tiles.Length; i++) tiles[i] = tile;
+        output.SetTiles(positions, tiles);
+        // Separate tilemaps keep sparse edges/filler from changing core RuleTile neighbors.
+        output.RefreshAllTiles();
     }
 
     public static void ExcludeClaimedCells(HashSet<Vector3Int> cells, Tilemap output, IReadOnlyList<Tilemap> claimed)
@@ -107,7 +137,7 @@ public class GroundCoverGenerator : MonoBehaviour
     }
 
     public static HashSet<Vector3Int> CollectCells(Tilemap markers, Tilemap output,
-        IReadOnlyList<Tilemap> terrain, WorldObjectOccupancyMap occupancy, GroundCoverProfile profile, int seed)
+        IReadOnlyList<Tilemap> terrain, WorldObjectOccupancyMap occupancy, GroundCoverProfile profile, int seed, bool fringe = false)
     {
         var cells = new HashSet<Vector3Int>();
         var validTerrain = new HashSet<TileBase>(profile.ValidTerrain);
@@ -138,7 +168,9 @@ public class GroundCoverGenerator : MonoBehaviour
                     for (int dx = -profile.ObstacleClearance; dx <= profile.ObstacleClearance && !blocked; dx++)
                         for (int dy = -profile.ObstacleClearance; dy <= profile.ObstacleClearance && !blocked; dy++)
                             blocked = occupancy.CheckOccupied((Vector2)output.GetCellCenterWorld(cell + new Vector3Int(dx, dy, 0)));
-                    if (blocked || !IsPatchSample(center, profile, seed)) continue;
+                    if (blocked) continue;
+                    bool selected = fringe ? IsFringeSample(center, cell, profile, seed) : IsPatchSample(center, profile, seed);
+                    if (!selected) continue;
                     cells.Add(cell);
                 }
         }
@@ -146,13 +178,42 @@ public class GroundCoverGenerator : MonoBehaviour
     }
 
     public static bool IsPatchSample(Vector3 worldPosition, GroundCoverProfile profile, int seed)
+        => PatchNoise(worldPosition, profile, seed) > profile.PatchThreshold;
+
+    public static float FringeProbability(float noise, GroundCoverProfile profile)
+    {
+        if (profile.EdgeFadeWidth <= 0f || noise > profile.PatchThreshold) return 0f;
+        float t = Mathf.InverseLerp(profile.PatchThreshold - profile.EdgeFadeWidth, profile.PatchThreshold, noise);
+        return Mathf.SmoothStep(0f, 1f, t) * Mathf.Clamp01(profile.EdgeDensity);
+    }
+
+    public static bool IsFringeSample(Vector3 worldPosition, Vector3Int cell, GroundCoverProfile profile, int seed)
+    {
+        if (profile.EdgeTile == null) return false;
+        float probability = FringeProbability(PatchNoise(worldPosition, profile, seed), profile);
+        // Avalanche hash: neighboring grid cells scatter independently, without Unity Random.
+        uint hash;
+        unchecked
+        {
+            hash = (uint)seed ^ (uint)cell.x * 0x9e3779b9u ^ (uint)cell.y * 0x85ebca6bu ^ (uint)cell.z * 0xc2b2ae35u;
+            hash ^= hash >> 16;
+            hash *= 0x7feb352du;
+            hash ^= hash >> 15;
+            hash *= 0x846ca68bu;
+            hash ^= hash >> 16;
+        }
+        float roll = (hash >> 8) / 16777216f; // [0, 1), stable on reload.
+        return roll < probability;
+    }
+
+    private static float PatchNoise(Vector3 worldPosition, GroundCoverProfile profile, int seed)
     {
         // Explicit integer hashing: independent of process hash randomization and Unity Random.
         uint hash = unchecked((uint)seed);
         float offsetX = (hash & 65535) * 0.03125f;
         float offsetY = (hash >> 16) * 0.03125f;
         return Mathf.PerlinNoise(worldPosition.x * profile.NoiseScale + offsetX,
-            worldPosition.y * profile.NoiseScale + offsetY) > profile.PatchThreshold;
+            worldPosition.y * profile.NoiseScale + offsetY);
     }
 
     public static int StableSeed(string location, int offset)

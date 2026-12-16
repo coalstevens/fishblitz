@@ -31,9 +31,9 @@ public static class GrassWindChecks
     private static void RunChecks()
     {
         SetPlayerLoopCallback(false);
-        string[] prefabs = { "Small", "Medium", "Tall" };
-        string[] materials = { "ShortGrass", "MediumGrass", "TallGrass" };
-        int[] vertices = { 10, 10, 10 };
+        string[] prefabs = { "Cut", "Small", "Medium", "Tall" };
+        string[] materials = { "ShortGrass", "ShortGrass", "MediumGrass", "TallGrass" };
+        int[] vertices = { 10, 10, 10, 10 };
         var shader = AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/Wind/GrassFoliage.shadergraph");
         Check(shader != null && !ShaderUtil.ShaderHasError(shader), "Grass shader failed to import/compile.");
         var playerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Core/Player/Player.prefab");
@@ -50,7 +50,7 @@ public static class GrassWindChecks
             Check(material.HasProperty("_GrassSpriteUVRect"), "Grass-local UV rectangle property missing.");
             Check(material.HasProperty("_GrassInteractionBase"), "Grass interaction base property missing.");
             float bend = material.GetFloat("_BendScaler");
-            Check(bend > previousBend, "Bend should increase from short to tall.");
+            Check(bend >= previousBend, "Bend tuning should not decrease from cut to tall; shared amplitudes are allowed.");
             previousBend = bend;
             var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
             instance.hideFlags = HideFlags.HideAndDontSave;
