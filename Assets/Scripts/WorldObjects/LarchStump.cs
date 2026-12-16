@@ -22,7 +22,6 @@ public class LarchStump : MonoBehaviour, InteractInput.IInteractable, Axe.IUseab
     [SerializeField] private AudioSource _audioSource;
     [SerializeField] private Collider2D _birdPerchTarget;
     [SerializeField] private Inventory _inventory;
-    [SerializeField] private Inventory.Item _firewood;
     [SerializeField] private Inventory.Item _dryLog;
     [SerializeField] private Inventory.Item _axe;
     private SpriteRenderer _spriteRenderer;
@@ -32,21 +31,23 @@ public class LarchStump : MonoBehaviour, InteractInput.IInteractable, Axe.IUseab
 
     private void Awake()
     {
-        _spriteRenderer = GetComponent<SpriteRenderer>();
-        _animator = GetComponent<Animator>();
+        _spriteRenderer = WorldObjectVisual.RendererFor(this);
+        _animator = WorldObjectVisual.AnimatorFor(this);
         _animator.enabled = false;
-        OnStateChange();
     }
 
     private void OnEnable()
     {
         _unsubscribeHooks.Add(_state.OnChange((curr, prev) => OnStateChange()));
+        OnStateChange();
     }
 
     private void OnDisable()
     {
         foreach (var _hook in _unsubscribeHooks)
             _hook();
+        _unsubscribeHooks.Clear();
+        StopAllCoroutines();
     }
 
     void OnStateChange()
@@ -61,7 +62,8 @@ public class LarchStump : MonoBehaviour, InteractInput.IInteractable, Axe.IUseab
                 return;
             case StumpStates.Splitting:
                 _animator.enabled = true;
-                _animator.Play("Splitting");
+                _animator.Play("Splitting", 0, 0f);
+                _animator.Update(0f); // Resolve the split clip before its coroutine reads the duration.
                 StartCoroutine(WaitForAnimationThenSpawnFirewood());
                 return;
             case StumpStates.Idle:
@@ -76,10 +78,11 @@ public class LarchStump : MonoBehaviour, InteractInput.IInteractable, Axe.IUseab
     private Vector3[] GetFirewoodSpawnPositions()
     {
         // Positions were determined via trial and error to match spawn location with splitting animation
+        Vector3 origin = WorldObjectVisual.AnchorFor(this).position;
         Vector3[] _spawnPositions = {
-                                     new Vector3(transform.position.x + 0.7f, transform.position.y + 0.7f, 0),
-                                     new Vector3(transform.position.x - 1.1f, transform.position.y + 0.5f, 0),
-                                     new Vector3(transform.position.x + 0.9f, transform.position.y - 0.3f, 0),
+                                     origin + new Vector3(0.7f, 0.7f, 0),
+                                     origin + new Vector3(-1.1f, 0.5f, 0),
+                                     origin + new Vector3(0.9f, -0.3f, 0),
                                     };
         return _spawnPositions;
     }
@@ -110,12 +113,14 @@ public class LarchStump : MonoBehaviour, InteractInput.IInteractable, Axe.IUseab
 
         // spawn firewood
         Vector3[] _spawnPositions = GetFirewoodSpawnPositions();
-        SpawnItems.SpawnLooseItems(_firewood, _spawnPositions, false, 0, 0);
+        // Plan the whole yield together. If blocked, keep the loaded log for another chop.
+        bool spawned = FirewoodHeavyObjects.TrySpawn(_spawnPositions);
+        if (!spawned) PlayerDialogue.Instance.PostMessage("There's no room for the split wood.");
 
         // stop animator
         _animator.StopPlayback();
         _animator.enabled = false;
-        _state.Value = StumpStates.Idle;
+        _state.Value = spawned ? StumpStates.Idle : StumpStates.LogOn;
     }
 
     public bool CursorInteract(Vector3 cursorLocation)
@@ -180,7 +185,7 @@ public class LarchStump : MonoBehaviour, InteractInput.IInteractable, Axe.IUseab
     }
     public int GetSortingOrder()
     {
-        return GetComponent<SpriteRenderer>().sortingOrder;
+        return _spriteRenderer.sortingOrder;
     }
 
     public void OnBirdEntry(BirdBrain bird)

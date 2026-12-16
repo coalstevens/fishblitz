@@ -34,6 +34,7 @@ Bird/fish capture → PlayerCaptureLogs → CaptureLog → journal
 - **Share the same Inventory asset.** Hotbar input, item use, weapon binding, animation, and slot UI must agree on which inventory they read.
 - **Selection and contents change separately.** `ActiveItemSlot` reports selection; `SlotUpdated` reports contents. Replacing an item in the selected slot must also refresh consumers such as weapon binding.
 - **Item names are save keys.** Definitions resolve under `Resources/Items/{asset name}`. Renaming an asset can break saved-item lookup; its display label is separate.
+- **Firewood is heavy-object-only.** No inventory item asset or conversion path exists. Old inventory firewood entries follow the existing missing-item behavior: log an error and skip the entry. [Firewood flow/checks](../../WorldObjects/README.md#heavy-firewood).
 - Item icon/stack capacity getters preserve authored data through serialized backing fields. Linked bow variants inherit those values from their original; `FlipInventorySprite` is presentation-only. `ItemSlot` horizontally flips both the icon and drag ghost, resetting orientation when contents change.
 - **Starting items are added on every inventory enable**, even after loading saved contents; re-enabling can grant them again.
 

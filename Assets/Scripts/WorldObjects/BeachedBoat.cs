@@ -21,7 +21,7 @@ public class BeachedBoat : MonoBehaviour, ISceneSaveable
 
     private void OnEnable()
     {
-        _renderer = GetComponent<SpriteRenderer>();
+        _renderer = WorldObjectVisual.RendererFor(this);
         _unsubscribeHooks.Add(_state.OnChange(curr => OnStateChange(curr)));
         OnStateChange(_state.Value);
     }
@@ -38,7 +38,8 @@ public class BeachedBoat : MonoBehaviour, ISceneSaveable
         switch(curr) 
         {
             case States.Damaged:
-                Transform child = transform.GetChild(0);
+                Transform anchor = WorldObjectVisual.AnchorFor(this);
+                Transform child = anchor.childCount > 0 ? anchor.GetChild(0) : null;
                 if (child != null)
                     Destroy(child.gameObject);
                 _renderer.sprite = _damagedBoat;

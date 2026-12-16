@@ -4,7 +4,7 @@ using Newtonsoft.Json;
 using ReactiveUnity;
 using UnityEngine;
 
-public class Campfire : MonoBehaviour, InteractInput.IInteractable, GameClock.ITickable, ISceneSaveable
+public class Campfire : MonoBehaviour, IWeightyObjectReceiver, UseItemInput.IUsableTarget, GameClock.ITickable, ISceneSaveable
 {
     private enum FireStates {Dead, Ready, Hot, Embers};
     private const string IDENTIFIER = "Campfire";
@@ -19,10 +19,6 @@ public class Campfire : MonoBehaviour, InteractInput.IInteractable, GameClock.IT
     private Reactive<FireStates> _stoveState = new Reactive<FireStates>(FireStates.Dead);
     private PulseLight _fireLight;
     public int _fireDurationCounterGameMinutes;
-    [SerializeField] private Inventory _inventory;
-    [SerializeField] private Inventory.Item _firewood;
-    [SerializeField] private Inventory.Item _dryWood;
-    [SerializeField] private Inventory.Item _wetWood;
 
     [Header("Embers Settings")]
     [SerializeField] float _embersMinIntensity = 0.2f;
@@ -37,13 +33,13 @@ public class Campfire : MonoBehaviour, InteractInput.IInteractable, GameClock.IT
 
     private void OnEnable()
     {
-        _animator = GetComponent<Animator>();
+        _animator = WorldObjectVisual.AnimatorFor(this);
         _localHeatSource = GetComponent<LocalHeatSource>();
-        _fireLight = transform.GetComponentInChildren<PulseLight>();
+        _fireLight = transform.GetComponentInChildren<PulseLight>(true);
 
         GameClock.Instance.OnGameMinuteTick += OnGameMinuteTick;
         _unsubscribeHooks.Add(_stoveState.OnChange((curr, prev) => OnStateChange()));
-        EnterDead();
+        OnStateChange();
     }
 
     private void OnDisable()
@@ -51,6 +47,7 @@ public class Campfire : MonoBehaviour, InteractInput.IInteractable, GameClock.IT
         GameClock.Instance.OnGameMinuteTick -= OnGameMinuteTick;
         foreach (var _hook in _unsubscribeHooks)
             _hook();
+        _unsubscribeHooks.Clear();
     }
 
     public void OnGameMinuteTick()
@@ -142,7 +139,12 @@ public class Campfire : MonoBehaviour, InteractInput.IInteractable, GameClock.IT
         }
     }
 
-    public bool AddFirewood() {
+    public bool TryAddItem(StoredWeightyObject item)
+    {
+        return isActiveAndEnabled && FirewoodHeavyObjects.IsFirewood(item) && AddFirewood();
+    }
+
+    private bool AddFirewood() {
         if (_stoveState.Value == FireStates.Ready)
             return false;
 

@@ -32,8 +32,8 @@ public abstract class FallenTree : MonoBehaviour, InteractInput.IInteractable, A
 
     private void Awake()
     {
-        _animator = GetComponent<Animator>();
-        _spriteRenderer = GetComponentInChildren<SpriteRenderer>();
+        _animator = WorldObjectVisual.AnimatorFor(this);
+        _spriteRenderer = WorldObjectVisual.RendererFor(this);
         _collider = GetComponent<Collider2D>();
         _drops = GetComponent<SpawnLooseItemsOnDisable>();
         _drops.SuppressAutomaticDrops();
@@ -126,7 +126,7 @@ public abstract class FallenTree : MonoBehaviour, InteractInput.IInteractable, A
 
     public void Shake()
     {
-        transform.DOShakePosition(_shakeDuration, _shakeStrength, _shakeVibrato, _shakeRandomness);
+        WorldObjectVisual.AnchorFor(this).DOShakePosition(_shakeDuration, _shakeStrength, _shakeVibrato, _shakeRandomness);
     }
 }
 

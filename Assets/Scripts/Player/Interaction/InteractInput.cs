@@ -46,7 +46,8 @@ public class InteractInput : MonoBehaviour
         string name = interactable is MonoBehaviour mb ? mb.gameObject.name : "";
 
         // Player can't interact except for weighty interactables
-        if (_playerCarry.IsCarrying.Value && interactable is not IWeighty && interactable is not IWeightyObjectContainer)
+        if (_playerCarry.IsCarrying.Value && interactable is not IWeighty
+            && interactable is not IWeightyObjectReceiver && interactable is not IWeightyObjectSource)
         {
             InteractAttempted?.Invoke("carrying_restriction");
             _logger.Info($"Can't interact with {name} while carrying.");

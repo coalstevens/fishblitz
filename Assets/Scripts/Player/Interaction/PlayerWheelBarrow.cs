@@ -91,9 +91,16 @@ public class PlayerWheelBarrow : MonoBehaviour, ISaveable
         if (_staticWheelBarrowPrefab != null)
         {
             Transform impermanentContainer = GameObject.FindGameObjectWithTag("Impermanent").transform;
+            var visual = _staticWheelBarrowPrefab.GetComponent<WorldObjectVisual>();
+            Assert.IsNotNull(visual);
+            Assert.IsNotNull(visual.Anchor);
+            // Held barrow position is the presentation origin, not the new placement centre.
+            // Preserve continuous putdown alignment rather than snapping the held artwork to a cell.
+            Vector3 visualOffset = visual.Anchor.position - _staticWheelBarrowPrefab.transform.position;
+            Vector3 placementPosition = _playerWheelBarrow.transform.position - visualOffset;
             GameObject newStaticWheelBarrow = Instantiate(
-                _staticWheelBarrowPrefab, 
-                _playerWheelBarrow.transform.position,
+                _staticWheelBarrowPrefab,
+                placementPosition,
                 quaternion.identity, 
                 impermanentContainer);
             StaticWheelBarrowSelector newBarrow = newStaticWheelBarrow.GetComponent<StaticWheelBarrowSelector>();

@@ -141,7 +141,7 @@ public class SceneSpawner : MonoBehaviour
                 Vector3Int tilePos = validSpawnPositions[0];
 
                 var variant = spawnConfig.PrefabVariants[UnityEngine.Random.Range(0, spawnConfig.PrefabVariants.Count)];
-                Vector3 worldPos = CalculateWorldPosition(_tilemap, tilePos, variant);
+                Vector3 worldPos = CalculateWorldPosition(_tilemap, tilePos);
                 Instantiate(variant, worldPos, Quaternion.identity, _impermanentContainer);
 
                 if (!_spawnedObjects.TryGetValue(variant, out var positions))
@@ -384,31 +384,14 @@ public class SceneSpawner : MonoBehaviour
         }
     }
 
-    public static Vector3 CalculateWorldPosition(Grid grid, Vector3Int cellPosition, GameObject prefab = null)
+    // Placement roots always use the grid's cell centre. Presentation offsets belong to Visual.
+    public static Vector3 CalculateWorldPosition(Grid grid, Vector3Int cellPosition)
     {
-        Vector3 position = grid.CellToWorld(cellPosition) + new Vector3(0.5f, 0, 0);
-
-        if (prefab != null)
-        {
-            SpawnOffset offset = prefab.GetComponent<SpawnOffset>();
-            if (offset != null)
-                position += (Vector3)offset.Offset;
-        }
-
-        return position;
+        return grid.GetCellCenterWorld(cellPosition);
     }
 
-    public static Vector3 CalculateWorldPosition(Tilemap tilemap, Vector3Int cellPosition, GameObject prefab = null)
+    public static Vector3 CalculateWorldPosition(Tilemap tilemap, Vector3Int cellPosition)
     {
-        Vector3 position = tilemap.CellToWorld(cellPosition) + new Vector3(0.5f, 0, 0);
-
-        if (prefab != null)
-        {
-            SpawnOffset offset = prefab.GetComponent<SpawnOffset>();
-            if (offset != null)
-                position += (Vector3)offset.Offset;
-        }
-
-        return position;
+        return tilemap.GetCellCenterWorld(cellPosition);
     }
 }

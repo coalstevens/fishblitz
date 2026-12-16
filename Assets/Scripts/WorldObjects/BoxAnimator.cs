@@ -44,7 +44,7 @@ public class BoxAnimator : MonoBehaviour
 
     private bool IsPlayerInLidRange()
     {
-        Vector2 center = (Vector2)transform.position + _overlapOffset;
+        Vector2 center = (Vector2)WorldObjectVisual.AnchorFor(this).position + _overlapOffset;
         Collider2D[] hits = Physics2D.OverlapCircleAll(center, _overlapRadius, _playerLayer);
         foreach (Collider2D hit in hits)
         {
@@ -58,7 +58,7 @@ public class BoxAnimator : MonoBehaviour
     private void OnDrawGizmos()
     {
         Gizmos.color = Color.cyan;
-        Vector2 center = (Vector2)transform.position + _overlapOffset;
+        Vector2 center = (Vector2)WorldObjectVisual.AnchorFor(this).position + _overlapOffset;
         Gizmos.DrawWireSphere(center, _overlapRadius);
     }
 

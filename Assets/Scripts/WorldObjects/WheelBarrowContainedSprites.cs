@@ -25,12 +25,13 @@ public class WheelBarrowContainedRenderers : MonoBehaviour
 
     private void UpdateContainedRenderers()
     {
-        Assert.IsTrue(transform.childCount > _wheelBarrowStack.StoredObjects.Count, "There are not enough child objects to display the contained objects");
+        Transform anchor = WorldObjectVisual.AnchorFor(this);
+        Assert.IsTrue(anchor.childCount >= _wheelBarrowStack.StoredObjects.Count, "There are not enough child objects to display the contained objects");
 
         int i = 0;
         foreach (StoredWeightyObject _carriedObject in _wheelBarrowStack.StoredObjects)
         {
-            Transform _child = transform.GetChild(i);
+            Transform _child = anchor.GetChild(i);
             _child.gameObject.SetActive(true);
             if (_facingDirection == CompassDirection.North || _facingDirection == CompassDirection.South)
                 _child.GetComponent<SpriteRenderer>().sprite = _carriedObject.Type.NSCarry;
@@ -39,9 +40,9 @@ public class WheelBarrowContainedRenderers : MonoBehaviour
             i++;
         }
 
-        for (; i < transform.childCount; i++)
+        for (; i < anchor.childCount; i++)
         {
-            transform.GetChild(i).gameObject.SetActive(false);
+            anchor.GetChild(i).gameObject.SetActive(false);
         }
     }
 }

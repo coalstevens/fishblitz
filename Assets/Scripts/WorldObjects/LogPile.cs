@@ -21,7 +21,7 @@ public class LogPile : MonoBehaviour, InteractInput.IInteractable, ISceneSaveabl
 
     private void Awake()
     {
-        _spriteRenderer = GetComponent<SpriteRenderer>();
+        _spriteRenderer = WorldObjectVisual.RendererFor(this);
         UpdateRackSprite();
     }
 

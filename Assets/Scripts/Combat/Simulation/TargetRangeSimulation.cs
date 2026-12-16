@@ -319,7 +319,7 @@ public class TargetRangeSimulation : MonoBehaviour
             if (gridAligned)
             {
                 // Use the same authored spawn offset/grid convention as manual putdown.
-                position = SceneSpawner.CalculateWorldPosition(_background, _background.WorldToCell(position), prefab);
+                position = SceneSpawner.CalculateWorldPosition(_background, _background.WorldToCell(position));
                 center = position + offset;
             }
             var footprint = new Bounds(center, size + Vector2.one * 2f);

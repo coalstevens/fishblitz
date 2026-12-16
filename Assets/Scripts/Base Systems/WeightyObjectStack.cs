@@ -2,10 +2,18 @@ using UnityEngine;
 using UnityEngine.Assertions;
 using ReactiveUnity;
 
-public interface IWeightyObjectContainer : InteractInput.IInteractable
+// Acceptance never pops the caller's stack. The caller consumes exactly once on success.
+public interface IWeightyObjectReceiver : InteractInput.IInteractable
+{
+    bool TryAddItem(StoredWeightyObject item);
+}
+
+// A source can be interacted with while already carrying, provided it checks capacity.
+public interface IWeightyObjectSource : InteractInput.IInteractable { }
+
+public interface IWeightyObjectContainer : IWeightyObjectReceiver
 {
     public WeightyObjectStack WeightyStack { get; }
-    public bool TryAddItem(StoredWeightyObject item);
 }
 
 [System.Serializable]

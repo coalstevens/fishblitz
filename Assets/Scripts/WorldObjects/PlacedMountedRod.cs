@@ -73,7 +73,7 @@ public class PlacedMountedRod : MonoBehaviour, InteractInput.IInteractable, ISce
         _inventory = GameObject.FindWithTag("Inventory").GetComponent<Inventory>();
         _fishBar = GameObject.FindWithTag("Player").GetComponentInChildren<FishingGame>(true);
         _changeStateRoutine = StartCoroutine(ChangeStateRoutine());
-        _spriteRenderer = GetComponent<SpriteRenderer>();
+        _spriteRenderer = WorldObjectVisual.RendererFor(this);
     }
     
     private void OnEnable() {
@@ -92,7 +92,7 @@ public class PlacedMountedRod : MonoBehaviour, InteractInput.IInteractable, ISce
 
     private void Shake()
     {
-        transform.DOShakePosition(_shakeDuration, _shakeStrength, _shakeVibrato, _shakeRandomness);
+        WorldObjectVisual.AnchorFor(this).DOShakePosition(_shakeDuration, _shakeStrength, _shakeVibrato, _shakeRandomness);
     }
 
     private IEnumerator ChangeStateRoutine()

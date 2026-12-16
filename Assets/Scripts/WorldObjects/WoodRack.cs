@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using Newtonsoft.Json;
 using ReactiveUnity;
 using UnityEngine;
+using UnityEngine.Assertions;
 
 
 public class WoodRack : MonoBehaviour, InteractInput.IInteractable, GameClock.ITickable, ISceneSaveable
@@ -27,7 +28,8 @@ public class WoodRack : MonoBehaviour, InteractInput.IInteractable, GameClock.IT
     private Reactive<int> _numWetLogs = new Reactive<int>(0);
     private Reactive<int> _numDryLogs = new Reactive<int>(0);
 
-    private SpriteRenderer _spriteRenderer;
+    [Tooltip("Renderer on the Visual sort-anchor child, or the root on legacy racks.")]
+    [SerializeField] private SpriteRenderer _spriteRenderer;
     private HeatSensitive _heatSensitive;
 
     private List<Action> _unsubscribeCBs = new();
@@ -40,7 +42,9 @@ public class WoodRack : MonoBehaviour, InteractInput.IInteractable, GameClock.IT
     {
         _energyManager = FindAnyObjectByType<PlayerEnergyManager>();
         _heatSensitive = GetComponent<HeatSensitive>();
-        _spriteRenderer = GetComponent<SpriteRenderer>();
+        // Keep the unchanged Medium rack and legacy scene-owned racks compatible.
+        if (_spriteRenderer == null) _spriteRenderer = WorldObjectVisual.RendererFor(this);
+        Assert.IsNotNull(_spriteRenderer);
         _unsubscribeCBs.Add(_numWetLogs.OnChange(_ => UpdateRackSprite()));
         _unsubscribeCBs.Add(_numDryLogs.OnChange(_ => UpdateRackSprite()));
         _unsubscribeCBs.Add(_numWetLogs.OnChange((prev, curr) => PostAllLogsDryMessage(prev, curr)));

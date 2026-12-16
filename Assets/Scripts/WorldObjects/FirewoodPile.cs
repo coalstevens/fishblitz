@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using Newtonsoft.Json;
 using ReactiveUnity;
 using UnityEngine;
+using UnityEngine.Assertions;
 
-[RequireComponent(typeof(SpriteRenderer))]
-public class FirewoodPile : MonoBehaviour, InteractInput.IInteractable, ISceneSaveable
+public class FirewoodPile : MonoBehaviour, IWeightyObjectSource, ISceneSaveable
 {
     private class LogPileSaveData
     {
@@ -14,15 +14,16 @@ public class FirewoodPile : MonoBehaviour, InteractInput.IInteractable, ISceneSa
 
     private const string IDENTIFIER = "FirewoodPile";
     [SerializeField] private Reactive<int> _numLogs = new Reactive<int>(4);
-    [SerializeField] private Inventory _inventory;
     [SerializeField] private List<Sprite> _sprites = new();
-    [SerializeField] private Inventory.Item _firewood;
-    private SpriteRenderer _spriteRenderer;
+    [Tooltip("Renderer on the Visual sort-anchor child; gameplay/occupancy stay on the placement root.")]
+    [SerializeField] private SpriteRenderer _spriteRenderer;
     private List<Action> _unsubscribeCBs = new();
 
     private void Awake()
     {
-        _spriteRenderer = GetComponent<SpriteRenderer>();
+        // Legacy scene-owned piles may still have their renderer on the root.
+        if (_spriteRenderer == null) _spriteRenderer = WorldObjectVisual.RendererFor(this);
+        Assert.IsNotNull(_spriteRenderer);
         UpdateRackSprite();
     }
 
@@ -35,35 +36,36 @@ public class FirewoodPile : MonoBehaviour, InteractInput.IInteractable, ISceneSa
     {
         foreach (var _cb in _unsubscribeCBs)
             _cb();
+        _unsubscribeCBs.Clear();
     }
 
     private void UpdateRackSprite()
     {
-        if (_numLogs.Value == 0)
+        if (_numLogs.Value <= 0)
             return;
         _spriteRenderer.sprite = _sprites[_numLogs.Value - 1];
     }
 
-    public void RemoveLog()
-    {
-        if (_numLogs.Value == 0)
-            return;
-
-        if (_inventory.TryAddItem(_firewood, 1))
-        {
-            _numLogs.Value--;
-            if (_numLogs.Value == 0)
-                Destroy(gameObject);
-        }
-        else
-        {
-            PlayerDialogue.Instance.PostMessage("I'm all full up");
-        }
-    }
-
     public bool CursorInteract(Vector3 cursorLocation)
     {
-        RemoveLog();
+        if (!isActiveAndEnabled || _numLogs.Value <= 0) return false;
+        var player = GameObject.FindGameObjectWithTag("Player");
+        Assert.IsNotNull(player);
+        var carry = player.GetComponent<PlayerCarry>();
+        Assert.IsNotNull(carry);
+        if (!carry.TryReceiveWeightyObject(FirewoodHeavyObjects.CreateStored(transform.position)))
+        {
+            PlayerDialogue.Instance.PostMessage("I'm all full up");
+            return false;
+        }
+
+        _numLogs.Value--;
+        if (_numLogs.Value == 0)
+        {
+            // Release occupancy/interaction immediately, before deferred destruction.
+            gameObject.SetActive(false);
+            Destroy(gameObject);
+        }
         return true;
     }
 
@@ -84,6 +86,12 @@ public class FirewoodPile : MonoBehaviour, InteractInput.IInteractable, ISceneSa
     {
         var _extendedData = JsonConvert.DeserializeObject<LogPileSaveData>(json);
         _numLogs.Value = _extendedData.NumLogs;
+        // A same-frame save can still contain a pile awaiting deferred destruction.
+        if (_numLogs.Value <= 0)
+        {
+            gameObject.SetActive(false);
+            Destroy(gameObject);
+        }
     }
 
     public void ResetState() { }

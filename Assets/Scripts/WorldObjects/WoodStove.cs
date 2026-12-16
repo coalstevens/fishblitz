@@ -3,8 +3,10 @@ using System.Collections.Generic;
 using Newtonsoft.Json;
 using ReactiveUnity;
 using UnityEngine;
+using UnityEngine.Assertions;
 
-public class WoodStove : MonoBehaviour, InteractInput.IInteractable, UseItemInput.IUsableTarget, GameClock.ITickable, ISceneSaveable
+[RequireComponent(typeof(LocalHeatSource))]
+public class WoodStove : MonoBehaviour, IWeightyObjectReceiver, UseItemInput.IUsableTarget, GameClock.ITickable, ISceneSaveable
 {
     private enum FireStates { Dead, Ready, Hot, Embers };
     private const string IDENTIFIER = "WoodStove";
@@ -13,17 +15,14 @@ public class WoodStove : MonoBehaviour, InteractInput.IInteractable, UseItemInpu
         public FireStates State;
         public int FireDurationCounterGameMinutes;
     }
-    private Animator _animator;
+    [Tooltip("Animator on the Visual child. Its Transform is the visual sorting anchor; the root is the placement anchor.")]
+    [SerializeField] private Animator _animator;
     private LocalHeatSource _localHeatSource;
     private Reactive<FireStates> _stoveState = new Reactive<FireStates>(FireStates.Dead);
     private PulseLight _fireLight;
     public int _fireDurationCounterGameMinutes;
     [SerializeField] private SoundData _fireSound;
     [SerializeField] private AudioSource _audioSource;
-    [SerializeField] private Inventory _inventory;
-    [SerializeField] private Inventory.Item _firewood;
-    [SerializeField] private Inventory.Item _dryWood;
-    [SerializeField] private Inventory.Item _wetWood;
 
     [Header("Embers Settings")]
     [SerializeField] float _embersMinIntensity = 0.2f;
@@ -39,9 +38,12 @@ public class WoodStove : MonoBehaviour, InteractInput.IInteractable, UseItemInpu
 
     private void OnEnable()
     {
-        _animator = GetComponent<Animator>();
+        // Fallback supports legacy scene-owned stoves that still have a root Animator.
+        if (_animator == null) _animator = WorldObjectVisual.AnimatorFor(this);
+        Assert.IsNotNull(_animator);
         _localHeatSource = GetComponent<LocalHeatSource>();
-        _fireLight = transform.GetComponentInChildren<PulseLight>();
+        _fireLight = GetComponentInChildren<PulseLight>(true);
+        Assert.IsNotNull(_fireLight);
 
         _unsubscribeHooks.Add(_stoveState.OnChange((curr, prev) => OnStateChange()));
         GameClock.Instance.OnGameMinuteTick += OnGameMinuteTick;
@@ -153,7 +155,12 @@ public class WoodStove : MonoBehaviour, InteractInput.IInteractable, UseItemInpu
         }
     }
 
-    public bool AddFirewood()
+    public bool TryAddItem(StoredWeightyObject item)
+    {
+        return isActiveAndEnabled && FirewoodHeavyObjects.IsFirewood(item) && AddFirewood();
+    }
+
+    private bool AddFirewood()
     {
         if (_stoveState.Value == FireStates.Ready)
             return false;

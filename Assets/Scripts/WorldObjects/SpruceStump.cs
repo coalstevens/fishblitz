@@ -20,7 +20,7 @@ public class SpruceStump : MonoBehaviour, ISceneSaveable
 
     private void Awake()
     {
-        _spriteRenderer = GetComponent<SpriteRenderer>();
+        _spriteRenderer = WorldObjectVisual.RendererFor(this);
         OnStateChange();
     }
 

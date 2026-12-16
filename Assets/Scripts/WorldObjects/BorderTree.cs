@@ -16,7 +16,7 @@ public class BorderTree : MonoBehaviour
 
     void Start()
     {
-        _spriteRenderer = GetComponent<SpriteRenderer>();
+        _spriteRenderer = WorldObjectVisual.RendererFor(this);
         UpdateSprite();
     }
 

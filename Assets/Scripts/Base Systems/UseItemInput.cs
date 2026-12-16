@@ -282,12 +282,12 @@ public class UseItemInput : MonoBehaviour
         if (!_playerCarry.IsCarrying.Value)
             return false;
 
-        if (targetWorldObject is IWeightyObjectContainer container)
+        if (targetWorldObject is IWeightyObjectReceiver receiver)
         {
-            if (container.TryAddItem(_playerCarry.Peek()))
+            if (receiver.TryAddItem(_playerCarry.Peek()))
                 _playerCarry.Pop();
             else
-                _logger.Info("Container rejected item");
+                _logger.Info("Receiver rejected item");
             return true;
         }
 

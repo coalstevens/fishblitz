@@ -20,7 +20,7 @@ public class Barrel : MonoBehaviour, ISceneSaveable
 
     private void OnEnable()
     {
-        _renderer = GetComponent<SpriteRenderer>();
+        _renderer = WorldObjectVisual.RendererFor(this);
         _unsubscribeHooks.Add(_state.OnChange(curr => OnStateChange(curr)));
         OnStateChange(_state.Value);
     }
@@ -40,7 +40,8 @@ public class Barrel : MonoBehaviour, ISceneSaveable
                 _renderer.sprite = _barrelWithBinos;
                 break;
             case States.Normal:
-                Transform child = transform.GetChild(0);
+                Transform anchor = WorldObjectVisual.AnchorFor(this);
+                Transform child = anchor.childCount > 0 ? anchor.GetChild(0) : null;
                 if (child != null)
                     Destroy(child.gameObject);
                 _renderer.sprite = _barrel;

@@ -221,9 +221,9 @@ public static class TargetRangeSimulationChecks
                         if (isLog)
                         {
                             Vector3 expected = SceneSpawner.CalculateWorldPosition(background,
-                                background.WorldToCell(instance.transform.position), log);
+                                background.WorldToCell(instance.transform.position));
                             Require(Vector3.Distance(instance.transform.position, expected) < 0.001f,
-                                "Logs must use the same grid alignment/spawn offset as putdown.");
+                                "Logs must use the same cell-centred placement as putdown.");
                         }
                         UnityEngine.Object.DestroyImmediate(instance);
                     }

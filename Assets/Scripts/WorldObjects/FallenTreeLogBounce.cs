@@ -53,7 +53,7 @@ public class FallenTreeLogBounce : MonoBehaviour
                     return false;
                 }
                 Reserve(cell, footprint, reserved);
-                plans.Add((prefab, origin, SceneSpawner.CalculateWorldPosition(tilemap, cell, prefab)));
+                plans.Add((prefab, origin, SceneSpawner.CalculateWorldPosition(tilemap, cell)));
             }
         }
 
@@ -101,7 +101,7 @@ public class FallenTreeLogBounce : MonoBehaviour
 
     private void Begin(Vector3 origin, RuntimeAnimatorController controller, float duration, float drag)
     {
-        _renderer = GetComponent<SpriteRenderer>();
+        _renderer = WorldObjectVisual.RendererFor(this);
         Assert.IsNotNull(_renderer);
         foreach (var shape in GetComponentsInChildren<Collider2D>())
         {
@@ -137,7 +137,7 @@ public class FallenTreeLogBounce : MonoBehaviour
         {
             elapsed = Mathf.Min(elapsed + Time.deltaTime, duration);
             float progress = (1f - Mathf.Exp(-damping * elapsed)) / normalization;
-            _visual.transform.position = Vector3.Lerp(origin, transform.position, progress);
+            _visual.transform.position = Vector3.Lerp(origin, _renderer.transform.position, progress);
             yield return null;
         }
         RestoreGroundObject();

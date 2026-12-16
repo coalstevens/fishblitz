@@ -66,6 +66,16 @@ public class PlayerCarry : MonoBehaviour, ISaveable
         return true;
     }
 
+    /// <summary>Immediate source-to-hand transfer: no pending world pickup to lose on scene exit.</summary>
+    public bool TryReceiveWeightyObject(StoredWeightyObject item)
+    {
+        if (item == null || item.Type == null || item.Record == null || !HasEnoughSpace(item.Type.Weight))
+            return false;
+        Push(item);
+        PlayerState.Instance.TransitionTo(PlayerStates.PickingUp);
+        return true;
+    }
+
     public bool HasEnoughSpace(int weight)
     {
         return _carriedStack.HasEnoughSpace(weight);
@@ -153,8 +163,7 @@ public class PlayerCarry : MonoBehaviour, ISaveable
 
     private void InstantiateWeightyObject(StoredWeightyObject carriedObject, Vector3Int spawnPosition)
     {
-        GameObject prefab = Resources.Load<GameObject>("WorldObjects/" + carriedObject.Record.PrefabId);
-        Vector3 _worldPos = SceneSpawner.CalculateWorldPosition(_grid, spawnPosition, prefab);
+        Vector3 _worldPos = SceneSpawner.CalculateWorldPosition(_grid, spawnPosition);
         carriedObject.Record.Position = _worldPos;
 
         IWeighty _spawnedObject = carriedObject.Record.Instantiate(_impermanent.transform).GetComponent<IWeighty>();

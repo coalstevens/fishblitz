@@ -67,7 +67,7 @@ public class ThrownObjectPayload : MonoBehaviour, IProjectileLanding
                     if (Mathf.Max(Mathf.Abs(x), Mathf.Abs(y)) != ring) continue;
                     Vector3Int cell = origin + new Vector3Int(x, y, 0);
                     if (_occupancy.CheckOccupied(cell)) continue;
-                    Vector3 world = SceneSpawner.CalculateWorldPosition(_grid, cell, _prefab);
+                    Vector3 world = SceneSpawner.CalculateWorldPosition(_grid, cell);
                     float distance = ((Vector2)world - position).sqrMagnitude;
                     if (distance >= bestDistance || !HasFreeFootprint(world)) continue;
                     bestDistance = distance;

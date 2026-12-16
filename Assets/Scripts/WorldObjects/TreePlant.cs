@@ -55,7 +55,7 @@ public abstract class TreePlant : MonoBehaviour, InteractInput.IInteractable, Ax
 
     protected virtual void Awake()
     {
-        _spriteRenderer = GetComponent<SpriteRenderer>();
+        _spriteRenderer = WorldObjectVisual.RendererFor(this);
         OnStateChange();
     }
     protected virtual void OnEnable()
@@ -104,7 +104,7 @@ public abstract class TreePlant : MonoBehaviour, InteractInput.IInteractable, Ax
 
     protected void ShakeTree()
     {
-        transform.DOShakePosition(_chopShakeDuration, new Vector3(_chopShakeStrength, 0, 0), _chopShakeVibrato, _chopShakeRandomness);
+        WorldObjectVisual.AnchorFor(this).DOShakePosition(_chopShakeDuration, new Vector3(_chopShakeStrength, 0, 0), _chopShakeVibrato, _chopShakeRandomness);
     }
 
     /// <summary>

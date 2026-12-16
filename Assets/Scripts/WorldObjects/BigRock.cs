@@ -70,7 +70,7 @@ public class BigRock : MonoBehaviour, BirdBrain.IPerchableLowElevation
 
     public int GetSortingOrder()
     {
-        return GetComponent<SpriteRenderer>().sortingOrder;
+        return WorldObjectVisual.RendererFor(this).sortingOrder;
     }
 
     public void ReserveSpace(BirdBrain bird)

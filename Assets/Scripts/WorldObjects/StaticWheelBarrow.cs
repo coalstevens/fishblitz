@@ -3,7 +3,6 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.Assertions;
 
-[RequireComponent(typeof(Animator))]
 public class StaticWheelBarrow : MonoBehaviour, IWeightyObjectContainer, UseItemInput.IUsableTarget, BoxData.IBoxPrize
 {
     [SerializeField] private WeightyObjectStack _weightyContainer = new();
@@ -25,7 +24,7 @@ public class StaticWheelBarrow : MonoBehaviour, IWeightyObjectContainer, UseItem
         _playerMovementController = _player.GetComponent<PlayerMovement>();
         _playerCarry = _player.GetComponent<PlayerCarry>();
         _wheelBarrow = _player.GetComponent<PlayerWheelBarrow>();
-        _animator = GetComponent<Animator>();
+        _animator = WorldObjectVisual.AnimatorFor(this);
 
         Assert.IsNotNull(_playerCarry);
         Assert.IsNotNull(_playerMovementController);
