@@ -12,6 +12,7 @@ GameObject:
   - component: {fileID: 767974146088359962}
   - component: {fileID: 8777578827896385321}
   - component: {fileID: 8416705062248219832}
+  - component: {fileID: 3762751497033084641}
   m_Layer: 0
   m_Name: Tall Grass
   m_TagString: Untagged
@@ -57,7 +58,7 @@ SpriteRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a97c105638bdf8b4a8650670310a4cd3, type: 2}
+  - {fileID: 2100000, guid: 766192215f1744094bae7ac3d43d782c, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -156,3 +157,19 @@ MonoBehaviour:
   _lowOffset: 0
   _highOffset: 0
   _birdOffset: 75
+--- !u!114 &3762751497033084641
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4449756767120831567}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 85c3812f6aa2445d1bff701c9a942938, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::SpriteSubdivider
+  _horizontalSegments: 1
+  _verticalSegments: 4
+  _cloneSprite: 1
+  _setGrassWindBounds: 1

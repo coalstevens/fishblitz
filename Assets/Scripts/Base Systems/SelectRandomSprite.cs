@@ -12,8 +12,15 @@ public class SelectRandomSprite : MonoBehaviour
     }
     [SerializeField] private List<WeightedSprite> sprites = new();
 
-    private void Start()
+    private bool _selected;
+
+    private void Start() => EnsureSelected();
+
+    // Mesh consumers call this before cloning the sprite; Start must not overwrite that clone.
+    public void EnsureSelected()
     {
+        if (_selected) return;
+        _selected = true;
         if (sprites == null || sprites.Count == 0) return;
 
         float totalWeight = 0f;

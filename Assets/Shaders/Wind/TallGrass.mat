@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: TallGrass
-  m_Shader: {fileID: -6465566751694194690, guid: 8f83edbf8a9804a0aa570af394fd9130, type: 3}
+  m_Shader: {fileID: -6465566751694194690, guid: b0e921ae52dc43c9999f947185746691, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -42,24 +42,26 @@ Material:
     m_Ints: []
     m_Floats:
     - _BendDirection: -0.22
-    - _BendScaler: 0.1
+    - _BendScaler: 0.02
     - _BendSpeed: 7.74
     - _Pixelate: 0
     - _Pixelization: 32
-    - _SpeedWindMultiplier: 0.6
-    - _StaticDepth: 0.1
-    - _StrengthWindMultiplier: 0.1
+    - _SpeedWindMultiplier: 0.25
+    - _StaticDepth: 0.08
+    - _StrengthWindMultiplier: 0.04
     - _TurbulenceDensity: 0.5
-    - _TurbulenceStrength: 0.1
+    - _TurbulenceStrength: 0.05
     - _TurbulenceWindAmplifier: 0
     - _WindBalance: 0
     - _WindDensity: 1.45
     - _WindStrength: 0
     m_Colors:
     - White: {r: 1, g: 1, b: 1, a: 1}
+    - _GrassSpriteBounds: {r: 0, g: 0, b: 1, a: 1}
+    - _GrassSpriteUVRect: {r: 0, g: 0, b: 1, a: 1}
     - _TilingScaler: {r: -0.14, g: 0.65, b: 0, a: 0}
     - _TurbulenceScale: {r: 1, g: 1, b: 0, a: 0}
-    - _TurbulenceSpeed: {r: 1, g: 0, b: 0, a: 0}
+    - _TurbulenceSpeed: {r: 0.7, g: 0, b: 0, a: 0}
     - _WindSpeed: {r: 0, g: 0, b: 0, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

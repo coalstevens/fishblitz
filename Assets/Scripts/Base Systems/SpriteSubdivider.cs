@@ -1,10 +1,16 @@
 using UnityEngine;
 
+[RequireComponent(typeof(SpriteRenderer))]
 public class SpriteSubdivider : MonoBehaviour
 {
     [SerializeField] private int _horizontalSegments = 4;
     [SerializeField] private int _verticalSegments = 4;
     [SerializeField] private bool _cloneSprite = true;
+    [SerializeField] private bool _setGrassWindBounds;
+    private static readonly int GrassBoundsId = Shader.PropertyToID("_GrassSpriteBounds");
+    private static readonly int GrassUVRectId = Shader.PropertyToID("_GrassSpriteUVRect");
+    private static readonly int GrassInteractionBaseId = Shader.PropertyToID("_GrassInteractionBase");
+    private MaterialPropertyBlock _properties;
 
     private SpriteRenderer _spriteRenderer;
     private Sprite _originalSprite;
@@ -25,26 +31,56 @@ public class SpriteSubdivider : MonoBehaviour
         if (_spriteRenderer == null)
             _spriteRenderer = GetComponent<SpriteRenderer>();
 
+        if (TryGetComponent<SelectRandomSprite>(out var selector)) selector.EnsureSelected();
         var currentSprite = _spriteRenderer.sprite;
         if (currentSprite == null)
             return;
 
         if (_cloneSprite)
         {
-            if (_overrideSprite == null || currentSprite != _originalSprite)
+            if (_overrideSprite == null || (currentSprite != _overrideSprite && currentSprite != _originalSprite))
             {
-                if (_overrideSprite != null && _overrideSprite != currentSprite)
-                    Destroy(_overrideSprite);
+                ReleaseOverride();
 
                 _originalSprite = currentSprite;
                 _overrideSprite = Instantiate(currentSprite);
-                _spriteRenderer.sprite = _overrideSprite;
             }
+            _spriteRenderer.sprite = _overrideSprite;
             BuildAndOverride(_overrideSprite);
         }
         else
         {
             BuildAndOverride(currentSprite);
+        }
+
+        if (_setGrassWindBounds)
+        {
+            var source = _cloneSprite ? _originalSprite : currentSprite;
+            var rect = source.rect;
+            var pivot = source.pivot;
+            float ppu = source.pixelsPerUnit;
+            _properties ??= new MaterialPropertyBlock();
+            _spriteRenderer.GetPropertyBlock(_properties);
+            _properties.SetVector(GrassBoundsId, new Vector4(-pivot.x / ppu, -pivot.y / ppu,
+                rect.width / ppu, rect.height / ppu));
+            // Texture UVs survive SpriteRenderer batching; object-space positions may not.
+            Vector2 minUV = Vector2.one, maxUV = Vector2.zero;
+            foreach (var uv in source.uv)
+            {
+                minUV = Vector2.Min(minUV, uv);
+                maxUV = Vector2.Max(maxUV, uv);
+            }
+            _properties.SetVector(GrassUVRectId, new Vector4(minUV.x, minUV.y,
+                maxUV.x - minUV.x, maxUV.y - minUV.y));
+            // Decorative grass is stationary. Regenerate after moving/scaling a clump.
+            var localBase = new Vector3((rect.width * 0.5f - pivot.x) / ppu, -pivot.y / ppu, 0f);
+            if (_spriteRenderer.flipX) localBase.x = -localBase.x;
+            if (_spriteRenderer.flipY) localBase.y = -localBase.y;
+            var worldBase = transform.TransformPoint(localBase);
+            float worldHeight = transform.TransformVector(Vector3.up * (rect.height / ppu)).magnitude;
+            _properties.SetVector(GrassInteractionBaseId,
+                new Vector4(worldBase.x, worldBase.y, worldBase.z, worldHeight));
+            _spriteRenderer.SetPropertyBlock(_properties);
         }
     }
 
@@ -52,8 +88,8 @@ public class SpriteSubdivider : MonoBehaviour
     {
         var rect = sprite.rect;
 
-        int hSegs = Mathf.Max(1, _horizontalSegments);
-        int vSegs = Mathf.Max(1, _verticalSegments);
+        int hSegs = Mathf.Clamp(_horizontalSegments, 1, 128);
+        int vSegs = Mathf.Clamp(_verticalSegments, 1, 128);
         int vertCount = (hSegs + 1) * (vSegs + 1);
         int triCount = hSegs * vSegs * 6;
 
@@ -73,7 +109,7 @@ public class SpriteSubdivider : MonoBehaviour
             }
         }
 
-        ushort triIdx = 0;
+        int triIdx = 0;
         for (int row = 0; row < vSegs; row++)
         {
             for (int col = 0; col < hSegs; col++)
@@ -96,9 +132,13 @@ public class SpriteSubdivider : MonoBehaviour
         sprite.OverrideGeometry(vertices, triangles);
     }
 
-    private void OnDestroy()
+    private void ReleaseOverride()
     {
-        if (_overrideSprite != null && _overrideSprite != _originalSprite)
-            Destroy(_overrideSprite);
+        if (_overrideSprite == null || _overrideSprite == _originalSprite) return;
+        if (Application.isPlaying) Destroy(_overrideSprite);
+        else DestroyImmediate(_overrideSprite);
+        _overrideSprite = null;
     }
+
+    private void OnDestroy() => ReleaseOverride();
 }
