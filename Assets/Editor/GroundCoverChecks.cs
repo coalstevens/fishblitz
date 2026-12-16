@@ -18,6 +18,8 @@ public static class GroundCoverChecks
         var randomState = UnityEngine.Random.state;
         try
         {
+            CheckOccupancyFootprints(root, marker);
+            profile.GroundFootprintSize = Vector2.zero; // Keep original point-sampling coverage tests.
             var originalWorldCellSize = root.GetComponent<Grid>().cellSize;
             var markers = Map(root, "Markers");
             var terrain = Map(root, "Terrain");
@@ -69,6 +71,20 @@ public static class GroundCoverChecks
                         if ((x >= 10 * 32 && x < 11 * 32) || x >= 13 * 32) expectedCount++;
                 Check(cells.Count == expectedCount, $"{pixels}-pixel spacing skipped or duplicated samples.");
                 if (pixels == 16) Check(cells.Count == 8, "Half-unit spacing should yield four clumps per valid world cell.");
+                profile.GroundFootprintSize = new Vector2(0.75f, 0.375f);
+                var expectedFootprints = new HashSet<Vector3Int>();
+                foreach (var cell in cells)
+                {
+                    var world = output.GetCellCenterWorld(cell);
+                    // Independent rectangle overlap against occupied world cell [12,13) x [0,1).
+                    bool overlaps = world.x - 0.375f < 13f && world.x + 0.375f > 12f
+                        && world.y - 0.1875f < 1f && world.y + 0.1875f > 0f;
+                    if (!overlaps) expectedFootprints.Add(cell);
+                }
+                var footprintCells = GroundCoverGenerator.CollectCells(markers, output, maps, occupancy, profile, 123);
+                Check(footprintCells.SetEquals(expectedFootprints),
+                    $"{pixels}-pixel grass spacing failed to respect occupancy footprint overlap.");
+                profile.GroundFootprintSize = Vector2.zero;
             }
             // Fringe collection must obey the identical marker/terrain/occupancy filters.
             var eligible = new HashSet<Vector3Int>(cells);
@@ -106,6 +122,8 @@ public static class GroundCoverChecks
             Check(lobbyProfile.SpacingPixels == 24, "Lobby should use three-quarter-unit / 24-pixel spacing.");
             Check(lobbyProfile.EdgeTile != null && lobbyProfile.EdgeFadeWidth > 0f && lobbyProfile.EdgeDensity > 0f,
                 "Lobby main grass should have a sparse fringe configured.");
+            Check(lobbyProfile.GroundFootprintSize == new Vector2(0.75f, 0.375f),
+                "Lobby main grass footprint is not configured.");
             CheckHeightRules(root, lobbyProfile);
             CheckFringe(lobbyProfile);
             CheckLayerExclusion(root, grass);
@@ -113,6 +131,8 @@ public static class GroundCoverChecks
             var shortTile = AssetDatabase.LoadAssetAtPath<RuleTile>("Assets/Art/World/Tilemaps/Grass/Short Grass.asset");
             Check(shortProfile != null && shortProfile.Tile == shortTile && shortProfile.Priority > lobbyProfile.Priority,
                 "Short filler must run after the existing grass profile.");
+            Check(shortProfile.GroundFootprintSize == lobbyProfile.GroundFootprintSize,
+                "Filler must use the same ground footprint as the core/fringe.");
             Check(shortProfile.SpacingPixels == 24 && shortProfile.SeedOffset != lobbyProfile.SeedOffset &&
                 shortProfile.NoiseScale > lobbyProfile.NoiseScale && shortProfile.PatchThreshold > lobbyProfile.PatchThreshold,
                 "Short filler should use separate, smaller and sparser patches at the existing spacing.");
@@ -127,6 +147,28 @@ public static class GroundCoverChecks
             UnityEngine.Object.DestroyImmediate(marker);
             UnityEngine.Object.DestroyImmediate(profile);
         }
+    }
+
+    private static void CheckOccupancyFootprints(GameObject root, Tile marker)
+    {
+        var gridRoot = new GameObject("Translated scaled occupancy", typeof(Grid));
+        gridRoot.transform.SetParent(root.transform, false);
+        gridRoot.transform.localPosition = new Vector3(-2f, 3f, 0f);
+        gridRoot.transform.localScale = new Vector3(2f, 0.5f, 1f);
+        var tiles = Map(gridRoot, "Footprint occupancy");
+        var occupancy = tiles.gameObject.AddComponent<WorldObjectOccupancyMap>();
+        tiles.SetTile(new Vector3Int(-1, 0, 0), marker); // World [-4,-2) x [3,3.5).
+        Check(!occupancy.CheckOccupied(new Vector2(-1.875f, 3.125f)), "Point fixture should be unoccupied.");
+        Check(occupancy.CheckOccupied(new Rect(-2.125f, 3f, 0.5f, 0.25f)),
+            "Footprint with free centre must detect neighboring occupancy across translated/scaled grids.");
+        Check(!occupancy.CheckOccupied(new Rect(-2f, 3f, 0.5f, 0.25f)),
+            "Touching an occupied cell edge should not count as overlap.");
+        Check(!occupancy.CheckOccupied(new Rect(-4.5f, 3f, 0.5f, 0.25f)),
+            "Upper footprint edge must not claim the next occupancy cell.");
+        Check(occupancy.CheckOccupied(new Rect(-6f, 2f, 8f, 3f)),
+            "Footprint query must check interior cells, not just corners.");
+        Check(occupancy.CheckOccupied(new Rect(new Vector2(-3f, 3.25f), Vector2.zero)),
+            "Zero-sized footprint must preserve point-query behavior.");
     }
 
     private static void CheckFringe(GroundCoverProfile source)

@@ -22,7 +22,9 @@ public class GroundCoverProfile : ScriptableObject
     [Range(0f, 0.3f)] public float EdgeFadeWidth;
     [Tooltip("Clump probability at the inner edge of the fringe; fades to zero outward.")]
     [Range(0f, 1f)] public float EdgeDensity = 0.65f;
-    [Tooltip("Extra grass-grid cells checked around each clump. Physical clearance changes with spacing.")]
+    [Tooltip("World-XY ground footprint centred on each clump, not full upright sprite bounds. Zero preserves point checks.")]
+    public Vector2 GroundFootprintSize = new Vector2(0.75f, 0.375f);
+    [Tooltip("Extra grass-grid cells of padding around the ground footprint. Physical clearance changes with spacing.")]
     [Min(0)] public int ObstacleClearance = 0;
     public string SortingLayer = "Main";
     public int SortingOrder;

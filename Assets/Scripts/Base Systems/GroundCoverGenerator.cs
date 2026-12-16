@@ -163,18 +163,23 @@ public class GroundCoverGenerator : MonoBehaviour
                     if (markers.WorldToCell(center) != markerCell) continue;
                     if (!validTerrain.Contains(TopTerrain(center, terrain))) continue;
 
-                    bool blocked = false;
-                    // Clearance is measured in output-grid cells; occupancy converts from world space.
-                    for (int dx = -profile.ObstacleClearance; dx <= profile.ObstacleClearance && !blocked; dx++)
-                        for (int dy = -profile.ObstacleClearance; dy <= profile.ObstacleClearance && !blocked; dy++)
-                            blocked = occupancy.CheckOccupied((Vector2)output.GetCellCenterWorld(cell + new Vector3Int(dx, dy, 0)));
-                    if (blocked) continue;
+                    // Query all occupancy cells intersected by the ground footprint,
+                    // rather than just anchors sampled on the unrelated grass grid.
+                    if (occupancy.CheckOccupied(GroundFootprint(center, profile))) continue;
                     bool selected = fringe ? IsFringeSample(center, cell, profile, seed) : IsPatchSample(center, profile, seed);
                     if (!selected) continue;
                     cells.Add(cell);
                 }
         }
         return cells;
+    }
+
+    public static Rect GroundFootprint(Vector3 center, GroundCoverProfile profile)
+    {
+        float padding = Mathf.Max(0, profile.ObstacleClearance) * profile.SpacingUnits;
+        var size = new Vector2(Mathf.Max(0f, profile.GroundFootprintSize.x),
+            Mathf.Max(0f, profile.GroundFootprintSize.y)) + Vector2.one * (padding * 2f);
+        return new Rect((Vector2)center - size * 0.5f, size);
     }
 
     public static bool IsPatchSample(Vector3 worldPosition, GroundCoverProfile profile, int seed)
