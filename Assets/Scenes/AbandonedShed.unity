@@ -510,77 +510,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9ceaecf7031d14426b6fb589944b0b38, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  _lightUpdateIntervalGameMins: 1
-  _rain: {fileID: 0}
-  _dayLightIntensity: 1
-  _nightLightIntensity: 0.08
-  _dayTimeLight: {r: 1, g: 1, b: 1, a: 1}
-  _nightTimeLight: {r: 0.1254902, g: 0.29803923, b: 0.7019608, a: 1}
-  _rainOverlay: {r: 1, g: 1, b: 1, a: 1}
-  _sunriseStartHour24h: 6
-  _sunriseEndHour24h: 10
-  _sunsetStartHour24h: 18
-  _sunsetEndHour24h: 22
-  _sunrise:
-    serializedVersion: 2
-    key0: {r: 0.1254902, g: 0.29803923, b: 0.7019608, a: 1}
-    key1: {r: 0.46457756, g: 0.34866, b: 0.894, a: 1}
-    key2: {r: 0.9529412, g: 0.8625703, b: 0.44597647, a: 0}
-    key3: {r: 1, g: 1, b: 1, a: 0}
-    key4: {r: 0, g: 0, b: 0, a: 0}
-    key5: {r: 0, g: 0, b: 0, a: 0}
-    key6: {r: 0, g: 0, b: 0, a: 0}
-    key7: {r: 0, g: 0, b: 0, a: 0}
-    ctime0: 0
-    ctime1: 6361
-    ctime2: 23130
-    ctime3: 65535
-    ctime4: 0
-    ctime5: 0
-    ctime6: 0
-    ctime7: 0
-    atime0: 0
-    atime1: 65535
-    atime2: 0
-    atime3: 0
-    atime4: 0
-    atime5: 0
-    atime6: 0
-    atime7: 0
-    m_Mode: 0
-    m_ColorSpace: -1
-    m_NumColorKeys: 4
-    m_NumAlphaKeys: 2
-  _sunset:
-    serializedVersion: 2
-    key0: {r: 1, g: 1, b: 1, a: 1}
-    key1: {r: 0.9339623, g: 0.66288924, b: 0.17181383, a: 1}
-    key2: {r: 0.8962264, g: 0.27298135, b: 0.13105197, a: 0}
-    key3: {r: 0.1254902, g: 0.29803923, b: 0.7019608, a: 0}
-    key4: {r: 0, g: 0, b: 0, a: 0}
-    key5: {r: 0, g: 0, b: 0, a: 0}
-    key6: {r: 0, g: 0, b: 0, a: 0}
-    key7: {r: 0, g: 0, b: 0, a: 0}
-    ctime0: 0
-    ctime1: 20624
-    ctime2: 36623
-    ctime3: 59174
-    ctime4: 0
-    ctime5: 0
-    ctime6: 0
-    ctime7: 0
-    atime0: 0
-    atime1: 65535
-    atime2: 0
-    atime3: 0
-    atime4: 0
-    atime5: 0
-    atime6: 0
-    atime7: 0
-    m_Mode: 0
-    m_ColorSpace: -1
-    m_NumColorKeys: 4
-    m_NumAlphaKeys: 2
+  _settings: {fileID: 11400000, guid: bddb12afbc414c0d94dcb1d6a104c262, type: 2}
+  _intensityMultiplier: 1
 --- !u!114 &467934820
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3833,7 +3764,7 @@ MonoBehaviour:
     rid: 5767801894931792450
   m_FalloffIntensity: 0.491
   m_Color: {r: 1, g: 1, b: 1, a: 1}
-  m_Intensity: 1
+  m_Intensity: 0.5
   m_LightVolumeIntensity: 1
   m_LightVolumeEnabled: 0
   m_ApplyToSortingLayers: 00000000e95011178586d6c99910747fa1b3fb387f9a5fc88b37bdc3i
@@ -3896,77 +3827,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9ceaecf7031d14426b6fb589944b0b38, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  _lightUpdateIntervalGameMins: 1
-  _rain: {fileID: 0}
-  _dayLightIntensity: 1
-  _nightLightIntensity: 0.08
-  _dayTimeLight: {r: 1, g: 1, b: 1, a: 1}
-  _nightTimeLight: {r: 0.1254902, g: 0.29803923, b: 0.7019608, a: 1}
-  _rainOverlay: {r: 1, g: 1, b: 1, a: 1}
-  _sunriseStartHour24h: 6
-  _sunriseEndHour24h: 10
-  _sunsetStartHour24h: 18
-  _sunsetEndHour24h: 22
-  _sunrise:
-    serializedVersion: 2
-    key0: {r: 0.1254902, g: 0.29803923, b: 0.7019608, a: 1}
-    key1: {r: 0.46457756, g: 0.34866, b: 0.894, a: 1}
-    key2: {r: 0.9529412, g: 0.8625703, b: 0.44597647, a: 0}
-    key3: {r: 1, g: 1, b: 1, a: 0}
-    key4: {r: 0, g: 0, b: 0, a: 0}
-    key5: {r: 0, g: 0, b: 0, a: 0}
-    key6: {r: 0, g: 0, b: 0, a: 0}
-    key7: {r: 0, g: 0, b: 0, a: 0}
-    ctime0: 0
-    ctime1: 6361
-    ctime2: 23130
-    ctime3: 65535
-    ctime4: 0
-    ctime5: 0
-    ctime6: 0
-    ctime7: 0
-    atime0: 0
-    atime1: 65535
-    atime2: 0
-    atime3: 0
-    atime4: 0
-    atime5: 0
-    atime6: 0
-    atime7: 0
-    m_Mode: 0
-    m_ColorSpace: -1
-    m_NumColorKeys: 4
-    m_NumAlphaKeys: 2
-  _sunset:
-    serializedVersion: 2
-    key0: {r: 1, g: 1, b: 1, a: 1}
-    key1: {r: 0.9339623, g: 0.66288924, b: 0.17181383, a: 1}
-    key2: {r: 0.8962264, g: 0.27298135, b: 0.13105197, a: 0}
-    key3: {r: 0.1254902, g: 0.29803923, b: 0.7019608, a: 0}
-    key4: {r: 0, g: 0, b: 0, a: 0}
-    key5: {r: 0, g: 0, b: 0, a: 0}
-    key6: {r: 0, g: 0, b: 0, a: 0}
-    key7: {r: 0, g: 0, b: 0, a: 0}
-    ctime0: 0
-    ctime1: 20624
-    ctime2: 36623
-    ctime3: 59174
-    ctime4: 0
-    ctime5: 0
-    ctime6: 0
-    ctime7: 0
-    atime0: 0
-    atime1: 65535
-    atime2: 0
-    atime3: 0
-    atime4: 0
-    atime5: 0
-    atime6: 0
-    atime7: 0
-    m_Mode: 0
-    m_ColorSpace: -1
-    m_NumColorKeys: 4
-    m_NumAlphaKeys: 2
+  _settings: {fileID: 11400000, guid: bddb12afbc414c0d94dcb1d6a104c262, type: 2}
+  _intensityMultiplier: 0.5
 --- !u!1001 &1385190234
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -4227,7 +4089,7 @@ MonoBehaviour:
     rid: 5767801894931792449
   m_FalloffIntensity: 0.49
   m_Color: {r: 1, g: 1, b: 1, a: 1}
-  m_Intensity: 1
+  m_Intensity: 0.5
   m_LightVolumeIntensity: 1
   m_LightVolumeEnabled: 0
   m_ApplyToSortingLayers: 00000000e95011178586d6c99910747fa1b3fb387f9a5fc88b37bdc3i
@@ -4290,77 +4152,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9ceaecf7031d14426b6fb589944b0b38, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  _lightUpdateIntervalGameMins: 1
-  _rain: {fileID: 0}
-  _dayLightIntensity: 1
-  _nightLightIntensity: 0.08
-  _dayTimeLight: {r: 1, g: 1, b: 1, a: 1}
-  _nightTimeLight: {r: 0.1254902, g: 0.29803923, b: 0.7019608, a: 1}
-  _rainOverlay: {r: 1, g: 1, b: 1, a: 1}
-  _sunriseStartHour24h: 6
-  _sunriseEndHour24h: 10
-  _sunsetStartHour24h: 18
-  _sunsetEndHour24h: 22
-  _sunrise:
-    serializedVersion: 2
-    key0: {r: 0.1254902, g: 0.29803923, b: 0.7019608, a: 1}
-    key1: {r: 0.46457756, g: 0.34866, b: 0.894, a: 1}
-    key2: {r: 0.9529412, g: 0.8625703, b: 0.44597647, a: 0}
-    key3: {r: 1, g: 1, b: 1, a: 0}
-    key4: {r: 0, g: 0, b: 0, a: 0}
-    key5: {r: 0, g: 0, b: 0, a: 0}
-    key6: {r: 0, g: 0, b: 0, a: 0}
-    key7: {r: 0, g: 0, b: 0, a: 0}
-    ctime0: 0
-    ctime1: 6361
-    ctime2: 23130
-    ctime3: 65535
-    ctime4: 0
-    ctime5: 0
-    ctime6: 0
-    ctime7: 0
-    atime0: 0
-    atime1: 65535
-    atime2: 0
-    atime3: 0
-    atime4: 0
-    atime5: 0
-    atime6: 0
-    atime7: 0
-    m_Mode: 0
-    m_ColorSpace: -1
-    m_NumColorKeys: 4
-    m_NumAlphaKeys: 2
-  _sunset:
-    serializedVersion: 2
-    key0: {r: 1, g: 1, b: 1, a: 1}
-    key1: {r: 0.9339623, g: 0.66288924, b: 0.17181383, a: 1}
-    key2: {r: 0.8962264, g: 0.27298135, b: 0.13105197, a: 0}
-    key3: {r: 0.1254902, g: 0.29803923, b: 0.7019608, a: 0}
-    key4: {r: 0, g: 0, b: 0, a: 0}
-    key5: {r: 0, g: 0, b: 0, a: 0}
-    key6: {r: 0, g: 0, b: 0, a: 0}
-    key7: {r: 0, g: 0, b: 0, a: 0}
-    ctime0: 0
-    ctime1: 20624
-    ctime2: 36623
-    ctime3: 59174
-    ctime4: 0
-    ctime5: 0
-    ctime6: 0
-    ctime7: 0
-    atime0: 0
-    atime1: 65535
-    atime2: 0
-    atime3: 0
-    atime4: 0
-    atime5: 0
-    atime6: 0
-    atime7: 0
-    m_Mode: 0
-    m_ColorSpace: -1
-    m_NumColorKeys: 4
-    m_NumAlphaKeys: 2
+  _settings: {fileID: 11400000, guid: bddb12afbc414c0d94dcb1d6a104c262, type: 2}
+  _intensityMultiplier: 0.5
 --- !u!1 &1568978149
 GameObject:
   m_ObjectHideFlags: 0
@@ -6986,7 +6779,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8177282044533872029, guid: 0a5186921094b4ab9b66875e919d00ad, type: 3}
       propertyPath: m_Size.y
-      value: 0.47443503
+      value: 0.18375456
       objectReference: {fileID: 0}
     - target: {fileID: -8177282044533872029, guid: 0a5186921094b4ab9b66875e919d00ad, type: 3}
       propertyPath: m_Offset.x
@@ -6994,7 +6787,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8177282044533872029, guid: 0a5186921094b4ab9b66875e919d00ad, type: 3}
       propertyPath: m_Offset.y
-      value: -0.03697613
+      value: -0.18231636
       objectReference: {fileID: 0}
     - target: {fileID: -6743142901353792221, guid: 0a5186921094b4ab9b66875e919d00ad, type: 3}
       propertyPath: _sound

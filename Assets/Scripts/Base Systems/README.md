@@ -10,6 +10,7 @@
 ## Flow
 
 - Bootstrapper → configured prefabs → scene manager loads saved world-object records, if present.
+- Outside Prefabs includes `Sunlight.prefab`; its `SunLightControl` and all indoor daylight lights reference one `Assets/Core/Outside/DaylightSettings.asset`, with per-light intensity multipliers. [Daylight ownership, migration and checks](../Weather/README.md).
 - Outside Prefabs includes `Assets/Core/Outside/Clouds.prefab`: scene-local, never persistent or saved. `FitSpriteToWorldBounds` fits its sprite to the World-tagged object's Collider2D in Start, before `CloudShadowCache` bakes in LateUpdate. No authored scene copies; [cloud map](../../Shaders/Clouds/README.md).
 - `SaveScene()` → Impermanent child records + in-flight thrown-object ground snapshots + exit game time → `<scene>[_<suffix>]_savedData.json`.
 - Load → replace Impermanent children with saved objects → process elapsed game minutes.

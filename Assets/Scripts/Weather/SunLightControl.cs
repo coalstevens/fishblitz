@@ -1,173 +1,118 @@
 using System;
 using System.Collections;
-using ReactiveUnity;
-using Unity.Mathematics;
 using UnityEngine;
+using UnityEngine.Assertions;
 using UnityEngine.Rendering.Universal;
 
+[RequireComponent(typeof(Light2D))]
 public class SunLightControl : MonoBehaviour
 {
-    [SerializeField] private int _lightUpdateIntervalGameMins = 10;
-    [SerializeField] private RainAudio _rain;
-    [Header("Daytime and Nightime")]
-    [SerializeField] private float _dayLightIntensity = 1f;
-    [SerializeField] private float _nightLightIntensity = 0.1f;
-    [SerializeField] private Color _dayTimeLight = Color.white;
-    [SerializeField] private Color _nightTimeLight = Color.white;
-    [SerializeField] private Color _rainOverlay = Color.white;
+    [SerializeField] private DaylightSettings _settings;
+    [SerializeField, Min(0f)] private float _intensityMultiplier = 1f;
 
-    [Header("Sunset and Sunrise")]
-    [SerializeField] private float _sunriseStartHour24h = 6f;
-    [SerializeField] private float _sunriseEndHour24h = 10f;
-
-    [SerializeField] private float _sunsetStartHour24h = 18f;
-    [SerializeField] private float _sunsetEndHour24h = 22f;
-    [SerializeField] Gradient _sunrise;
-    [SerializeField] Gradient _sunset;
     private Light2D _light;
+    private GameClock _clock;
     private float _intensity;
-    private bool _isFaded = false;
-    enum LightStates { Sunrise, Sunset, Day, Night }
-    private Reactive<LightStates> _lightState = new Reactive<LightStates>(LightStates.Sunrise);
-    private int _minuteCounter = 0;
+    private bool _isFaded;
+    private Coroutine _fadeRoutine;
+    private Action _unsubscribeRain;
 
+    // Unfaded daylight target, including this light's authored multiplier.
     public float Intensity => _intensity;
     public Color LightColor => _light.color;
-    private Coroutine _fadeRoutine;
-    private Action _unsubscribe;
 
-    void Start()
+    private void Awake()
     {
         _light = GetComponent<Light2D>();
-        GameClock.Instance.OnGameMinuteTick += OnMinuteChange; 
-        _unsubscribe = _lightState.OnChange((prev, curr) => UpdateLight());
-        _intensity = _light.intensity;
+        Assert.IsNotNull(_settings);
+    }
 
-        UpdateLightState();
+    private void Start()
+    {
+        // Wait until every Awake has run before resolving the scene clock.
+        _clock = GameClock.Instance;
+        Assert.IsNotNull(_clock);
+        Subscribe();
+    }
+
+    private void OnEnable()
+    {
+        if (_clock != null) Subscribe();
+    }
+
+    private void Subscribe()
+    {
+        _clock.OnGameMinuteTick += OnMinuteChange;
+        _unsubscribeRain = WorldState.RainState.OnChange((curr, prev) => UpdateLight());
         UpdateLight();
     }
 
-    void OnDisable()
+    private void OnDisable()
     {
-        GameClock.Instance.OnGameMinuteTick -= OnMinuteChange; 
-        _unsubscribe();
+        if (_clock != null) _clock.OnGameMinuteTick -= OnMinuteChange;
+        _unsubscribeRain?.Invoke();
+        _unsubscribeRain = null;
+        StopFade();
     }
 
-    void OnMinuteChange()
+    private void OnMinuteChange()
     {
-        if (++_minuteCounter < _lightUpdateIntervalGameMins) return;
-        _minuteCounter = 0;
-        UpdateLightState();
-        if (_lightState.Value == LightStates.Sunrise || _lightState.Value == LightStates.Sunset)
-            UpdateLightForTwilight();
+        // Clock-aligned cadence keeps lights synchronized even when enabled at different times.
+        if (_clock.GameMinutesElapsed % _settings.UpdateIntervalGameMinutes != 0) return;
+        UpdateLight();
     }
 
-    void UpdateLightState()
+    private void UpdateLight()
     {
-        int _currentHour = GameClock.Instance.GameHour;
-        if (IsWithinRange(_currentHour, _sunsetStartHour24h, _sunsetEndHour24h))
-        {
-            _lightState.Value = LightStates.Sunset;
-            return;
-        }
-        if (IsWithinRange(_currentHour, _sunriseStartHour24h, _sunriseEndHour24h))
-        {
-            _lightState.Value = LightStates.Sunrise;
-            return;
-        }
-        _lightState.Value = _currentHour >= _sunriseEndHour24h && _currentHour < _sunsetStartHour24h ? 
-            LightStates.Day : LightStates.Night;
-    }
-
-    void UpdateLight()
-    {
-        bool _isNotRaining = WorldState.RainState.Value == WorldState.RainStates.NoRain;
-        switch (_lightState.Value)
-        {
-            case LightStates.Day:
-                SetLightSettings(_dayLightIntensity, _isNotRaining ? _dayTimeLight : _dayTimeLight * _rainOverlay);
-                break;
-            case LightStates.Night:
-                SetLightSettings(_nightLightIntensity, _isNotRaining ? _nightTimeLight : _nightTimeLight * _rainOverlay);
-                break;
-            case LightStates.Sunrise:
-            case LightStates.Sunset:
-                UpdateLightForTwilight();
-                break;
-        }
-    }
-
-    private void UpdateLightForTwilight()
-    {
-        Gradient _gradient = _lightState.Value == LightStates.Sunrise ? _sunrise : _sunset;
-        float _startHour = _lightState.Value == LightStates.Sunrise ? _sunriseStartHour24h : _sunsetStartHour24h;
-        float _endHour = _lightState.Value == LightStates.Sunrise ? _sunriseEndHour24h : _sunsetEndHour24h;
-        float _minIntensity = _lightState.Value == LightStates.Sunrise ? _nightLightIntensity : _dayLightIntensity;
-        float _maxIntensity = _lightState.Value == LightStates.Sunrise ? _dayLightIntensity : _nightLightIntensity;
-
-        float _currentMinutes = (GameClock.Instance.GameHour * 60f) + GameClock.Instance.GameMinute;
-
-        float _normalizedTime = Map(_currentMinutes, _startHour * 60f, _endHour * 60f, 0, 1);
-
-        Color _result = _gradient.Evaluate(_normalizedTime);
-        if (WorldState.RainState.Value != WorldState.RainStates.NoRain)
-            _result *= _rainOverlay;
-        SetLightSettings
-        (
-            Map(_currentMinutes, _startHour * 60f, _endHour * 60f, _minIntensity, _maxIntensity),
-            _result
-        );
-    }
-
-    private void SetLightSettings(float intensity, Color color) 
-    {
-        _intensity = intensity;
-        if (!_isFaded)
-            _light.intensity = intensity;
+        float hour = _clock.GameHour + _clock.GameMinute / 60f;
+        _settings.Evaluate(hour, WorldState.RainState.Value != WorldState.RainStates.NoRain,
+            out float intensity, out Color color);
+        _intensity = intensity * _intensityMultiplier;
         _light.color = color;
+        if (_fadeRoutine == null)
+            _light.intensity = _isFaded ? 0.005f : _intensity;
     }
 
-    public void FadeOutLight(float duration)
+    public void FadeOutLight(float duration) => BeginFade(true, duration);
+    public void FadeInLight(float duration) => BeginFade(false, duration);
+
+    private void BeginFade(bool fadeOut, float duration)
     {
-        _isFaded = true;
-        _fadeRoutine = StartCoroutine(FadeLightCoroutine(0.005f, duration));
+        StopFade();
+        _isFaded = fadeOut;
+        if (duration <= 0f)
+        {
+            _light.intensity = fadeOut ? 0.005f : _intensity;
+            return;
+        }
+        _fadeRoutine = StartCoroutine(FadeLightCoroutine(fadeOut, duration));
     }
 
-    public void FadeInLight(float duration)
+    private void StopFade()
     {
-        _isFaded = false;
-        _fadeRoutine = StartCoroutine(FadeLightCoroutine(_intensity, duration));
+        if (_fadeRoutine == null) return;
+        StopCoroutine(_fadeRoutine);
+        _fadeRoutine = null;
     }
 
-    private IEnumerator FadeLightCoroutine(float targetIntensity, float duration)
+    private IEnumerator FadeLightCoroutine(bool fadeOut, float duration)
     {
         float startIntensity = _light.intensity;
-        float elapsedTime = 0;
-
+        float elapsedTime = 0f;
         while (elapsedTime < duration)
         {
             elapsedTime += Time.deltaTime;
-            //_light.intensity = Mathf.Lerp(startIntensity, targetIntensity, elapsedTime / duration);
-            _light.intensity = ParabolicInterpolate(startIntensity, targetIntensity, elapsedTime / duration, false);
+            _light.intensity = ParabolicInterpolate(startIntensity, fadeOut ? 0.005f : _intensity,
+                elapsedTime / duration, false);
             yield return null;
         }
-
-        _light.intensity = targetIntensity;
+        _light.intensity = fadeOut ? 0.005f : _intensity;
+        _fadeRoutine = null;
     }
 
-    // maps value s of range a into range b
-    float Map(float s, float a1, float a2, float b1, float b2)
-    {
-        return b1 + (s - a1) * (b2 - b1) / (a2 - a1);
-    }
-
-    private bool IsWithinRange(float value, float min, float max) => value >= min && value < max;
     public static float ParabolicInterpolate(float a, float b, float t, bool easeIn)
     {
-        if (easeIn)
-            t = t * t; // start slow, then speed up
-        else // easeOut
-            t = 1 - (1 - t) * (1 - t); // start fast, then slow down
+        t = easeIn ? t * t : 1f - (1f - t) * (1f - t);
         return Mathf.Lerp(a, b, t);
     }
 }
