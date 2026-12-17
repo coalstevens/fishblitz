@@ -138,7 +138,7 @@ public class WoodRack : MonoBehaviour, InteractInput.IInteractable, GameClock.IT
         // only wet logs on rack
         if (_numDryLogs.Value == 0 && _numWetLogs.Value > 0)
         {
-            PlayerDialogue.Instance.PostMessage("this wood is wet");
+            Narrator.Instance.PostMessage("this wood is wet");
             return;
         }
 

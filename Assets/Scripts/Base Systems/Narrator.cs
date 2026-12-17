@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.Assertions;
 
 // Note: Narrator messages run on unscaledTime (unaffected by gamepause)
 
@@ -12,8 +13,9 @@ public class Narrator : MonoBehaviour
     private Queue<string> _messageQueue = new();
     private List<float> _messageStartTimes = new();
     [SerializeField] private GameObject _messagePrefab;
+    [SerializeField] private RectTransform _narratorMessageContainer;
     [SerializeField] private float _messageDurationSecs = 5f;
-    [SerializeField] private float _fadeRateAlphaPerFrame = 0.005f;
+    [SerializeField, Min(0.01f)] private float _fadeRateAlphaPerSecond = 0.3f;
     [Header("Layout (canvas-local pixels)")]
     [SerializeField] private float _bottomPadding = 75f;
     [SerializeField] private float _sidePadding = 20f;
@@ -33,7 +35,6 @@ public class Narrator : MonoBehaviour
     [SerializeField] private List<FirstVisitMessage> _firstVisitMessages = new();
     private float _postMessageBuffer = 0f;
     private float _testMessageTimer = 0f;
-    private Transform _narratorMessageContainer;
     private static Narrator _instance;
     public static Narrator Instance
     {
@@ -51,7 +52,8 @@ public class Narrator : MonoBehaviour
     private void Awake()
     {
         _instance = this;
-        _narratorMessageContainer = GameObject.FindGameObjectWithTag("NarratorMessageContainer").transform;
+        Assert.IsNotNull(_narratorMessageContainer);
+        Assert.IsNotNull(_messagePrefab);
     }
 
     private void Start()
@@ -105,6 +107,8 @@ public class Narrator : MonoBehaviour
         var messageRect = (RectTransform)_newMessageObj.transform;
         messageRect.anchorMin = Vector2.zero;
         messageRect.anchorMax = Vector2.zero;
+        // Glyphs anchor to the rect's left-middle; place that origin at the padding.
+        messageRect.pivot = new Vector2(0f, 0.5f);
         messageRect.anchoredPosition = new Vector2(_sidePadding, _bottomPadding);
         var _newMessage = _newMessageObj.GetComponent<PixelCanvasTextRenderer>();
         _newMessage.Text = message;
@@ -116,26 +120,20 @@ public class Narrator : MonoBehaviour
 
     private void CheckMessageLifeSpans()
     {
-        for (int i = 0; i < _postedMessages.Count; i++)
+        // Remove backwards so adjacent expired messages are all processed this frame.
+        for (int i = _postedMessages.Count - 1; i >= 0; i--)
         {
-            if (Time.unscaledTime - _messageStartTimes[i] < _messageDurationSecs)
-            {
-                continue;
-            }
-            //fade message
-            if (_postedMessages[i].Alpha > _fadeRateAlphaPerFrame)
-            {
-                _postedMessages[i].Alpha -= _fadeRateAlphaPerFrame;
-                continue;
-            }
-            //destroy message once faded
-            else
-            {
-                var temp = _postedMessages[i];
-                _postedMessages.RemoveAt(i);
-                _messageStartTimes.RemoveAt(i);
-                Destroy(temp.transform.gameObject);
-            }
+            float fadeElapsed = Time.unscaledTime - _messageStartTimes[i] - _messageDurationSecs;
+            if (fadeElapsed < 0f) continue;
+
+            // Absolute unscaled age avoids frame-rate drift and still fades while paused.
+            var message = _postedMessages[i];
+            message.Alpha = Mathf.Clamp01(1f - fadeElapsed * _fadeRateAlphaPerSecond);
+            if (message.Alpha > 0f) continue;
+
+            _postedMessages.RemoveAt(i);
+            _messageStartTimes.RemoveAt(i);
+            Destroy(message.gameObject);
         }
     }
 

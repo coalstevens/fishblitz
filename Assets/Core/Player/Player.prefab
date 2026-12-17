@@ -29093,7 +29093,7 @@ RectTransform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 4, y: 4, z: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 4626020402585387809}
@@ -34376,11 +34376,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   _messagePrefab: {fileID: 6834897798882846490, guid: bc5d33e994e194dd591ad2487dd1e870, type: 3}
+  _narratorMessageContainer: {fileID: 3756165295087071696}
   _messageDurationSecs: 6
-  _fadeRateAlphaPerFrame: 0.005
-  _bottomPadding: 180
-  _sidePadding: 60
-  _lineSpacing: 50
+  _fadeRateAlphaPerSecond: 0.3
+  _bottomPadding: 75
+  _sidePadding: 20
+  _lineSpacing: 20
   _postMessageDelaySeconds: 4
   _postTestMessage: 0
   _testMessageIntervalSecs: 5

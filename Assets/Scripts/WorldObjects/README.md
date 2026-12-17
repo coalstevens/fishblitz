@@ -14,6 +14,7 @@ Repair Box → SawmillRepairProgress → wheel + mill access
 - Boxes currently use the first RequiredObjects entry, not multi-requirement recipes. Items beyond its required count are rejected.
 - `BoxData.CompletesSawmillRepair` replaces physical prize delivery for the repair box only. Completion updates campaign progression before its win animation finishes. After startup restoration, a stale repair box removes itself if repair is already complete; an incomplete box cannot accept another payment once globally repaired.
 - Other boxes keep their existing prize-prefab/item behavior. Repair cost/type belongs to its dedicated BoxData, not the shared Box prefab.
+- `WoodRack` sends full-rack, drying-complete and wet-only pickup feedback through Narrator, not PlayerDialogue.
 - Mill access is gated only when `_requiresSawmillRepair` is enabled (SawmillInterior). Locked clicks/deposits return false; contents are not consumed. Saved Running state cannot animate/run a locked mill. Repaired saw idle/off behavior stays separate from the always-spinning repaired exterior wheel.
 
 ## Placement and visual anchors
