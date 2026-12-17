@@ -13,15 +13,6 @@ public class WetLog : Inventory.Item, UseItemInput.IUsableOnWorldObject
             PlayerDialogue.Instance.PostMessage("this is too wet to burn");
             return true;
         }
-        if (interactableWorldObject is WoodRack _rack)
-        {
-            if (_rack.TryAddWetLog())
-            {
-                _inventory.TryRemoveActiveItem(1);
-                AudioManager.PlaySFX(AudioManager.Instance.GetComponent<AudioSource>(), _placeItemSound);
-            }
-            return true;
-        }
         return false;
     }
 }

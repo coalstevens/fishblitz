@@ -39,7 +39,7 @@ public class SceneObjectRecord
         }
 
         GameObject prefab = Resources.Load<GameObject>("WorldObjects/" + PrefabId);
-        // Directional trees were renamed without changing their persistent prefab IDs.
+        // Renamed resources retain their persistent prefab IDs.
         if (prefab == null)
         {
             string renamedPrefab = PrefabId switch
@@ -48,6 +48,7 @@ public class SceneObjectRecord
                 "W_FallenLarch" => "LarchFallen_W",
                 "E_FallenSpruce" => "SpruceFallen_E",
                 "W_FallenSpruce" => "SpruceFallen_W",
+                "WoodRack" => "WoodRackMedium",
                 _ => null
             };
             if (renamedPrefab != null)

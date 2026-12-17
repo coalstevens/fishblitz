@@ -18,15 +18,6 @@ public class DryLog : Inventory.Item, UseItemInput.IUsableOnWorldObject
             return true;
         }
 
-        if (interactableWorldObject is WoodRack _rack)
-        {
-            if (_rack.TryAddDryLog())
-            {
-                _inventory.TryRemoveActiveItem(1);
-                AudioManager.PlaySFX(AudioManager.Instance.GetComponent<AudioSource>(), _placeItemSound);
-            }
-            return true;
-        }
         return false;
     }
 }
