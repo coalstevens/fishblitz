@@ -3,11 +3,17 @@ using System.Collections;
 using DG.Tweening;
 using ReactiveUnity;
 using UnityEngine;
+using UnityEngine.Assertions;
 
 [RequireComponent(typeof(SpawnLooseItemsOnDisable))]
 public abstract class FallenTree : MonoBehaviour, InteractInput.IInteractable, Axe.IUseableWithAxe
 {
     [SerializeField] protected bool _fallsEast;
+    [Tooltip("Resting-only prefab: falling presentation lives in a separate effect. Authored Visual transforms are never reset.")]
+    [SerializeField] private bool _restingOnly;
+    private FallingTreeEffect _fallEffect;
+    private Coroutine _fallRoutine;
+    private bool _waitingForFall;
 
     [Header("Sprites")]
     [SerializeField] protected Sprite _idle;
@@ -32,11 +38,17 @@ public abstract class FallenTree : MonoBehaviour, InteractInput.IInteractable, A
 
     private void Awake()
     {
-        _animator = WorldObjectVisual.AnimatorFor(this);
+        if (!_restingOnly)
+            _animator = WorldObjectVisual.AnimatorFor(this);
         _spriteRenderer = WorldObjectVisual.RendererFor(this);
         _collider = GetComponent<Collider2D>();
         _drops = GetComponent<SpawnLooseItemsOnDisable>();
         _drops.SuppressAutomaticDrops();
+        if (_restingOnly)
+        {
+            _state.Value = FallenTreeStates.Idle;
+            _spriteRenderer.sprite = _idle;
+        }
 
     }
 
@@ -51,13 +63,43 @@ public abstract class FallenTree : MonoBehaviour, InteractInput.IInteractable, A
         StartCoroutine(WaitForFallingAnimationToEnd());
     }
 
+    // Reserve/save this grounded object immediately, but reveal it only after the effect.
+    public void RevealAfterFall(FallingTreeEffect effect)
+    {
+        Assert.IsTrue(_restingOnly);
+        Assert.IsNotNull(effect);
+        _fallEffect = effect;
+        _waitingForFall = true;
+        _spriteRenderer.enabled = false;
+        _collider.enabled = false;
+        _fallRoutine = StartCoroutine(WaitForSeparateFall());
+    }
+
+    private IEnumerator WaitForSeparateFall()
+    {
+        yield return new WaitForSeconds(_fallEffect.Duration);
+        FinishSeparateFall();
+    }
+
+    private void FinishSeparateFall()
+    {
+        if (_fallEffect != null) Destroy(_fallEffect.gameObject);
+        _fallEffect = null;
+        _fallRoutine = null;
+        _waitingForFall = false;
+        _spriteRenderer.enabled = true;
+        _collider.enabled = true;
+    }
+
     private void OnEnable()
     {
         _unsubscribeCB = _state.OnChange((curr, prev) => OnStateChange());
     }
     private void OnDisable()
     {
-        _unsubscribeCB();
+        _unsubscribeCB?.Invoke();
+        if (_fallRoutine != null) StopCoroutine(_fallRoutine);
+        if (_waitingForFall) FinishSeparateFall();
     }
 
     private void OnStateChange()
@@ -83,6 +125,11 @@ public abstract class FallenTree : MonoBehaviour, InteractInput.IInteractable, A
 
     protected void StopAnimation()
     {
+        if (_restingOnly)
+        {
+            _spriteRenderer.sprite = _idle;
+            return;
+        }
         _animator.StopPlayback();
         _animator.enabled = false;
         _collider.enabled = true;
@@ -104,6 +151,7 @@ public abstract class FallenTree : MonoBehaviour, InteractInput.IInteractable, A
 
     public void OnUseAxe()
     {
+        if (_waitingForFall) return;
         if (_hitCount < _HITS_TO_DESTROY - 1)
         {
             _hitCount++;

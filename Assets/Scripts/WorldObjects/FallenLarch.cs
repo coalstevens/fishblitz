@@ -17,7 +17,8 @@ public class FallenLarch : FallenTree, ISceneSaveable
     {
         var _extendedData = new FallenLarchSaveData()
         {
-            State = _state.Value,
+            // The separate falling effect is transient; persist a grounded tree.
+            State = FallenTreeStates.Idle,
         };
         return JsonConvert.SerializeObject(_extendedData);
     }
@@ -25,7 +26,8 @@ public class FallenLarch : FallenTree, ISceneSaveable
     public void RestoreState(string json)
     {
         var _extendedData = JsonConvert.DeserializeObject<FallenLarchSaveData>(json);
-        _state.Value = _extendedData.State;
+        // Historical in-progress falls also restore as grounded trees.
+        _state.Value = FallenTreeStates.Idle;
         if (_state.Value == FallenTreeStates.Idle)
             StopAnimation(); 
     }

@@ -35,6 +35,7 @@ Transform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: -181.94086}
 --- !u!212 &7137938536419539604
 SpriteRenderer:
+  serializedVersion: 3
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -80,17 +81,18 @@ SpriteRenderer:
   m_SortingLayerID: 2138312857
   m_SortingLayer: 4
   m_SortingOrder: 0
-  m_Sprite: {fileID: -698523840669239738, guid: 218ecf8f3968344709e111286dde80c3, type: 3}
+  m_MaskInteraction: 0
+  m_Sprite: {fileID: -9061440824275850847, guid: 7915c418df39e4fc6bb9941d98492f3f, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 0
-  m_Size: {x: 5.15625, y: 2.28125}
+  m_Size: {x: 4.96875, y: 2.25}
   m_AdaptiveModeThreshold: 0.5
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
-  m_MaskInteraction: 0
   m_SpriteSortPoint: 1
+  m_BlendShapeWeights: []
 --- !u!114 &7367359823427043910
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -119,11 +121,11 @@ GameObject:
   m_Component:
   - component: {fileID: 5723672805880987572}
   - component: {fileID: 4557808638140897363}
-  - component: {fileID: 8668301553304406754}
+  - component: {fileID: -2572708085974923370}
   - component: {fileID: 610692000655363215}
   - component: {fileID: 8900000000000000102}
   m_Layer: 18
-  m_Name: E_FallenSpruce
+  m_Name: LarchFallen_E
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -179,32 +181,10 @@ CapsuleCollider2D:
   m_UsedByEffector: 0
   m_CompositeOperation: 0
   m_CompositeOrder: 0
-  m_Offset: {x: -3.3700304, y: -1.2708808}
-  m_Size: {x: 3.2098594, y: 0.39285702}
+  m_Offset: {x: -3.1577106, y: -1.0748186}
+  m_Size: {x: 3.9135041, y: 0.49250227}
   m_Direction: 1
---- !u!95 &6938546424267943343
-Animator:
-  serializedVersion: 7
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8900000000000000100}
-  m_Enabled: 1
-  m_Avatar: {fileID: 0}
-  m_Controller: {fileID: 9100000, guid: 3eabd5980a1ae4235be04a6fe86cb6d4, type: 2}
-  m_CullingMode: 0
-  m_UpdateMode: 0
-  m_ApplyRootMotion: 0
-  m_LinearVelocityBlending: 0
-  m_StabilizeFeet: 0
-  m_AnimatePhysics: 0
-  m_WarningMessage: 
-  m_HasTransformHierarchy: 1
-  m_AllowConstantClipSamplingOptimization: 1
-  m_KeepAnimatorStateOnDisable: 0
-  m_WriteDefaultValuesOnDisable: 0
---- !u!114 &8668301553304406754
+--- !u!114 &-2572708085974923370
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -213,17 +193,18 @@ MonoBehaviour:
   m_GameObject: {fileID: 8824272052186368021}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 71170eb383e4442dd87ae3937d1f4675, type: 3}
+  m_Script: {fileID: 11500000, guid: d5216258947834c739e76c91ed45cc1b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   _fallsEast: 1
-  _idle: {fileID: -698523840669239738, guid: 218ecf8f3968344709e111286dde80c3, type: 3}
-  _falling: {fileID: 1083624060261415816, guid: 218ecf8f3968344709e111286dde80c3, type: 3}
+  _restingOnly: 1
+  _idle: {fileID: -9061440824275850847, guid: 7915c418df39e4fc6bb9941d98492f3f, type: 3}
+  _falling: {fileID: 0}
   _shakeDuration: 0.5
   _shakeStrength: 0.05
   _shakeVibrato: 10
   _shakeRandomness: 90
-  _identifier: E_FallenSpruce
+  _identifier: E_FallenLarch
 --- !u!114 &610692000655363215
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -239,11 +220,26 @@ MonoBehaviour:
   _spawnOnDisable: 1
   _itemsToSpawn:
   - ItemType: {fileID: 11400000, guid: 10b2fa3e6e9d44fa9bd2ed7a36f824d7, type: 2}
-    MinQuantity: 2
-    MaxQuantity: 5
+    MinQuantity: 3
+    MaxQuantity: 6
   _spawnArea: {fileID: 4557808638140897363}
   _speed: 3
   _drag: 3
+--- !u!114 &8900000000000000102
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8824272052186368021}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c36db67ce3ef4c4bba6035421990ed94, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _anchor: {fileID: 8900000000000000101}
+  _renderer: {fileID: 7137938536419539604}
+  _animator: {fileID: 0}
 --- !u!1 &8900000000000000100
 GameObject:
   m_ObjectHideFlags: 0
@@ -253,7 +249,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 8900000000000000101}
-  - component: {fileID: 6938546424267943343}
   m_Layer: 18
   m_Name: Visual
   m_TagString: Untagged
@@ -270,25 +265,10 @@ Transform:
   m_GameObject: {fileID: 8900000000000000100}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: -0.5, z: 0}
+  m_LocalPosition: {x: 0, y: -1.4375, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 2783626044926418189}
   m_Father: {fileID: 5723672805880987572}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &8900000000000000102
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8824272052186368021}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c36db67ce3ef4c4bba6035421990ed94, type: 3}
-  m_Name:
-  m_EditorClassIdentifier:
-  _anchor: {fileID: 8900000000000000101}
-  _renderer: {fileID: 7137938536419539604}
-  _animator: {fileID: 6938546424267943343}

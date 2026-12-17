@@ -22,6 +22,10 @@ public abstract class TreePlant : MonoBehaviour, InteractInput.IInteractable, Ax
     [SerializeField] protected GameObject _E_fallenTree;
     [SerializeField] protected GameObject _W_fallenTree;
     [SerializeField] protected GameObject _stump;
+    [Tooltip("Visual-only effect, spawned at the stump. Larch and spruce use separate effects; unassigned retains legacy same-prefab animation.")]
+    [SerializeField] private FallingTreeEffect _fallingEffect;
+    [SerializeField] private Vector3 _eastFallenOffset = new Vector3(6f, 1f, 0f);
+    [SerializeField] private Vector3 _westFallenOffset = new Vector3(-0.5f, 1f, 0f);
 
     [Header("Chop Shake Properties")]
     [SerializeField] protected float _chopShakeDuration = 0.5f;
@@ -120,7 +124,7 @@ public abstract class TreePlant : MonoBehaviour, InteractInput.IInteractable, Ax
         GameObject _treeToFall = _fallsEast ? _E_fallenTree : _W_fallenTree;
 
         // Falls a hand-picked distance to the side of the stump
-        Vector3 _fallenTreePosition = _fallsEast ? new Vector3(6f, 1f, 0f) : new Vector3(-0.5f, 1f, 0f);
+        Vector3 _fallenTreePosition = _fallsEast ? _eastFallenOffset : _westFallenOffset;
 
         // Instantiating
         GameObject _larchStump = UnityEngine.Object.Instantiate
@@ -139,12 +143,22 @@ public abstract class TreePlant : MonoBehaviour, InteractInput.IInteractable, Ax
             GameObject.FindGameObjectWithTag("Impermanent").transform
         );
 
-        _fallenTree.GetComponent<FallenTree>().PlayFallingAnimation();
+        if (_fallingEffect != null)
+        {
+            // Effect placement is stump-relative, independent of the final world-object offsets.
+            // Nest beneath the grounded owner: scene persistence only records direct container children.
+            var effect = Instantiate(_fallingEffect, transform.position, Quaternion.identity, _fallenTree.transform);
+            effect.Play(_fallsEast, _spriteRenderer.sortingLayerID, _spriteRenderer.sortingOrder + 1);
+            _fallenTree.GetComponent<FallenTree>().RevealAfterFall(effect);
+        }
+        else
+        {
+            _fallenTree.GetComponent<FallenTree>().PlayFallingAnimation();
 
-        // Want falling tree to appear infront of stump.
-        // FallingTree.cs re-enables sprite sorting after falling
-        _fallenTree.GetComponentInChildren<YDepthSorter>().enabled = false;
-        _fallenTree.GetComponentInChildren<SpriteRenderer>().sortingOrder = _spriteRenderer.sortingOrder + 1;
+            // Legacy same-prefab presentation sorts in front of the stump while falling.
+            _fallenTree.GetComponentInChildren<YDepthSorter>().enabled = false;
+            _fallenTree.GetComponentInChildren<SpriteRenderer>().sortingOrder = _spriteRenderer.sortingOrder + 1;
+        }
         Destroy(gameObject);
     }
 

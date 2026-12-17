@@ -44,6 +44,19 @@ Repair Box → SawmillRepairProgress → wheel + mill access
 - Firewood has no inventory item asset/class or conversion layer. Old inventory entries are skipped by the existing missing-item loader; no migration or inventory special cases. See [inventory persistence](../Player/Inventory/README.md).
 - **Tools → World Objects → Run Heavy Firewood Checks**: assets, record identity/save round-trip, fuel validation, receiver/source contracts, full-hand rejection and atomic drop planning. Play Mode: take multiple pieces/full hands/deplete pile; tap fuel with Firewood/wrong type in every fire state (rejection must not drop/pop); ignite Ready while carrying; stump clear/blocked/disable-mid-split; putdown/pickup/throw/wheelbarrow; save and reload both scene and player contents with no extra/lost pieces. No automatic migration of old roots/saves.
 
+## Larch and spruce falling versus resting
+
+| Owner | Responsibility |
+| --- | --- |
+| `Resources/WorldObjects/Larch.prefab` / `Spruce.prefab` / `TreePlant` | Choose direction, spawn stump and resting tree; **East/West Fallen Offset** place the final root independently of animation. |
+| `Assets/Prefabs/Effects/FallingLarch.prefab` / `FallingSpruce.prefab` / `FallingTreeEffect` | Species-specific falling sprite, shared existing E/W clips/controller. **East/West Animation Offset** align the animation origin relative to the stump; defaults preserve existing clip coordinates. No gameplay, sorting component or persistence. |
+| `Resources/WorldObjects/LarchFallen_E.prefab` / `LarchFallen_W.prefab` / `SpruceFallen_E.prefab` / `SpruceFallen_W.prefab` | Resting sprite/Visual transforms, collider, chopping and save identity. Resting Only bypasses Animator lookup and transform resets. Edit these directly in Prefab Mode; no idle-offset workaround. |
+
+- Flow: standing tree chopped → spawn stump + resting tree → hide resting renderer/disable collider while the effect plays → destroy effect and reveal resting object. The resting root/footprint never follows animation. The effect is positioned at the stump but parented beneath its grounded owner, keeping it outside the scene save's direct-child records. Owner disable cancels the coroutine/destroys the effect and restores resting visibility/collision; axe hits while waiting are ignored.
+- Both species always save grounded Idle, including mid-fall. Historical Falling state also restores grounded; no animation progress is persisted. Prefab GUIDs and legacy IDs `E_FallenLarch` / `W_FallenLarch` / `E_FallenSpruce` / `W_FallenSpruce` remain; `SceneObjectRecord` resolves those IDs to the renamed resting assets. Existing root positions are not migrated.
+- Resting art/pivots and authored Visual transforms are independent of the fall. Both effects retain their dedicated falling frames; do not delete these from the Aseprite assets. Adjust resting Visuals independently; adjust falling presentation on the effect. TreePlant's final offsets and the effect's animation offsets are intentionally separate.
+- **Tools → World Objects → Run Tree Fall Checks** (also available through the old Run Larch Fall Checks entry) checks both species' effect wiring/animation paths, visual-only contents, resting prefab configuration, grounded captures, legacy save-key resolution and preserved Visual transforms. Play-test east/west alignment, reveal timing, owner disable/destroy, chopping and mid-fall save/reload.
+
 ## Fallen-tree log drops
 
 - `FallenTree` owns final-chop drops. Its existing `SpawnLooseItemsOnDisable` supplies yield/spawn-area/scatter tuning but automatic disable drops are suppressed: scene unload, restoration and ordinary disable never create logs.

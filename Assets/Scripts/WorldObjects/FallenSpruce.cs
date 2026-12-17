@@ -17,17 +17,17 @@ public class FallenSpruce : FallenTree, ISceneSaveable
     {
         var _extendedData = new FallenSpruceSaveData()
         {
-            State = _state.Value,
+            // The separate falling effect is transient; persist a grounded tree.
+            State = FallenTreeStates.Idle,
         };
         return JsonConvert.SerializeObject(_extendedData);
     }
 
     public void RestoreState(string json)
     {
-        var _extendedData = JsonConvert.DeserializeObject<FallenSpruceSaveData>(json);
-        _state.Value = _extendedData.State;
-        if (_state.Value == FallenTreeStates.Idle)
-            StopAnimation(); 
+        // Historical in-progress falls also restore as grounded trees.
+        _state.Value = FallenTreeStates.Idle;
+        StopAnimation();
     }
 
     public void ResetState() { }
