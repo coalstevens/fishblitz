@@ -45,9 +45,10 @@ public class InteractInput : MonoBehaviour
         }
         string name = interactable is MonoBehaviour mb ? mb.gameObject.name : "";
 
-        // Player can't interact except for weighty interactables
+        // Hand-carrying permits heavy-object interactions and doors; the state gate above still blocks barrowing.
         if (_playerCarry.IsCarrying.Value && interactable is not IWeighty
-            && interactable is not IWeightyObjectReceiver && interactable is not IWeightyObjectSource)
+            && interactable is not IWeightyObjectReceiver && interactable is not IWeightyObjectSource
+            && interactable is not SceneTransition)
         {
             InteractAttempted?.Invoke("carrying_restriction");
             _logger.Info($"Can't interact with {name} while carrying.");
