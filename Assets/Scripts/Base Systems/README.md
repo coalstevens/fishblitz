@@ -13,10 +13,10 @@
 - Outside Prefabs includes `Sunlight.prefab`; its `SunLightControl` and all indoor daylight lights reference one `Assets/Core/Outside/DaylightSettings.asset`, with per-light intensity multipliers. [Daylight ownership, migration and checks](../Weather/README.md).
 - Outside Prefabs includes `Assets/Core/Outside/Clouds.prefab`: scene-local, never persistent or saved. `FitSpriteToWorldBounds` fits its sprite to the World-tagged object's Collider2D in Start, before `CloudShadowCache` bakes in LateUpdate. No authored scene copies; [cloud map](../../Shaders/Clouds/README.md).
 - `SaveScene()` → Impermanent child records + in-flight thrown-object ground snapshots + exit game time → `<scene>[_<suffix>]_savedData.json`.
-- Load → replace Impermanent children with saved objects → process elapsed game minutes.
+- sceneLoaded (or Start fallback) → restore TWN suffix → replace Impermanent children with saved objects → replay elapsed game minutes → restore other global/player owners once on final objects. Additive loads are ignored. Old children deactivate before replacements, preventing duplicate clock listeners.
 - `SceneObjectRecord` keeps legacy `E_FallenLarch` / `W_FallenLarch` / `E_FallenSpruce` / `W_FallenSpruce` save keys working via fallback to renamed `LarchFallen_E` / `LarchFallen_W` / `SpruceFallen_E` / `SpruceFallen_W` assets. Both species' fall effects are nested beneath their grounded owners, not independent Impermanent children; mid-fall saves restore grounded trees. [Tree split](../WorldObjects/README.md#larch-and-spruce-falling-versus-resting).
-- `SceneObjectRecord` also resolves legacy `WoodRack` IDs to `WoodRackMedium`. Racks now save heavy-log records and per-log timers; old count/timer payloads migrate during restore, before elapsed-scene drying. [Woodrack persistence](../WorldObjects/README.md#heavy-log-woodracks).
-- Player components → `PlayerComponents.json`; world objects implementing `ISceneSaveable` are excluded. Writes merge current owners into existing entries, retaining absent scene-local owners (Maron). A present owner's empty/null payload explicitly removes its entry (ended TWN run); absence is not a reset. `SawmillRepairProgress` on the persistent WorldState prefab uses this global save to coordinate the exterior wheel and interior mill; [repair map](../Buildings/README.md).
+- Racks/fires save their own JSON state through ordinary `SceneObjectRecord.StateJson`, including heavy-log records/timers and fire fuel. No typed record converter, external registry or save marker. Current rack IDs match resource names (`WoodRackSmall` / `WoodRackMedium`); no old rack/fire save migration. [Woodrack persistence](../WorldObjects/README.md#heavy-log-woodracks).
+- Player components + current game minute → `PlayerComponents.json`; world objects implementing `ISceneSaveable` are excluded. Clock time restores once, not on re-enable, so elapsed game time survives relaunch without counting real-world offline time. Writes merge current owners into existing entries, retaining absent scene-local owners (Maron). A present owner's empty/null payload explicitly removes its entry (ended TWN run); absence is not a reset. `SawmillRepairProgress` on the persistent WorldState prefab uses this global save to coordinate the exterior wheel and interior mill; [repair map](../Buildings/README.md).
 - `Characters/Maron` shares one global progression ID across route and Sawmill instances. Warped/Sawmill states keep the Sawmill NPC present and hide route copies, including in fresh wilderness runs. Restoration never saves midway through restoring other components; later normal saves capture the relocation.
 - Inspector deletion → Bootstrapper's **own scene**, not the active scene → discover existing filenames in persistentDataPath → dropdown (TWN preferred, then normal) → shared filename builder → delete exactly one selected file. Discovery never opens scenes. Missing files are harmless; player/global saves and other suffixes are untouched.
 
@@ -34,6 +34,32 @@
 - Deletion has no Undo and does not modify scene objects. The next scene entry without a save uses authored objects; saving loaded objects again would recreate the file.
 - `ClearTWNSaves` separately clears legacy numbered and authored `twn-<location-id>` variants for a supplied set of scene names; unsuffixed saves remain untouched. [TWN](../TheWayNorth/README.md) supplies only opening/fork/branch wilderness, not Sawmill/LoggersRest/special interiors. Both fresh-run cleanup and the explicit Sawmill → Lobby boundary use that same scope.
 - Region exit ordering belongs to `SmoothSceneManager`: save departing world under its current key → TWN `EndRun` clears wilderness and in-memory run state → save global components → load Lobby. Inactive TWN serializes no payload, while other component progress remains. Returning to Sawmill uses its stable `twn-sawmill` key even before a fresh run exists.
+
+## Scene-time catch-up
+
+- Only loaded components tick. No unloaded scene cache, background simulation,
+  startup scan of visited saves, dirty-scene flushing, save journal or saved message queue.
+- Racks subscribe to `GameClock.OnBeforeGameMinuteTick`; fires use the ordinary
+  `OnGameMinuteTick` event. Both implement the existing component `ITickable` contract.
+  Sleep/SkipTime uses the same events. Enable/disable subscribes/unsubscribes once.
+- On return, restore all objects, sync Physics2D and refresh active heat overlaps.
+  Replay elapsed minutes with racks first, then fires/other tickables: a fire's
+  final ember minute still heats its rack, but later minutes do not. No second remote ruleset.
+- Catch-up uses the restored scene's heat relationships/current ambient temperature;
+  historical weather changes while absent are not reconstructed.
+- A rack finishing its last wet log sets a local pending message. After the fade,
+  LateUpdate posts once when Narrator is available. Already-dry racks do not repeat it.
+  The pending UI flag is not a durable event log; leaving before delivery can drop it.
+- Normal scene files contain all object state; globals contain player/carry/progression
+  and clock time. Each file is atomically replaced, but the two files are not one
+  crash-atomic transaction. Quit saves the current scene and globals; during a
+  transition, only globals are saved to avoid writing under a staged destination suffix.
+- **Tools → Persistence → Run Scene Catch-Up Checks** verifies fuel/drying, exact
+  expiry ordering, loaded/replay/reload equivalence, record JSON and one return-time
+  completion using isolated fixtures. Pure `SceneCatchUpChecks.Verify()` also runs
+  against actual compiled models/replay code without Unity startup. No campaign saves touched.
+- Play-test: leave a lit fire/rack, return before/after expiry, sleep, relaunch,
+  partial versus full drying, Narrator readiness, enable cycles and fuel strip visuals.
 
 ## Scene spawning and ground cover
 
