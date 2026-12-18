@@ -41,13 +41,13 @@ namespace OysterUtils
             IsLoading = true;
             try
             {
-                var saveLoadManager = UnityEngine.Object.FindAnyObjectByType<SceneSaveLoadManager>();
+                var saveLoadManager = UnityEngine.Object.FindAnyObjectByType<SceneInitializer>();
                 if (saveLoadManager != null) saveLoadManager.SaveScene();
                 afterSourceSaved?.Invoke();
-                SceneSaveLoadManager.SavePlayerComponents();
+                SceneInitializer.SavePlayerComponents();
                 if (string.IsNullOrEmpty(loadSuffix) && TheWayNorth.Instance != null)
                     loadSuffix = TheWayNorth.Instance.GetSceneSaveSuffix(toSceneName);
-                SceneSaveLoadManager.SceneSaveSuffix = loadSuffix;
+                SceneInitializer.SceneSaveSuffix = loadSuffix;
                 var transitionObject = UnityEngine.Object.Instantiate(SceneTransitionOverlayPrefab, Vector3.zero, Quaternion.identity);
                 transitionObject.GetComponent<SceneTransitionOverlay>().LoadScene(toSceneName);
                 return true;

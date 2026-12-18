@@ -1,4 +1,3 @@
-using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
@@ -6,28 +5,26 @@ using UnityEngine.Assertions;
 using UnityEngine.SceneManagement;
 using UnityEngine.Tilemaps;
 
-// Lives on the active spawner container, not a marker that SceneSpawner disables.
+// Lives on the active spawner container, not a marker that WorldObjectSpawner disables.
 public class GroundCoverGenerator : MonoBehaviour
 {
     private readonly List<GameObject> _outputs = new();
 
-    private IEnumerator Start()
+    public void RebuildGroundCover()
     {
-        // All spawner Starts and deferred destruction of restored objects finish first.
-        yield return null;
-        Generate();
-    }
-
-    private void Generate()
-    {
-        var terrainRoot = GameObject.FindGameObjectWithTag("Tilemaps");
-        var objectsRoot = GameObject.FindGameObjectWithTag("Impermanent");
-        var occupancy = objectsRoot != null ? objectsRoot.GetComponent<WorldObjectOccupancyMap>() : null;
+        var terrainRoot = SceneInitializer.FindSceneObject(gameObject.scene, "Tilemaps");
+        var objectsRoot = SceneInitializer.FindSceneObject(gameObject.scene, "Impermanent");
+        var occupancy = objectsRoot != null ? objectsRoot.GetComponent<OccupancyMap>() : null;
         var grid = GetComponentInParent<Grid>();
         Assert.IsNotNull(terrainRoot);
         Assert.IsNotNull(occupancy);
         Assert.IsNotNull(grid);
         if (terrainRoot == null || occupancy == null || grid == null) return;
+        if (!occupancy.IsTerrainInitialized)
+            throw new System.InvalidOperationException("SceneInitializer must build terrain occupancy before ground cover.");
+        foreach (var previous in _outputs)
+            if (previous != null) { previous.SetActive(false); Destroy(previous); }
+        _outputs.Clear();
 
         // Snapshot terrain before creating outputs. Outputs never join terrain queries or saves.
         var terrain = terrainRoot.GetComponentsInChildren<Tilemap>();
@@ -36,7 +33,7 @@ public class GroundCoverGenerator : MonoBehaviour
         var edges = new Dictionary<GroundCoverProfile, Tilemap>();
         var edgeCellsByProfile = new Dictionary<GroundCoverProfile, HashSet<Vector3Int>>();
         var profileOrder = new List<GroundCoverProfile>();
-        foreach (var spawner in GetComponentsInChildren<SceneSpawner>(true))
+        foreach (var spawner in GetComponentsInChildren<WorldObjectSpawner>(true))
         {
             var markers = spawner.GetComponent<Tilemap>();
             Assert.IsNotNull(markers);
@@ -65,7 +62,7 @@ public class GroundCoverGenerator : MonoBehaviour
                     }
                 }
 
-                int seed = StableSeed(gameObject.scene.path + "|" + SceneSaveLoadManager.SceneSaveSuffix, profile.SeedOffset);
+                int seed = StableSeed(gameObject.scene.path + "|" + SceneInitializer.SceneSaveSuffix, profile.SeedOffset);
                 cellsByProfile[profile].UnionWith(CollectCells(markers, output, terrain, occupancy, profile, seed));
                 if (edges.TryGetValue(profile, out var edgeOutput))
                     edgeCellsByProfile[profile].UnionWith(
@@ -137,7 +134,7 @@ public class GroundCoverGenerator : MonoBehaviour
     }
 
     public static HashSet<Vector3Int> CollectCells(Tilemap markers, Tilemap output,
-        IReadOnlyList<Tilemap> terrain, WorldObjectOccupancyMap occupancy, GroundCoverProfile profile, int seed, bool fringe = false)
+        IReadOnlyList<Tilemap> terrain, OccupancyMap occupancy, GroundCoverProfile profile, int seed, bool fringe = false)
     {
         var cells = new HashSet<Vector3Int>();
         var validTerrain = new HashSet<TileBase>(profile.ValidTerrain);

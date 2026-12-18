@@ -87,7 +87,7 @@ public class TargetRangeSimulation : MonoBehaviour
 
     private void Awake()
     {
-        SceneSaveLoadManager.RegisterTransientScene(gameObject.scene);
+        SceneInitializer.RegisterTransientScene(gameObject.scene);
         PlayerSceneData.HasPendingSpawn = false;
         Assert.IsNotNull(_background);
         Assert.IsNotNull(_enemyPrefab);
@@ -319,7 +319,7 @@ public class TargetRangeSimulation : MonoBehaviour
             if (gridAligned)
             {
                 // Use the same authored spawn offset/grid convention as manual putdown.
-                position = SceneSpawner.CalculateWorldPosition(_background, _background.WorldToCell(position));
+                position = WorldObjectSpawner.CalculateWorldPosition(_background, _background.WorldToCell(position));
                 center = position + offset;
             }
             var footprint = new Bounds(center, size + Vector2.one * 2f);
@@ -449,5 +449,5 @@ public class TargetRangeSimulation : MonoBehaviour
         if (_walls != null) Destroy(_walls.gameObject);
     }
 
-    private void OnDestroy() => SceneSaveLoadManager.UnregisterTransientScene(gameObject.scene);
+    private void OnDestroy() => SceneInitializer.UnregisterTransientScene(gameObject.scene);
 }

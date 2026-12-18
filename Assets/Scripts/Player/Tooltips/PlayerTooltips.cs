@@ -38,7 +38,7 @@ public class PlayerTooltips : MonoBehaviour, ISaveable
         if (tooltips == null || !tooltips._resetTooltipSaveOnPlay)
             return;
 
-        SceneSaveLoadManager.ClearPlayerComponentSave(tooltips.SaveableId);
+        SceneInitializer.ClearPlayerComponentSave(tooltips.SaveableId);
         tooltips.ResetAllTooltips();
     }
 #endif

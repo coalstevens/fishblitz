@@ -17,7 +17,7 @@ public class FallenTreeLogBounce : MonoBehaviour
         Assert.IsNotNull(area);
         var container = GameObject.FindGameObjectWithTag("Impermanent");
         Assert.IsNotNull(container);
-        var occupancy = container.GetComponent<WorldObjectOccupancyMap>();
+        var occupancy = container.GetComponent<OccupancyMap>();
         var tilemap = container.GetComponent<Tilemap>();
         Assert.IsNotNull(occupancy);
         Assert.IsNotNull(tilemap);
@@ -53,7 +53,7 @@ public class FallenTreeLogBounce : MonoBehaviour
                     return false;
                 }
                 Reserve(cell, footprint, reserved);
-                plans.Add((prefab, origin, SceneSpawner.CalculateWorldPosition(tilemap, cell)));
+                plans.Add((prefab, origin, WorldObjectSpawner.CalculateWorldPosition(tilemap, cell)));
             }
         }
 
@@ -67,7 +67,7 @@ public class FallenTreeLogBounce : MonoBehaviour
     }
 
     private static bool TryFindCell(Vector3Int origin, OccupyWorldObjectSpace footprint,
-        WorldObjectOccupancyMap occupancy, HashSet<Vector3Int> reserved, out Vector3Int result)
+        OccupancyMap occupancy, HashSet<Vector3Int> reserved, out Vector3Int result)
     {
         for (int ring = 0; ring <= SearchRadius; ring++)
             for (int x = -ring; x <= ring; x++)

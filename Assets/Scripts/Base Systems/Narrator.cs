@@ -71,7 +71,7 @@ public class Narrator : MonoBehaviour
 
     private void Start()
     {
-        if (SceneSaveLoadManager.IsFirstVisit)
+        if (SceneInitializer.IsCurrentSceneTransient || !SceneInitializer.HasSceneSave)
             PrintFirstVisitToSceneMessage(SceneManager.GetActiveScene().name);
     }
 

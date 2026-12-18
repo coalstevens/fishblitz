@@ -49,7 +49,7 @@ public class BootstrapperEditor : Editor
         {
             if (suffixes.Length > 0)
             {
-                var names = suffixes.Select(s => SceneSaveLoadManager.GetSceneSaveFileName(scene.name, s)).ToArray();
+                var names = suffixes.Select(s => SceneInitializer.GetSceneSaveFileName(scene.name, s)).ToArray();
                 selected = EditorGUILayout.Popup("Existing Save", selected, names);
                 _selectedSuffix = suffixes[selected];
                 EditorGUILayout.SelectableLabel(Path.Combine(Application.persistentDataPath, names[selected]),
@@ -64,14 +64,14 @@ public class BootstrapperEditor : Editor
             if (GUILayout.Button("Delete Selected Scene Save"))
             {
                 string suffix = suffixes[selected];
-                string fileName = SceneSaveLoadManager.GetSceneSaveFileName(scene.name, suffix);
+                string fileName = SceneInitializer.GetSceneSaveFileName(scene.name, suffix);
                 if (EditorUtility.DisplayDialog("Delete Scene Save?",
                     $"Delete this world-object save for scene '{scene.name}'?\n\n{Path.Combine(Application.persistentDataPath, fileName)}\n\nThis cannot be undone. Other scene variants and player/global progress (including sawmill repair) are unaffected.",
                     "Delete", "Cancel"))
                 {
                     try
                     {
-                        bool deleted = SceneSaveLoadManager.DeleteSceneSave(scene.name, suffix);
+                        bool deleted = SceneInitializer.DeleteSceneSave(scene.name, suffix);
                         Debug.Log(deleted ? $"Deleted scene save: {fileName}" : $"No scene save found: {fileName}", bootstrapper);
                         _selectedSuffix = null;
                         Repaint();
@@ -95,7 +95,7 @@ public class BootstrapperEditor : Editor
     internal static string[] FindSaveSuffixes(string directory, string sceneName)
     {
         if (!Directory.Exists(directory)) return Array.Empty<string>();
-        string normal = SceneSaveLoadManager.GetSceneSaveFileName(sceneName);
+        string normal = SceneInitializer.GetSceneSaveFileName(sceneName);
         string prefix = sceneName + "_";
         const string ending = "_savedData.json";
         return Directory.EnumerateFiles(directory, "*_savedData.json", SearchOption.TopDirectoryOnly)

@@ -71,7 +71,7 @@ public static class CarriedThrowChecks
             var ground = new GameObject("Landing occupancy");
             ground.transform.SetParent(gridRoot.transform);
             ground.AddComponent<Tilemap>();
-            var occupancy = ground.AddComponent<WorldObjectOccupancyMap>();
+            var occupancy = ground.AddComponent<OccupancyMap>();
             var world = new GameObject("Restored objects");
             world.SetActive(false);
             var projectile = UnityEngine.Object.Instantiate(projectilePrefab, root.transform);

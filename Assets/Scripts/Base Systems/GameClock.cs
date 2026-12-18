@@ -88,7 +88,7 @@ public class GameClock : MonoBehaviour
         _initialized = true;
         _gameMinuteInRealSeconds = _gameDayInRealMinutes * 60 / 1440;
         InitializeClock();
-        if (!SceneSaveLoadManager.IsCurrentSceneTransient && SceneSaveLoadManager.RestoreGameMinute() is int minute)
+        if (!SceneInitializer.IsCurrentSceneTransient && SceneInitializer.RestoreGameMinute() is int minute)
             RestoreGameMinute(minute);
     }
 

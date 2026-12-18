@@ -10,7 +10,9 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 15daac7aeaa6c4ca1849bc284bc60881, type: 3}
-  m_Name: TilemapQuery
-  m_EditorClassIdentifier: Assembly-CSharp::TilemapQuery
+  m_Name: TerrainOccupancyQuery
+  m_EditorClassIdentifier: Assembly-CSharp::TerrainOccupancyQuery
   OccupiableTileSets:
   - {fileID: 11400000, guid: 44dde15c1687746f28bf9e9c900b8460, type: 2}
+  InteriorOnlyOccupiableTiles:
+  - {fileID: 11400000, guid: 002ff40f1e4ce4149b002decda313611, type: 2}

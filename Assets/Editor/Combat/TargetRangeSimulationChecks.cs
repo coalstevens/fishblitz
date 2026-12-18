@@ -110,7 +110,7 @@ public static class TargetRangeSimulationChecks
                 "Simulation must scatter real, pickup-able Dry Logs with their authored footprint/occupancy.");
             Require(movement.GetComponent<PlayerCarry>() != null, "Player must support carrying logs.");
             foreach (GameObject root in source.GetRootGameObjects())
-                foreach (SceneSpawner spawner in root.GetComponentsInChildren<SceneSpawner>(true))
+                foreach (WorldObjectSpawner spawner in root.GetComponentsInChildren<WorldObjectSpawner>(true))
                     Require(!spawner.enabled, "Normal world spawners must be disabled in TargetRange.");
             var levels = (TargetRangeSimulation.Level[])Get(simulation, "_levels");
             Require(levels.Length == 5, "Expected five levels.");
@@ -220,7 +220,7 @@ public static class TargetRangeSimulationChecks
                         if (isEnemy) Require(instance.transform.position.x > arena.center.x, "Enemy must spawn on right.");
                         if (isLog)
                         {
-                            Vector3 expected = SceneSpawner.CalculateWorldPosition(background,
+                            Vector3 expected = WorldObjectSpawner.CalculateWorldPosition(background,
                                 background.WorldToCell(instance.transform.position));
                             Require(Vector3.Distance(instance.transform.position, expected) < 0.001f,
                                 "Logs must use the same cell-centred placement as putdown.");

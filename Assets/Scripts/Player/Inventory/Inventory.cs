@@ -306,7 +306,7 @@ public class Inventory : ScriptableObject
 
     private void SaveInventory()
     {
-        if (_temporaryLoadout || SceneSaveLoadManager.IsCurrentSceneTransient) return;
+        if (_temporaryLoadout || SceneInitializer.IsCurrentSceneTransient) return;
         InventorySaveData saveData = new InventorySaveData();
         saveData.items = new List<SlotSaveData>();
 

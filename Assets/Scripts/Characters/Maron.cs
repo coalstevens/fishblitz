@@ -104,7 +104,7 @@ public class Maron : MonoBehaviour, InteractInput.IInteractable, ISaveable
     private void WarpPlayer()
     {
         _state = MaronStates.Warped;
-        SceneSaveLoadManager.SavePlayerComponents();
+        SceneInitializer.SavePlayerComponents();
 
         TheWayNorth twn = TheWayNorth.Instance;
         if (_useTwnWarp && twn != null && twn.IsActive)

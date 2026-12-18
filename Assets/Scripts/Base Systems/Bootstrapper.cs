@@ -23,7 +23,7 @@ public class Bootstrapper : MonoBehaviour
         if (_standaloneScene)
         {
             _standaloneSceneHandle = gameObject.scene.handle.GetRawData();
-            SceneSaveLoadManager.RegisterTransientScene(gameObject.scene);
+            SceneInitializer.RegisterTransientScene(gameObject.scene);
             PlayerSceneData.HasPendingSpawn = false;
         }
         InstantiatePrefabs(_config.PersistentPrefabs, persistent: true);

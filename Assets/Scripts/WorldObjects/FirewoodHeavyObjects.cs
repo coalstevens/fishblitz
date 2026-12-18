@@ -35,7 +35,7 @@ public static class FirewoodHeavyObjects
         var container = GameObject.FindGameObjectWithTag("Impermanent");
         Assert.IsNotNull(container);
         var map = container.GetComponent<Tilemap>();
-        var occupancy = container.GetComponent<WorldObjectOccupancyMap>();
+        var occupancy = container.GetComponent<OccupancyMap>();
         Assert.IsNotNull(map);
         Assert.IsNotNull(occupancy);
         var prefab = Resources.Load<GameObject>("WorldObjects/" + PrefabId);
@@ -55,7 +55,7 @@ public static class FirewoodHeavyObjects
     }
 
     // Public for editor checks; does not spawn, reserve tiles, or consume Unity's random state.
-    public static bool TryPlan(Tilemap map, WorldObjectOccupancyMap occupancy, GameObject prefab,
+    public static bool TryPlan(Tilemap map, OccupancyMap occupancy, GameObject prefab,
         IReadOnlyList<Vector3> origins, out List<Vector3> positions, int searchRadius = 8)
     {
         positions = new List<Vector3>();
@@ -76,7 +76,7 @@ public static class FirewoodHeavyObjects
         return true;
     }
 
-    private static bool TryFindPosition(Tilemap map, WorldObjectOccupancyMap occupancy,
+    private static bool TryFindPosition(Tilemap map, OccupancyMap occupancy,
         OccupyWorldObjectSpace footprint, HashSet<Vector3Int> reserved, Vector3Int origin, int radius,
         out Vector3 position, out Vector3Int anchorCell)
     {
@@ -85,7 +85,7 @@ public static class FirewoodHeavyObjects
                 for (int y = -ring; y <= ring; y++)
                 {
                     if (Mathf.Max(Mathf.Abs(x), Mathf.Abs(y)) != ring) continue;
-                    position = SceneSpawner.CalculateWorldPosition(map, origin + new Vector3Int(x, y, 0));
+                    position = WorldObjectSpawner.CalculateWorldPosition(map, origin + new Vector3Int(x, y, 0));
                     anchorCell = map.WorldToCell(position);
                     bool free = true;
                     foreach (var cell in Cells(anchorCell, footprint))

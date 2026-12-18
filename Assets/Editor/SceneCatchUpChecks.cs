@@ -35,7 +35,7 @@ public static class SceneCatchUpChecks
         public Fire Fire;
         public void OnGameMinuteTick() => State.AdvanceMinute(Fire.Temperature);
     }
-    private static readonly MethodInfo Replay = typeof(SceneSaveLoadManager).GetMethod("ReplayMinutes", BindingFlags.NonPublic | BindingFlags.Static);
+    private static readonly MethodInfo Replay = typeof(SceneInitializer).GetMethod("ReplayMinutes", BindingFlags.NonPublic | BindingFlags.Static);
     private static void Advance(GameClock.ITickable rack, GameClock.ITickable fire, int minutes) =>
         Replay.Invoke(null, new object[] { new[] { rack }, new[] { fire }, minutes });
 
@@ -88,7 +88,7 @@ public static class SceneCatchUpChecks
         var restored = JsonConvert.DeserializeObject<SceneObjectRecord>(json, settings);
         Check(restored.StateJson == record.StateJson && restored.PersistentID == "rack" && restored.Position.x == -2, "Ordinary scene record round-trip failed.");
         Check(typeof(SceneObjectRecord).GetField("ObjectState") == null, "Parallel typed-state save path remains.");
-        var global = typeof(SceneSaveLoadManager).GetNestedType("PlayerComponentsSaveData", BindingFlags.NonPublic);
+        var global = typeof(SceneInitializer).GetNestedType("PlayerComponentsSaveData", BindingFlags.NonPublic);
         Check(global.GetField("SceneWrites") == null && global.GetField("PersistentStates") == null && global.GetField("GameMinute") != null,
             "Global object-state store remains, or clock time will be lost.");
     }

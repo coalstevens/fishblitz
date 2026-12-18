@@ -13,7 +13,7 @@ Place's existing trigger is visual/nonblocking setup only. Collider overlap does
 
 ## Lifecycle and persistence
 
-1. `Awake`: start wall-clock timing; register the scene as transient with `SceneSaveLoadManager`; discard pending cross-scene spawn. No normal scene or player-component save reads/writes (including editor tooltip reset writes) occur while this scene is active.
+1. `Awake`: start wall-clock timing; register the scene as transient with `SceneInitializer`; discard pending cross-scene spawn. No normal scene or player-component save reads/writes (including editor tooltip reset writes) occur while this scene is active.
 2. `Start`: after bootstrap-created player Awake/OnEnable, capture pre-run tooltip/carry state and enabled/input state. Move to the configured start, clear carry, reset player state and all tooltip lessons, give the original log a persistent ID if needed, and subscribe to gameplay/tooltip events.
 3. Track the displayed statistics in memory. The experiment does not change tooltip trigger conditions.
 4. `PlayerCarry.ItemPlaced`: count placement; complete only if the persistent ID matches the assigned log **and** the exact destination cell equals `Grid.WorldToCell(Place.position)`. Pickup destroys the log and putdown recreates it; do not compare Unity object references. Other placements do not complete the goal; there is no incorrect-placement metric.

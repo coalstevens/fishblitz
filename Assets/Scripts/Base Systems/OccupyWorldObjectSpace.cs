@@ -7,7 +7,7 @@ public class OccupyWorldObjectSpace : MonoBehaviour
     public int extraTilesToRight = 0;
     public int extraTilesAbove = 0;
     public int extraTilesBelow = 0;
-    private WorldObjectOccupancyMap _occupancyMap;
+    private OccupancyMap _occupancyMap;
     private Action _removeOccupancy;
 
 #if UNITY_EDITOR
@@ -17,7 +17,7 @@ public class OccupyWorldObjectSpace : MonoBehaviour
 
     private void OnEnable()
     {
-        _occupancyMap = GameObject.FindGameObjectWithTag("Impermanent")?.GetComponent<WorldObjectOccupancyMap>();
+        _occupancyMap = GameObject.FindGameObjectWithTag("Impermanent")?.GetComponent<OccupancyMap>();
         if (_occupancyMap == null)
         {
             Debug.LogError("There is no occupancy map in this scene", this);
@@ -75,7 +75,7 @@ public class OccupyWorldObjectSpace : MonoBehaviour
             {
                 var container = GameObject.FindGameObjectWithTag("Impermanent");
                 if (container == null || container.scene != gameObject.scene ||
-                    !container.TryGetComponent<WorldObjectOccupancyMap>(out var map))
+                    !container.TryGetComponent<OccupancyMap>(out var map))
                     return;
 
                 tilemap = map.GetComponent<UnityEngine.Tilemaps.Tilemap>();

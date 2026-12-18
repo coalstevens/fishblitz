@@ -109,7 +109,7 @@ public static class SceneConnectionChecks
         foreach (string scene in new[] { "Sawmill", "SawmillInterior", "LoggersRest", "Lobby" })
             Require(!actual.Contains(scene), $"Special scene '{scene}' must retain its state.");
 
-        string suffix = SceneSaveLoadManager.SceneSaveSuffix;
+        string suffix = SceneInitializer.SceneSaveSuffix;
         var preview = EditorSceneManager.NewPreviewScene();
         var holder = new GameObject("Isolated TWN reset check");
         SceneManager.MoveGameObjectToScene(holder, preview);
@@ -139,7 +139,7 @@ public static class SceneConnectionChecks
         finally
         {
             EditorSceneManager.ClosePreviewScene(preview);
-            SceneSaveLoadManager.SceneSaveSuffix = suffix;
+            SceneInitializer.SceneSaveSuffix = suffix;
         }
     }
 

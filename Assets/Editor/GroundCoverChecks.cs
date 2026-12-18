@@ -33,7 +33,7 @@ public static class GroundCoverChecks
             profile.SpacingPixels = 32;
             GroundCoverGenerator.ConfigureOutput(outputGrid, output, profile, Vector3.zero);
             var occupancyTiles = Map(root, "Occupancy");
-            var occupancy = occupancyTiles.gameObject.AddComponent<WorldObjectOccupancyMap>();
+            var occupancy = occupancyTiles.gameObject.AddComponent<OccupancyMap>();
             for (int x = 10; x <= 13; x++) markers.SetTile(new Vector3Int(x, 0, 0), marker);
             for (int x = 0; x <= 3; x++) terrain.SetTile(new Vector3Int(x, 0, 0), grass);
             overlay.SetTile(new Vector3Int(11, 0, 0), blocker);
@@ -128,7 +128,7 @@ public static class GroundCoverChecks
             CheckFringe(lobbyProfile);
             CheckLayerExclusion(root, grass);
             var shortProfile = AssetDatabase.LoadAssetAtPath<GroundCoverProfile>("Assets/SpawnPresets/LobbyShortGrass.asset");
-            var shortTile = AssetDatabase.LoadAssetAtPath<RuleTile>("Assets/Art/World/Tilemaps/Grass/Short Grass.asset");
+            var shortTile = AssetDatabase.LoadAssetAtPath<RuleTile>("Assets/Art/World/Tilemaps/Grass/Tiles/Short Grass.asset");
             Check(shortProfile != null && shortProfile.Tile == shortTile && shortProfile.Priority > lobbyProfile.Priority,
                 "Short filler must run after the existing grass profile.");
             Check(shortProfile.GroundFootprintSize == lobbyProfile.GroundFootprintSize,
@@ -156,7 +156,7 @@ public static class GroundCoverChecks
         gridRoot.transform.localPosition = new Vector3(-2f, 3f, 0f);
         gridRoot.transform.localScale = new Vector3(2f, 0.5f, 1f);
         var tiles = Map(gridRoot, "Footprint occupancy");
-        var occupancy = tiles.gameObject.AddComponent<WorldObjectOccupancyMap>();
+        var occupancy = tiles.gameObject.AddComponent<OccupancyMap>();
         tiles.SetTile(new Vector3Int(-1, 0, 0), marker); // World [-4,-2) x [3,3.5).
         Check(!occupancy.CheckOccupied(new Vector2(-1.875f, 3.125f)), "Point fixture should be unoccupied.");
         Check(occupancy.CheckOccupied(new Rect(-2.125f, 3f, 0.5f, 0.25f)),
@@ -225,15 +225,15 @@ public static class GroundCoverChecks
 
     private static void CheckHeightRules(GameObject root, GroundCoverProfile profile)
     {
-        var tile = AssetDatabase.LoadAssetAtPath<RuleTile>("Assets/Art/World/Tilemaps/Grass/Generated Grass.asset");
-        var original = AssetDatabase.LoadAssetAtPath<RuleTile>("Assets/Art/World/Tilemaps/Grass/Long Grass.asset");
+        var tile = AssetDatabase.LoadAssetAtPath<RuleTile>("Assets/Art/World/Tilemaps/Grass/Tiles/Generated Grass.asset");
+        var original = AssetDatabase.LoadAssetAtPath<RuleTile>("Assets/Art/World/Tilemaps/Grass/Tiles/Long Grass.asset");
         Check(tile != null && profile.Tile == tile && tile != original, "Generated grass must use its own RuleTile.");
         var small = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/World/Tilemaps/Grass/Small Grass.prefab");
         var medium = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/World/Tilemaps/Grass/Medium Grass.prefab");
         var tall = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/World/Tilemaps/Grass/Tall Grass.prefab");
         Check(small != null && medium != null && tall != null, "Grass prefab references are incomplete.");
         var map = Map(root, "Height rules");
-        var shortTile = AssetDatabase.LoadAssetAtPath<RuleTile>("Assets/Art/World/Tilemaps/Grass/Short Grass.asset");
+        var shortTile = AssetDatabase.LoadAssetAtPath<RuleTile>("Assets/Art/World/Tilemaps/Grass/Tiles/Short Grass.asset");
         Check(shortTile != null, "Short-only RuleTile missing.");
         var shortMap = Map(root, "Short-only height rules");
         var offsets = new[]

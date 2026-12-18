@@ -34,7 +34,7 @@ public class PlayerCursor : MonoBehaviour
 
     private Grid _grid;
     private PlayerMovement _playerMovement;
-    private WorldObjectOccupancyMap _worldObjectOccupancyMap;
+    private OccupancyMap _worldObjectOccupancyMap;
     private readonly List<Candidate> _candidates = new();
     private readonly HashSet<Object> _seen = new();
     private Collider2D _resolveCollider;
@@ -75,8 +75,8 @@ public class PlayerCursor : MonoBehaviour
         _grid = FindAnyObjectByType<Grid>();
         Assert.IsNotNull(_grid, "Grid not found in scene.");
 
-        _worldObjectOccupancyMap = FindAnyObjectByType<WorldObjectOccupancyMap>();
-        Assert.IsNotNull(_worldObjectOccupancyMap, "WorldObjectOccupancyMap not found in scene.");
+        _worldObjectOccupancyMap = FindAnyObjectByType<OccupancyMap>();
+        Assert.IsNotNull(_worldObjectOccupancyMap, "OccupancyMap not found in scene.");
 
         SceneManager.sceneLoaded += OnSceneLoaded;
     }
@@ -89,7 +89,7 @@ public class PlayerCursor : MonoBehaviour
     private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
         _grid = FindAnyObjectByType<Grid>();
-        _worldObjectOccupancyMap = FindAnyObjectByType<WorldObjectOccupancyMap>();
+        _worldObjectOccupancyMap = FindAnyObjectByType<OccupancyMap>();
     }
 
     public T FindTarget<T>() where T : class

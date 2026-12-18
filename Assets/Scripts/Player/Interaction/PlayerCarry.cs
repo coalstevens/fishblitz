@@ -163,7 +163,7 @@ public class PlayerCarry : MonoBehaviour, ISaveable
 
     private void InstantiateWeightyObject(StoredWeightyObject carriedObject, Vector3Int spawnPosition)
     {
-        Vector3 _worldPos = SceneSpawner.CalculateWorldPosition(_grid, spawnPosition);
+        Vector3 _worldPos = WorldObjectSpawner.CalculateWorldPosition(_grid, spawnPosition);
         carriedObject.Record.Position = _worldPos;
 
         IWeighty _spawnedObject = carriedObject.Record.Instantiate(_impermanent.transform).GetComponent<IWeighty>();

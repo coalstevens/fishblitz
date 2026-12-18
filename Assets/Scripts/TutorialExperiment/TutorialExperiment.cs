@@ -70,7 +70,7 @@ public class TutorialExperiment : MonoBehaviour
         _report = new Report();
         _results = GetComponent<TutorialExperimentResults>();
         Assert.IsNotNull(_log, "Assign the experiment's scene log on Place.");
-        SceneSaveLoadManager.RegisterTransientScene(_scene);
+        SceneInitializer.RegisterTransientScene(_scene);
         // Scene-authored spawn, not a pending transition from another scene.
         PlayerSceneData.HasPendingSpawn = false;
     }
@@ -294,5 +294,5 @@ public class TutorialExperiment : MonoBehaviour
         }
     }
 
-    private void OnDestroy() => SceneSaveLoadManager.UnregisterTransientScene(_scene);
+    private void OnDestroy() => SceneInitializer.UnregisterTransientScene(_scene);
 }

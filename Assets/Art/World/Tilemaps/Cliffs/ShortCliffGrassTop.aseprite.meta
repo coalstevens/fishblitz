@@ -36,7 +36,7 @@ ScriptedImporter:
     spriteMeshType: 1
     alignment: 0
     spritePivot: {x: 0.5, y: 0.5}
-    spritePixelsToUnits: 100
+    spritePixelsToUnits: 32
     spriteBorder: {x: 0, y: 0, z: 0, w: 0}
     spriteGenerateFallbackPhysicsShape: 0
     generateCubemap: 6
@@ -74,13 +74,13 @@ ScriptedImporter:
     textureFormatSet: 0
     applyGammaDecoding: 0
   previousAsepriteImporterSettings:
-    fileImportMode: 1
+    fileImportMode: 0
     importHiddenLayers: 0
     layerImportMode: 1
     defaultPivotSpace: 0
     defaultPivotAlignment: 7
     customPivotPosition: {x: 0.5, y: 0.5}
-    mosaicPadding: 4
+    mosaicPadding: 16
     spritePadding: 0
     generateModelPrefab: 1
     generateAnimationClips: 1
@@ -89,13 +89,13 @@ ScriptedImporter:
     generateIndividualEvents: 1
     generateSpriteAtlas: 1
   asepriteImporterSettings:
-    fileImportMode: 1
+    fileImportMode: 0
     importHiddenLayers: 0
     layerImportMode: 1
     defaultPivotSpace: 0
     defaultPivotAlignment: 7
     customPivotPosition: {x: 0.5, y: 0.5}
-    mosaicPadding: 4
+    mosaicPadding: 16
     spritePadding: 0
     generateModelPrefab: 1
     generateAnimationClips: 1
@@ -103,7 +103,7 @@ ScriptedImporter:
     addShadowCasters: 0
     generateIndividualEvents: 1
     generateSpriteAtlas: 1
-  platformSettingsDirtyTick: 0
+  platformSettingsDirtyTick: 639331874704955170
   singleSpriteImportData:
   - name: 
     originalName: 
@@ -135,8 +135,8 @@ ScriptedImporter:
     customData: 
     rect:
       serializedVersion: 2
-      x: 4
-      y: 4
+      x: 16
+      y: 16
       width: 114
       height: 96
     spriteID: 100949e2ec4d642dbad2448292381856
@@ -147,8 +147,522 @@ ScriptedImporter:
     indices: 
     edges: []
     tessellationDetail: 0
-    uvTransform: {x: 4, y: 4}
-  spriteSheetImportData: []
+    uvTransform: {x: 16, y: 16}
+  spriteSheetImportData:
+  - name: ShortCliffGrassTop_2
+    originalName: 
+    pivot: {x: 0.5, y: 0.5}
+    alignment: 0
+    border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
+    rect:
+      serializedVersion: 2
+      x: 80
+      y: 144
+      width: 32
+      height: 32
+    spriteID: 9131ebf43557745289097275c624d339
+    spriteBone: []
+    spriteOutline: []
+    vertices: []
+    spritePhysicsOutline:
+    - outline:
+      - {x: 6.0019608, y: -15.5}
+      - {x: 15.5, y: -15.996094}
+      - {x: 15.996094, y: -7.5}
+    indices: 
+    edges: []
+    tessellationDetail: 0
+    uvTransform: {x: 0, y: 0}
+  - name: ShortCliffGrassTop_3
+    originalName: 
+    pivot: {x: 0.5, y: 0.5}
+    alignment: 0
+    border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
+    rect:
+      serializedVersion: 2
+      x: 112
+      y: 144
+      width: 32
+      height: 32
+    spriteID: e380abd257c9f46ed84c47d78848e78a
+    spriteBone: []
+    spriteOutline: []
+    vertices: []
+    spritePhysicsOutline:
+    - outline:
+      - {x: -15.996094, y: -15.5}
+      - {x: 15.5, y: -15.996094}
+      - {x: 15.996094, y: -8.5}
+      - {x: -15.5, y: -7.0019608}
+    indices: 
+    edges: []
+    tessellationDetail: 0
+    uvTransform: {x: 0, y: 0}
+  - name: ShortCliffGrassTop_4
+    originalName: 
+    pivot: {x: 0.5, y: 0.5}
+    alignment: 0
+    border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
+    rect:
+      serializedVersion: 2
+      x: 144
+      y: 144
+      width: 32
+      height: 32
+    spriteID: 2858c2bfd68154030b6143395a103997
+    spriteBone: []
+    spriteOutline: []
+    vertices: []
+    spritePhysicsOutline:
+    - outline:
+      - {x: -15.996094, y: -15.5}
+      - {x: -8.001961, y: -15.5}
+      - {x: -15.5, y: -8.001961}
+    indices: 
+    edges: []
+    tessellationDetail: 0
+    uvTransform: {x: 0, y: 0}
+  - name: ShortCliffGrassTop_5
+    originalName: 
+    pivot: {x: 0.5, y: 0.5}
+    alignment: 0
+    border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
+    rect:
+      serializedVersion: 2
+      x: 48
+      y: 112
+      width: 32
+      height: 32
+    spriteID: 391e09895ba024664a1ea9e2f365c800
+    spriteBone: []
+    spriteOutline: []
+    vertices: []
+    spritePhysicsOutline:
+    - outline:
+      - {x: 9.001961, y: -15.5}
+      - {x: 15.5, y: -15.996094}
+      - {x: 15.996094, y: -11.5}
+    indices: 
+    edges: []
+    tessellationDetail: 0
+    uvTransform: {x: 0, y: 0}
+  - name: ShortCliffGrassTop_6
+    originalName: 
+    pivot: {x: 0.5, y: 0.5}
+    alignment: 0
+    border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
+    rect:
+      serializedVersion: 2
+      x: 80
+      y: 112
+      width: 32
+      height: 32
+    spriteID: fa1e16f45b0bb49bfa94ae58edd7905f
+    spriteBone: []
+    spriteOutline: []
+    vertices: []
+    spritePhysicsOutline:
+    - outline:
+      - {x: -15.996094, y: -15.5}
+      - {x: 2, y: 2}
+      - {x: 15.996094, y: 15.5}
+      - {x: 5.5, y: 15.996094}
+      - {x: 5.0019608, y: 11.5}
+      - {x: 1.5, y: 7.9980392}
+      - {x: -11.998039, y: -1.5}
+    indices: 
+    edges: []
+    tessellationDetail: 0
+    uvTransform: {x: 0, y: 0}
+  - name: ShortCliffGrassTop_8
+    originalName: 
+    pivot: {x: 0.5, y: 0.5}
+    alignment: 0
+    border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
+    rect:
+      serializedVersion: 2
+      x: 144
+      y: 112
+      width: 32
+      height: 32
+    spriteID: 4cd9cce23723b4564a279eec81c7d6bb
+    spriteBone: []
+    spriteOutline: []
+    vertices: []
+    spritePhysicsOutline:
+    - outline:
+      - {x: -5, y: -1}
+      - {x: 15.996094, y: -15.5}
+      - {x: 9.998039, y: -1.5}
+      - {x: -5.5, y: 8.998039}
+      - {x: -7.5, y: 15.996094}
+      - {x: -15.996094, y: 15.5}
+    indices: 
+    edges: []
+    tessellationDetail: 0
+    uvTransform: {x: 0, y: 0}
+  - name: ShortCliffGrassTop_9
+    originalName: 
+    pivot: {x: 0.5, y: 0.5}
+    alignment: 0
+    border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
+    rect:
+      serializedVersion: 2
+      x: 176
+      y: 112
+      width: 32
+      height: 32
+    spriteID: ef65a70145c2943d582d545cd653902f
+    spriteBone: []
+    spriteOutline: []
+    vertices: []
+    spritePhysicsOutline:
+    - outline:
+      - {x: -15.996094, y: -15.5}
+      - {x: -11.001961, y: -15.5}
+      - {x: -15.5, y: -12.001961}
+    indices: 
+    edges: []
+    tessellationDetail: 0
+    uvTransform: {x: 0, y: 0}
+  - name: ShortCliffGrassTop_10
+    originalName: 
+    pivot: {x: 0.5, y: 0.5}
+    alignment: 0
+    border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
+    rect:
+      serializedVersion: 2
+      x: 48
+      y: 80
+      width: 32
+      height: 32
+    spriteID: 8bb53c91b37c140ce991ce391a2c9db2
+    spriteBone: []
+    spriteOutline: []
+    vertices: []
+    spritePhysicsOutline:
+    - outline:
+      - {x: 8.001961, y: -15.5}
+      - {x: 15.996094, y: -15.5}
+      - {x: 15.5, y: 15.996094}
+      - {x: 8.5, y: 15.996094}
+      - {x: 7.0019608, y: 11.5}
+      - {x: 6.0019608, y: -2.5}
+    indices: 
+    edges: []
+    tessellationDetail: 0
+    uvTransform: {x: 0, y: 0}
+  - name: ShortCliffGrassTop_11
+    originalName: 
+    pivot: {x: 0.5, y: 0.5}
+    alignment: 0
+    border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
+    rect:
+      serializedVersion: 2
+      x: 80
+      y: 80
+      width: 32
+      height: 32
+    spriteID: 1feb14cfb88314b85b8b7582d56b6426
+    spriteBone: []
+    spriteOutline: []
+    vertices: []
+    spritePhysicsOutline:
+    - outline:
+      - {x: -15.996094, y: -15.5}
+      - {x: 6.3246746, y: -15.5}
+      - {x: 7.3246746, y: -11.5}
+      - {x: 15.996094, y: -4.5}
+      - {x: 15.996094, y: 15.5}
+      - {x: -1, y: 0}
+    indices: 
+    edges: []
+    tessellationDetail: 0
+    uvTransform: {x: 0, y: 0}
+  - name: ShortCliffGrassTop_12
+    originalName: 
+    pivot: {x: 0.5, y: 0.5}
+    alignment: 0
+    border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
+    rect:
+      serializedVersion: 2
+      x: 112
+      y: 80
+      width: 32
+      height: 32
+    spriteID: 52dbaf186d86d41c7b46e89ec1718694
+    spriteBone: []
+    spriteOutline: []
+    vertices: []
+    spritePhysicsOutline:
+    - outline:
+      - {x: -5.3246756, y: -10.5}
+      - {x: 1.5, y: -10.324676}
+      - {x: 4.5, y: -6.3246756}
+      - {x: 15.5, y: -6.3246756}
+      - {x: 15.5, y: 15.996094}
+      - {x: -15.996094, y: 15.5}
+      - {x: -15.996094, y: -4.5}
+    indices: 
+    edges: []
+    tessellationDetail: 0
+    uvTransform: {x: 0, y: 0}
+  - name: ShortCliffGrassTop_13
+    originalName: 
+    pivot: {x: 0.5, y: 0.5}
+    alignment: 0
+    border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
+    rect:
+      serializedVersion: 2
+      x: 144
+      y: 80
+      width: 32
+      height: 32
+    spriteID: 0ade4e1af2a0f4628a6692fd663e235e
+    spriteBone: []
+    spriteOutline: []
+    vertices: []
+    spritePhysicsOutline:
+    - outline:
+      - {x: -8.324676, y: -15.5}
+      - {x: 15.996094, y: -15.5}
+      - {x: 1, y: -1}
+      - {x: -15.996094, y: 15.5}
+      - {x: -15.324676, y: -7.5}
+      - {x: -9.324676, y: -11.5}
+    indices: 
+    edges: []
+    tessellationDetail: 0
+    uvTransform: {x: 0, y: 0}
+  - name: ShortCliffGrassTop_14
+    originalName: 
+    pivot: {x: 0.5, y: 0.5}
+    alignment: 0
+    border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
+    rect:
+      serializedVersion: 2
+      x: 176
+      y: 80
+      width: 32
+      height: 32
+    spriteID: 11a190b88aa824f428d047449a9568ef
+    spriteBone: []
+    spriteOutline: []
+    vertices: []
+    spritePhysicsOutline:
+    - outline:
+      - {x: -15.996094, y: -15.5}
+      - {x: -10.5, y: -15.996094}
+      - {x: -9.001961, y: -10.5}
+      - {x: -8.001961, y: 6.5}
+      - {x: -10.5, y: 15.996094}
+      - {x: -15.996094, y: 15.5}
+    indices: 
+    edges: []
+    tessellationDetail: 0
+    uvTransform: {x: 0, y: 0}
+  - name: ShortCliffGrassTop_15
+    originalName: 
+    pivot: {x: 0.5, y: 0.5}
+    alignment: 0
+    border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
+    rect:
+      serializedVersion: 2
+      x: 48
+      y: 48
+      width: 32
+      height: 32
+    spriteID: 267c8eef868e24dc29cbc631eff41a24
+    spriteBone: []
+    spriteOutline: []
+    vertices: []
+    spritePhysicsOutline:
+    - outline:
+      - {x: 12.675325, y: -5.5}
+      - {x: 15.996094, y: -4.5}
+      - {x: 15.996094, y: 15.5}
+      - {x: 8.5, y: 15.996094}
+      - {x: 7.0019608, y: 2.5}
+      - {x: 8.675325, y: -2.5}
+    indices: 
+    edges: []
+    tessellationDetail: 0
+    uvTransform: {x: 0, y: 0}
+  - name: ShortCliffGrassTop_16
+    originalName: 
+    pivot: {x: 0.5, y: 0.5}
+    alignment: 0
+    border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
+    rect:
+      serializedVersion: 2
+      x: 80
+      y: 48
+      width: 32
+      height: 32
+    spriteID: de595f75be8e341d78083316418c3d99
+    spriteBone: []
+    spriteOutline: []
+    vertices: []
+    spritePhysicsOutline:
+    - outline:
+      - {x: -15.996094, y: -3.5}
+      - {x: -8.675324, y: 1.5}
+      - {x: -7.5, y: 8.675325}
+      - {x: -0.5, y: 9.001961}
+      - {x: 0.3246746, y: 12.5}
+      - {x: 5.3246746, y: 15.5}
+      - {x: -15.5, y: 15.996094}
+    indices: 
+    edges: []
+    tessellationDetail: 0
+    uvTransform: {x: 0, y: 0}
+  - name: ShortCliffGrassTop_17
+    originalName: 
+    pivot: {x: 0.5, y: 0.5}
+    alignment: 0
+    border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
+    rect:
+      serializedVersion: 2
+      x: 144
+      y: 48
+      width: 32
+      height: 32
+    spriteID: 46bdbbdd00dfe424eb2ecd2ce206fab9
+    spriteBone: []
+    spriteOutline: []
+    vertices: []
+    spritePhysicsOutline:
+    - outline:
+      - {x: 14.675325, y: -5.5}
+      - {x: 15.5, y: 15.996094}
+      - {x: -7.3246756, y: 15.5}
+      - {x: -0.5, y: 8.675325}
+      - {x: 5.5, y: 8.675325}
+      - {x: 6.6753254, y: 1.5}
+    indices: 
+    edges: []
+    tessellationDetail: 0
+    uvTransform: {x: 0, y: 0}
+  - name: ShortCliffGrassTop_18
+    originalName: 
+    pivot: {x: 0.5, y: 0.5}
+    alignment: 0
+    border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
+    rect:
+      serializedVersion: 2
+      x: 176
+      y: 48
+      width: 32
+      height: 32
+    spriteID: a074bd1c02ceb4454b52ca7e92921605
+    spriteBone: []
+    spriteOutline: []
+    vertices: []
+    spritePhysicsOutline:
+    - outline:
+      - {x: -15.996094, y: -5.5}
+      - {x: -10.675324, y: -2.5}
+      - {x: -9.001961, y: 2.5}
+      - {x: -10.5, y: 15.996094}
+      - {x: -15.996094, y: 15.5}
+    indices: 
+    edges: []
+    tessellationDetail: 0
+    uvTransform: {x: 0, y: 0}
+  - name: ShortCliffGrassTop_7
+    originalName: 
+    pivot: {x: 0.5, y: 0.5}
+    alignment: 0
+    border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
+    rect:
+      serializedVersion: 2
+      x: 112
+      y: 112
+      width: 32
+      height: 32
+    spriteID: 92924d7f985544a69e04c7534c93ae87
+    spriteBone: []
+    spriteOutline: []
+    vertices: []
+    spritePhysicsOutline: []
+    indices: 
+    edges: []
+    tessellationDetail: 0
+    uvTransform: {x: 0, y: 0}
+  - name: ShortCliffGrassTop_0
+    originalName: 
+    pivot: {x: 0.5, y: 0.5}
+    alignment: 0
+    border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
+    rect:
+      serializedVersion: 2
+      x: 80
+      y: 16
+      width: 32
+      height: 32
+    spriteID: 08e89b53787604cf28b6b6e2b2099406
+    spriteBone: []
+    spriteOutline: []
+    vertices: []
+    spritePhysicsOutline:
+    - outline:
+      - {x: -15.996094, y: -15.5}
+      - {x: -10.001961, y: -15.5}
+      - {x: -7.6753244, y: 8.5}
+      - {x: -0.5, y: 9.001961}
+      - {x: 0.3246746, y: 12.5}
+      - {x: 5.3246746, y: 15.5}
+      - {x: -15.996094, y: 15.5}
+    indices: 
+    edges: []
+    tessellationDetail: 0
+    uvTransform: {x: 0, y: 0}
+  - name: ShortCliffGrassTop_1
+    originalName: 
+    pivot: {x: 0.5, y: 0.5}
+    alignment: 0
+    border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
+    rect:
+      serializedVersion: 2
+      x: 144
+      y: 16
+      width: 32
+      height: 32
+    spriteID: cf61e88afd57d4d3bae2cfe42dbaff03
+    spriteBone: []
+    spriteOutline: []
+    vertices: []
+    spritePhysicsOutline:
+    - outline:
+      - {x: 7.0019608, y: -15.5}
+      - {x: 14.998039, y: -15.5}
+      - {x: 15.996094, y: 15.5}
+      - {x: -6.5, y: 15.996094}
+      - {x: -0.5, y: 8.675325}
+      - {x: 5.6753254, y: 8.5}
+    indices: 
+    edges: []
+    tessellationDetail: 0
+    uvTransform: {x: 0, y: 0}
   tileSetImportData: []
   asepriteLayers:
   - layerIndex: 0
@@ -167,18 +681,54 @@ ScriptedImporter:
       frameIndex: 0
       additiveSortOrder: 0
       cellRect:
-        x: 23
-        y: 10
-        width: 114
-        height: 96
+        x: 0
+        y: 0
+        width: 224
+        height: 192
       spriteId: 100949e2ec4d642dbad2448292381856
     linkedCells: []
     tileCells: []
     tileSetIndex: 0
     parentIndex: -1
   tileSets: []
-  platformSettings: []
+  platformSettings:
+  - name: DefaultTexturePlatform
+    overridden: 0
+    ignorePlatformSupport: 0
+    maxTextureSize: 16384
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 0
+    compressionQuality: 50
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    androidETC2FallbackOverride: 0
+  - name: Standalone
+    overridden: 0
+    ignorePlatformSupport: 0
+    maxTextureSize: 16384
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 0
+    compressionQuality: 50
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    androidETC2FallbackOverride: 0
+  - name: WebGL
+    overridden: 0
+    ignorePlatformSupport: 0
+    maxTextureSize: 16384
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 0
+    compressionQuality: 50
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    androidETC2FallbackOverride: 0
   generatePhysicsShape: 0
   secondarySpriteTextures: []
-  previousTextureSize: {x: 128, y: 128}
-  canvasSize: {x: 160, y: 128}
+  previousTextureSize: {x: 256, y: 256}
+  canvasSize: {x: 224, y: 192}

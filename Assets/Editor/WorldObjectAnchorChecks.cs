@@ -32,7 +32,7 @@ public static class WorldObjectAnchorChecks
             var mapObject = new GameObject("Occupancy", typeof(Tilemap), typeof(TilemapRenderer));
             mapObject.transform.SetParent(fixture.transform, false);
             var map = mapObject.GetComponent<Tilemap>();
-            var occupancy = mapObject.AddComponent<WorldObjectOccupancyMap>();
+            var occupancy = mapObject.AddComponent<OccupancyMap>();
             var serializedMap = new SerializedObject(occupancy);
             serializedMap.FindProperty("_marker").objectReferenceValue = marker;
             serializedMap.ApplyModifiedPropertiesWithoutUndo();
@@ -58,9 +58,9 @@ public static class WorldObjectAnchorChecks
             grid.transform.localScale = transformed ? new Vector3(1.5f, 0.75f, 1) : Vector3.one;
             foreach (var cell in new[] { Vector3Int.zero, new Vector3Int(-3, 4, 0), new Vector3Int(7, -9, 0) })
             {
-                Check(Near(SceneSpawner.CalculateWorldPosition(grid, cell), grid.GetCellCenterWorld(cell)),
+                Check(Near(WorldObjectSpawner.CalculateWorldPosition(grid, cell), grid.GetCellCenterWorld(cell)),
                     "Grid placement must use its actual centre, not a hardcoded world offset.");
-                Check(Near(SceneSpawner.CalculateWorldPosition(map, cell), map.GetCellCenterWorld(cell)),
+                Check(Near(WorldObjectSpawner.CalculateWorldPosition(map, cell), map.GetCellCenterWorld(cell)),
                     "Tilemap placement must use its actual centre.");
             }
         }
@@ -70,7 +70,7 @@ public static class WorldObjectAnchorChecks
         grid.transform.localScale = Vector3.one;
     }
 
-    private static void CheckPrefab(string path, Transform inactive, Tilemap map, WorldObjectOccupancyMap occupancy)
+    private static void CheckPrefab(string path, Transform inactive, Tilemap map, OccupancyMap occupancy)
     {
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
         Check(prefab != null, path + ": missing prefab.");
@@ -113,7 +113,7 @@ public static class WorldObjectAnchorChecks
                 instance.transform.localScale = prefab.transform.localScale;
             }
             var cell = new Vector3Int(-3, 4, 0);
-            instance.transform.position = SceneSpawner.CalculateWorldPosition(map, cell);
+            instance.transform.position = WorldObjectSpawner.CalculateWorldPosition(map, cell);
             Check(map.WorldToCell(instance.transform.position) == cell, path + ": placement is outside its cell.");
             var shapes = instance.GetComponents<Collider2D>();
             var centres = Array.ConvertAll(shapes, shape => shape.transform.TransformPoint(shape.offset));

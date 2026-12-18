@@ -191,7 +191,7 @@ public class TheWayNorth : MonoBehaviour, ISaveable
             if (matches.Count == 1) _currentId = matches[0].Id;
         }
         if (IsInDetour || _plan.Find(_currentId).SceneName == activeScene)
-            SceneSaveLoadManager.SceneSaveSuffix = Suffix(_currentId);
+            SceneInitializer.SceneSaveSuffix = Suffix(_currentId);
         BranchStateChanged?.Invoke(null);
     }
 
@@ -213,7 +213,7 @@ public class TheWayNorth : MonoBehaviour, ISaveable
     // Called by the scene loader AFTER saving the departing world and BEFORE saving globals.
     public void EndRun()
     {
-        SceneSaveLoadManager.ClearTWNSaves(_config.GetTwnSceneNamesToClear());
+        SceneInitializer.ClearTWNSaves(_config.GetTwnSceneNamesToClear());
         ResetState();
     }
 
@@ -223,14 +223,14 @@ public class TheWayNorth : MonoBehaviour, ISaveable
         string[] errors = _config.Validate().ToArray();
         if (errors.Length > 0) { Debug.LogError("TWN config: " + string.Join("\n", errors), this); return false; }
         _plan = TwnRoutePlan.Resolve(_config, new System.Random(UnityEngine.Random.Range(0, int.MaxValue)));
-        SceneSaveLoadManager.ClearTWNSaves(_config.GetTwnSceneNamesToClear());
+        SceneInitializer.ClearTWNSaves(_config.GetTwnSceneNamesToClear());
         _currentId = "sawmill";
         _forwardLinks.Clear();
         _returnLinks.Clear();
         _detour = null;
         _unlockedBranches = new HashSet<string>(_config.Branches.Where(b => b.InitiallyUnlocked).Select(b => b.Id));
         _isActive = true;
-        SceneSaveLoadManager.SceneSaveSuffix = Suffix(_currentId);
+        SceneInitializer.SceneSaveSuffix = Suffix(_currentId);
         BranchStateChanged?.Invoke(null);
         _logger.Info("TWN authored route resolved: " + string.Join(", ", _plan.Locations.Select(n => n.Id + "=" + n.SceneName)));
         return true;
@@ -244,7 +244,7 @@ public class TheWayNorth : MonoBehaviour, ISaveable
     {
         if (!_isActive || _config.FindBranch(branchId) == null || !_unlockedBranches.Add(branchId)) return;
         BranchStateChanged?.Invoke(branchId);
-        SceneSaveLoadManager.SavePlayerComponents();
+        SceneInitializer.SavePlayerComponents();
     }
 
     // External death/sleep/LevelChanger loads should use the same location save as route traversal.
@@ -322,7 +322,7 @@ public class TheWayNorth : MonoBehaviour, ISaveable
         _transitioning = true;
         _expectedScene = sceneName;
         if (resolveSpawn) SceneManager.sceneLoaded += ResolvePlayerSpawn;
-        SceneSaveLoadManager.SceneSaveSuffix = sourceSuffix;
+        SceneInitializer.SceneSaveSuffix = sourceSuffix;
         SmoothSceneManager.LoadScene(sceneName, targetSuffix);
     }
 

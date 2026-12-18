@@ -63,7 +63,7 @@ public static class FirewoodHeavyObjectChecks
             var mapObject = new GameObject("Occupancy", typeof(Tilemap), typeof(TilemapRenderer));
             mapObject.transform.SetParent(fixture.transform, false);
             var map = mapObject.GetComponent<Tilemap>();
-            var occupancy = mapObject.AddComponent<WorldObjectOccupancyMap>();
+            var occupancy = mapObject.AddComponent<OccupancyMap>();
             var serialized = new SerializedObject(occupancy);
             serialized.FindProperty("_marker").objectReferenceValue = marker;
             serialized.ApplyModifiedPropertiesWithoutUndo();

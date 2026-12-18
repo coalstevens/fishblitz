@@ -5,20 +5,21 @@ using ColePersistence;
 using System.Collections.Generic;
 using System.IO;
 
-// Scene objects own their state. Unloaded time is replayed only when that scene is restored.
-[DefaultExecutionOrder(100)]
-public class SceneSaveLoadManager : MonoBehaviour
+// Owns scene-entry ordering and persistence. Unloaded time is replayed only on restoration.
+[DefaultExecutionOrder(-100)]
+public class SceneInitializer : MonoBehaviour
 {
     [SerializeField] private Logger _logger = new();
     private const string PLAYER_SAVE_FILE = "PlayerComponents.json";
-    private static SceneSaveLoadManager _instance;
-    private static bool? _isFirstVisit;
+    private static SceneInitializer _instance;
+    private static bool? _hasSceneSave;
     private static readonly HashSet<ulong> TransientScenes = new();
     public static string SceneSaveSuffix { get; set; } = "";
     public static bool IsCurrentSceneTransient => TransientScenes.Contains(SceneManager.GetActiveScene().handle.GetRawData());
     public static void RegisterTransientScene(Scene scene) => TransientScenes.Add(scene.handle.GetRawData());
     public static void UnregisterTransientScene(Scene scene) => TransientScenes.Remove(scene.handle.GetRawData());
     private ulong? _loadedSceneHandle;
+    private bool _initializing;
     private Transform _impermanentContainer;
     private Transform ImpermanentContainer
     {
@@ -26,8 +27,10 @@ public class SceneSaveLoadManager : MonoBehaviour
         {
             if (_impermanentContainer == null)
             {
-                _impermanentContainer = GameObject.FindGameObjectWithTag("Impermanent").transform;
-                if (!_impermanentContainer.TryGetComponent<WorldObjectOccupancyMap>(out _)) Debug.LogError("Impermanent container is missing WorldObjectOccupancyMap.");
+                var container = FindSceneObject(SceneManager.GetActiveScene(), "Impermanent");
+                UnityEngine.Assertions.Assert.IsNotNull(container);
+                _impermanentContainer = container.transform;
+                if (!_impermanentContainer.TryGetComponent<OccupancyMap>(out _)) Debug.LogError("Impermanent container is missing OccupancyMap.");
                 if (!_impermanentContainer.TryGetComponent<Tilemap>(out _)) Debug.LogError("Impermanent container is missing Tilemap.");
                 if (!_impermanentContainer.TryGetComponent<TilemapRenderer>(out _)) Debug.LogError("Impermanent container is missing TilemapRenderer.");
             }
@@ -51,15 +54,14 @@ public class SceneSaveLoadManager : MonoBehaviour
         TransientScenes.Clear();
         SceneSaveSuffix = "";
         _instance = null;
-        _isFirstVisit = null;
+        _hasSceneSave = null;
     }
-    public static bool IsFirstVisit
+    public static bool HasSceneSave
     {
         get
         {
-            if (IsCurrentSceneTransient) return true;
-            if (_instance == null) { Debug.LogError("No SceneSaveLoadManager in scene — cannot determine IsFirstVisit."); return false; }
-            return _isFirstVisit ??= !JsonPersistence.JsonExists(_instance.GetSceneFileName());
+            if (_instance == null) { Debug.LogError("No SceneInitializer in scene — cannot determine HasSceneSave."); return false; }
+            return _hasSceneSave ??= JsonPersistence.JsonExists(_instance.GetSceneFileName());
         }
     }
     public static int? RestoreGameMinute()
@@ -70,7 +72,7 @@ public class SceneSaveLoadManager : MonoBehaviour
     private void Awake()
     {
         _instance = this;
-        _isFirstVisit = null;
+        _hasSceneSave = null;
         SceneManager.sceneLoaded += OnSceneLoaded;
     }
     private void OnDestroy()
@@ -80,27 +82,84 @@ public class SceneSaveLoadManager : MonoBehaviour
     }
     private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
-        if (mode != LoadSceneMode.Additive && scene == SceneManager.GetActiveScene()) LoadCurrentScene(scene);
+        if (mode != LoadSceneMode.Additive && scene == SceneManager.GetActiveScene()) InitializeScene();
     }
     private void Start()
     {
         var scene = SceneManager.GetActiveScene();
-        if (_loadedSceneHandle != scene.handle.GetRawData()) LoadCurrentScene(scene);
+        if (_loadedSceneHandle != scene.handle.GetRawData()) InitializeScene();
     }
-    private void LoadCurrentScene(Scene scene)
+
+    public void InitializeScene()
     {
-        var global = !IsCurrentSceneTransient && JsonPersistence.JsonExists(PLAYER_SAVE_FILE)
-            ? JsonPersistence.FromJson<PlayerComponentsSaveData>(PLAYER_SAVE_FILE) : null;
-        // TWN location identity must be restored before choosing this scene's save variant.
-        LoadPlayerComponents(global, locationOnly: true);
-        if (!IsCurrentSceneTransient && string.IsNullOrEmpty(SceneSaveSuffix) && TheWayNorth.Instance != null)
-            SceneSaveSuffix = TheWayNorth.Instance.GetSceneSaveSuffix(scene.name);
-        _impermanentContainer = null;
-        _isFirstVisit = null;
-        LoadScene();
-        // Scene-local global owners may have been replaced. Restore once, on the final objects.
-        LoadPlayerComponents(global, locationOnly: false);
-        _loadedSceneHandle = scene.handle.GetRawData();
+        var scene = SceneManager.GetActiveScene();
+        if (_initializing || _loadedSceneHandle == scene.handle.GetRawData()) return;
+        _initializing = true;
+        try
+        {
+            var global = !IsCurrentSceneTransient && JsonPersistence.JsonExists(PLAYER_SAVE_FILE)
+                ? JsonPersistence.FromJson<PlayerComponentsSaveData>(PLAYER_SAVE_FILE) : null;
+            // Resolve identity BEFORE deciding which scene/location save exists.
+            LoadPlayerComponents(global, locationOnly: true);
+            if (!IsCurrentSceneTransient && string.IsNullOrEmpty(SceneSaveSuffix) && TheWayNorth.Instance != null)
+                SceneSaveSuffix = TheWayNorth.Instance.GetSceneSaveSuffix(scene.name);
+            _impermanentContainer = null;
+            _hasSceneSave = null;
+            bool restore = !IsCurrentSceneTransient && HasSceneSave;
+            var data = restore ? JsonPersistence.FromJson<SceneSaveData>(GetSceneFileName()) : null;
+            if (restore && data?.Records == null) throw new System.InvalidOperationException("Invalid scene save: " + GetSceneFileName());
+
+            var worldObjects = FindSceneObject(scene, "Impermanent");
+            if (worldObjects != null)
+            {
+                _impermanentContainer = worldObjects.transform;
+                InitializeWorldObjects(scene, data);
+            }
+            else if (restore)
+                throw new System.InvalidOperationException("Cannot restore a world save without an Impermanent container: " + scene.name);
+            // The persistent initializer also sees menus/non-world scenes; they have no world work.
+            // Restore scene-local global owners once, on the final objects, just as before.
+            LoadPlayerComponents(global, locationOnly: false);
+            foreach (var generator in GetSceneComponents<GroundCoverGenerator>(scene))
+                if (generator.isActiveAndEnabled) generator.RebuildGroundCover();
+            _loadedSceneHandle = scene.handle.GetRawData();
+        }
+        finally { _initializing = false; }
+    }
+
+    private void InitializeWorldObjects(Scene scene, SceneSaveData data)
+    {
+        // Shared prerequisite. Early authored OnEnable reservations do not initialize terrain.
+        var occupancy = ImpermanentContainer.GetComponent<OccupancyMap>();
+        UnityEngine.Assertions.Assert.IsNotNull(occupancy);
+        occupancy.RebuildTerrainOccupancy();
+        var spawners = GetSceneComponents<WorldObjectSpawner>(scene);
+        if (data != null)
+        {
+            foreach (var spawner in spawners) spawner.gameObject.SetActive(false);
+            RestoreWorldObjects(data);
+        }
+        else
+        {
+            foreach (var spawner in spawners)
+                if (spawner.isActiveAndEnabled) spawner.GenerateWorldObjects();
+            _logger.Info($"{scene.name} generated initial world objects.");
+        }
+    }
+
+    internal static GameObject FindSceneObject(Scene scene, string tag)
+    {
+        foreach (var root in scene.GetRootGameObjects())
+            foreach (var child in root.GetComponentsInChildren<Transform>())
+                if (child.CompareTag(tag)) return child.gameObject;
+        return null;
+    }
+
+    private static List<T> GetSceneComponents<T>(Scene scene) where T : Component
+    {
+        var components = new List<T>();
+        foreach (var root in scene.GetRootGameObjects()) components.AddRange(root.GetComponentsInChildren<T>(true));
+        return components;
     }
     private void OnApplicationQuit()
     {
@@ -116,18 +175,10 @@ public class SceneSaveLoadManager : MonoBehaviour
             SceneExitGameTime = GameClock.Instance.GameMinutesElapsed };
         data.Records.AddRange(ThrownObjectPayload.CaptureInFlight(SceneManager.GetActiveScene()));
         JsonPersistence.PersistJsonAtomic(data, GetSceneFileName());
+        _hasSceneSave = true;
     }
-    private void LoadScene()
+    private void RestoreWorldObjects(SceneSaveData data)
     {
-        if (IsCurrentSceneTransient) return;
-        string file = GetSceneFileName();
-        if (!JsonPersistence.JsonExists(file))
-        {
-            _logger.Info($"{SceneManager.GetActiveScene().name} initial scene visit.");
-            return;
-        }
-        var data = JsonPersistence.FromJson<SceneSaveData>(file);
-        if (data?.Records == null) throw new System.InvalidOperationException("Invalid scene save: " + file);
         DestroyChildren(ImpermanentContainer);
         InstantiateAndLoadSavedObjects(data.Records, ImpermanentContainer);
         ProcessElapsedTimeForChildren(data.SceneExitGameTime, ImpermanentContainer);
@@ -185,7 +236,8 @@ public class SceneSaveLoadManager : MonoBehaviour
         {
             child.gameObject.SetActive(false); // Stop old tick subscriptions before restoring replacements.
             child.SetParent(null, true);
-            Destroy(child.gameObject);
+            if (Application.isPlaying) Destroy(child.gameObject);
+            else DestroyImmediate(child.gameObject); // Disposable editor check fixtures.
         }
     }
     private List<SceneObjectRecord> GatherChildRecords(Transform parent)
@@ -217,7 +269,8 @@ public class SceneSaveLoadManager : MonoBehaviour
             if (tickable is WoodRack) racks.Add(tickable);
             else others.Add(tickable);
         }
-        ReplayMinutes(racks, others, GameClock.CalculateElapsedGameMinutesSinceTime(pastTime));
+        if (racks.Count > 0 || others.Count > 0)
+            ReplayMinutes(racks, others, GameClock.CalculateElapsedGameMinutesSinceTime(pastTime));
     }
     private static void ReplayMinutes(IReadOnlyList<GameClock.ITickable> racks, IReadOnlyList<GameClock.ITickable> others, int minutes)
     {
@@ -241,7 +294,7 @@ public class SceneSaveLoadManager : MonoBehaviour
             throw new System.ArgumentException("Scene name and suffix must form a filename, not a path.");
         if (!JsonPersistence.JsonExists(file)) return false;
         JsonPersistence.DeleteFile(file);
-        if (SceneManager.GetActiveScene().name == sceneName && (SceneSaveSuffix ?? "") == (suffix ?? "")) _isFirstVisit = null;
+        if (SceneManager.GetActiveScene().name == sceneName && (SceneSaveSuffix ?? "") == (suffix ?? "")) _hasSceneSave = null;
         return true;
     }
 #endif

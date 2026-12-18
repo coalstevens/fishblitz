@@ -64,9 +64,9 @@ public class SawmillRepairProgress : MonoBehaviour, ISaveable
         _savePending = false;
         // Box.TryAddItem returns before the caller pops the final log from the carried stack.
         // Save after that transfer, not inside the acceptance callback (which would duplicate the log).
-        var persistence = FindAnyObjectByType<SceneSaveLoadManager>();
+        var persistence = FindAnyObjectByType<SceneInitializer>();
         Assert.IsNotNull(persistence);
         persistence.SaveScene();
-        SceneSaveLoadManager.SavePlayerComponents();
+        SceneInitializer.SavePlayerComponents();
     }
 }

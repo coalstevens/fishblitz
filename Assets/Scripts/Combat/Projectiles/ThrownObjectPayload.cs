@@ -11,7 +11,7 @@ public class ThrownObjectPayload : MonoBehaviour, IProjectileLanding
     private static readonly HashSet<ThrownObjectPayload> Active = new();
     private StoredWeightyObject _item;
     private Grid _grid;
-    private WorldObjectOccupancyMap _occupancy;
+    private OccupancyMap _occupancy;
     private Transform _worldParent;
     private GameObject _prefab;
     private readonly Collider2D[] _overlaps = new Collider2D[1];
@@ -26,7 +26,7 @@ public class ThrownObjectPayload : MonoBehaviour, IProjectileLanding
         _item = item;
         _prefab = Resources.Load<GameObject>("WorldObjects/" + item.Record.PrefabId);
         _grid = FindAnyObjectByType<Grid>();
-        _occupancy = FindAnyObjectByType<WorldObjectOccupancyMap>();
+        _occupancy = FindAnyObjectByType<OccupancyMap>();
         var container = GameObject.FindGameObjectWithTag("Impermanent");
         Assert.IsNotNull(_prefab);
         Assert.IsNotNull(_grid);
@@ -67,7 +67,7 @@ public class ThrownObjectPayload : MonoBehaviour, IProjectileLanding
                     if (Mathf.Max(Mathf.Abs(x), Mathf.Abs(y)) != ring) continue;
                     Vector3Int cell = origin + new Vector3Int(x, y, 0);
                     if (_occupancy.CheckOccupied(cell)) continue;
-                    Vector3 world = SceneSpawner.CalculateWorldPosition(_grid, cell);
+                    Vector3 world = WorldObjectSpawner.CalculateWorldPosition(_grid, cell);
                     float distance = ((Vector2)world - position).sqrMagnitude;
                     if (distance >= bestDistance || !HasFreeFootprint(world)) continue;
                     bestDistance = distance;

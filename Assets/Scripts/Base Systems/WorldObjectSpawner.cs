@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Tilemaps;
 
-public class SceneSpawner : MonoBehaviour
+public class WorldObjectSpawner : MonoBehaviour
 {
     [SerializeField] private List<SpawnObjectInfo> SpawnConfigs = new();
     [SerializeField] private List<GroundCoverProfile> _groundCoverProfiles = new();
@@ -12,22 +12,16 @@ public class SceneSpawner : MonoBehaviour
     private List<Tilemap> _worldTilemaps;
     private Dictionary<GameObject, List<Vector3Int>> _spawnedObjects = new();
     private Transform _impermanentContainer;
-    private WorldObjectOccupancyMap _occupancyMap;
+    private OccupancyMap _occupancyMap;
 
-    private void Start()
-    {
-        if (SceneSaveLoadManager.IsFirstVisit)
-            SpawnObjects();
-        else
-            gameObject.SetActive(false);
-    }
+    private bool _generated;
 
     void InitializeSpawner()
     {
         if (_tilemap == null)
             _tilemap = GetComponent<Tilemap>();
 
-        GameObject tilemapsContainer = GameObject.FindGameObjectWithTag("Tilemaps");
+        GameObject tilemapsContainer = SceneInitializer.FindSceneObject(gameObject.scene, "Tilemaps");
         if (tilemapsContainer != null)
             _worldTilemaps = new List<Tilemap>(tilemapsContainer.GetComponentsInChildren<Tilemap>());
         else
@@ -97,19 +91,22 @@ public class SceneSpawner : MonoBehaviour
             _logger.Verbose($"Config '{config.name}' looking for: [{names}]");
         }
 
-        _impermanentContainer = GameObject.FindGameObjectWithTag("Impermanent")?.transform;
+        _impermanentContainer = SceneInitializer.FindSceneObject(gameObject.scene, "Impermanent")?.transform;
         if (_impermanentContainer == null)
             Debug.LogError("Impermanent container not found!");
-        _occupancyMap = _impermanentContainer.GetComponent<WorldObjectOccupancyMap>();
+        _occupancyMap = _impermanentContainer.GetComponent<OccupancyMap>();
         if (_occupancyMap == null)
             Debug.LogError("Occupancy map not found!");
         VerifyVariantsAreSameSize();
     }
 
-    private void SpawnObjects()
+    public void GenerateWorldObjects()
     {
+        if (_generated) return;
         _logger.Verbose("Spawn start");
         InitializeSpawner();
+        if (_occupancyMap == null || !_occupancyMap.IsTerrainInitialized)
+            throw new System.InvalidOperationException("SceneInitializer must build terrain occupancy before spawning world objects.");
 
         foreach (var spawnConfig in SpawnConfigs)
         {
@@ -155,6 +152,7 @@ public class SceneSpawner : MonoBehaviour
                 numToSpawn--;
             }
         }
+        _generated = true;
         gameObject.SetActive(false);
     }
 
@@ -182,14 +180,9 @@ public class SceneSpawner : MonoBehaviour
             return validSpawnPositions;
         }
 
-        HashSet<Vector3Int> occupiedPositions = new HashSet<Vector3Int>();
-
-        for (int x = -spaceOccupiedByObject.extraTilesToLeft; x <= spaceOccupiedByObject.extraTilesToRight; x++)
-            for (int y = -spaceOccupiedByObject.extraTilesBelow; y <= spaceOccupiedByObject.extraTilesAbove; y++)
-                occupiedPositions.Add(new Vector3Int(tilePos.x + x, tilePos.y + y, tilePos.z));
-
-        validSpawnPositions.RemoveAll(pos => occupiedPositions.Contains(pos));
-        return validSpawnPositions;
+        // OnEnable has registered the new object's actual occupancy-grid footprint.
+        // Recheck candidate footprints rather than assuming marker cells use the same grid.
+        return RemovePositionsThatAreTooSmall(validSpawnPositions, spaceOccupiedByObject);
     }
 
     private List<Vector3Int> RemovePositionsThatAreOccupied(List<Vector3Int> validSpawnPositions)
@@ -203,7 +196,7 @@ public class SceneSpawner : MonoBehaviour
         List<Vector3Int> filteredTiles = new List<Vector3Int>();
 
         foreach (var pos in validSpawnPositions)
-            if (!_occupancyMap.CheckOccupied(pos))
+            if (!_occupancyMap.CheckOccupied((Vector2)CalculateWorldPosition(_tilemap, pos)))
                 filteredTiles.Add(pos);
 
         _logger.Verbose($"Number of spawn positions after removing occupied spaces: {filteredTiles.Count}");
@@ -220,17 +213,21 @@ public class SceneSpawner : MonoBehaviour
 
         List<Vector3Int> filteredTiles = new List<Vector3Int>();
         HashSet<Vector3Int> positionSet = new HashSet<Vector3Int>(spawnPositions);
+        var occupancyTiles = _occupancyMap.GetComponent<Tilemap>();
+        UnityEngine.Assertions.Assert.IsNotNull(occupancyTiles);
 
         foreach (var pos in spawnPositions)
         {
             bool hasSpace = true;
+            var anchor = occupancyTiles.WorldToCell((Vector2)CalculateWorldPosition(_tilemap, pos));
 
             for (int x = -spaceOccupiedByObject.extraTilesToLeft; x <= spaceOccupiedByObject.extraTilesToRight; x++)
             {
                 for (int y = -spaceOccupiedByObject.extraTilesBelow; y <= spaceOccupiedByObject.extraTilesAbove; y++)
                 {
-                    Vector3Int checkPos = new Vector3Int(pos.x + x, pos.y + y, pos.z);
-                    if (!positionSet.Contains(checkPos))
+                    Vector3Int checkPos = anchor + new Vector3Int(x, y);
+                    var markerCell = _tilemap.WorldToCell(occupancyTiles.GetCellCenterWorld(checkPos));
+                    if (_occupancyMap.CheckOccupied(checkPos) || !positionSet.Contains(markerCell))
                     {
                         hasSpace = false;
                         break;
@@ -270,7 +267,7 @@ public class SceneSpawner : MonoBehaviour
             {
                 foreach (var wt in _worldTilemaps)
                 {
-                    TileBase tile = wt.GetTile(position);
+                    TileBase tile = wt.GetTile(wt.WorldToCell(CalculateWorldPosition(markerTilemap, position)));
                     if (tile == null) continue;
                     anyWorldTile = true;
                     if (validTileNames.Contains(tile.name))
