@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 using UnityEngine.Assertions;
 
-/// <summary>Canonical heavy-log types and identity-preserving wet-to-dry conversion.</summary>
+/// <summary>Canonical heavy-log types and new world records; drying belongs to WoodRack.StateData.</summary>
 public static class LogHeavyObjects
 {
     public const string WetPrefabId = "Wet Log";
@@ -31,18 +31,4 @@ public static class LogHeavyObjects
         });
     }
 
-    public static StoredWeightyObject Dry(StoredWeightyObject wet)
-    {
-        Assert.IsTrue(IsWet(wet));
-        var type = DryType;
-        Assert.IsNotNull(type);
-        // Do not mutate a record still observed by a caller's carry-stack notifications.
-        return new StoredWeightyObject(type, new SceneObjectRecord
-        {
-            PrefabId = DryPrefabId,
-            PersistentID = wet.Record.PersistentID,
-            Position = wet.Record.Position,
-            StateJson = null // GenericWeightyObject has no extended wet/dry state.
-        });
-    }
 }

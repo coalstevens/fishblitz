@@ -27,23 +27,16 @@ public class HeatSensitive : MonoBehaviour
 
     private void Awake()
     {
-        // Convert serialized lists into actual heat sources list
-        _ambientHeatSources.Clear();
+        // Another source's OnEnable may have registered overlaps before our Awake.
         foreach (var source in _serializedMonoBehaviourHeatSources)
-            if (source is IHeatSource heatSource)
-                _ambientHeatSources.Add(heatSource);
+            if (source is IHeatSource heatSource && !_ambientHeatSources.Contains(heatSource)) _ambientHeatSources.Add(heatSource);
         foreach (var source in _serializedScriptableObjectHeatSources)
-            if (source is IHeatSource heatSource)
-                _ambientHeatSources.Add(heatSource);
+            if (source is IHeatSource heatSource && !_ambientHeatSources.Contains(heatSource)) _ambientHeatSources.Add(heatSource);
         SetAmbientTemperature();
     }
 
     public void AddHeatSource(IHeatSource heatSource)
     {
-        if (heatSource is MonoBehaviour heatSourceMB && !_serializedMonoBehaviourHeatSources.Contains(heatSourceMB))
-            _serializedMonoBehaviourHeatSources.Add(heatSourceMB);
-        if (heatSource is ScriptableObject heatSourceSO && !_serializedScriptableObjectHeatSources.Contains(heatSourceSO))
-            _serializedScriptableObjectHeatSources.Add(heatSourceSO);
         if (!_ambientHeatSources.Contains(heatSource))
             _ambientHeatSources.Add(heatSource);
         SetAmbientTemperature();
@@ -51,11 +44,10 @@ public class HeatSensitive : MonoBehaviour
 
     public void RemoveHeatSource(IHeatSource heatSource)
     {
-        if (heatSource is MonoBehaviour heatSourceMB && _serializedMonoBehaviourHeatSources.Contains(heatSourceMB))
-            _serializedMonoBehaviourHeatSources.Remove(heatSourceMB);
-        if (heatSource is ScriptableObject heatSourceSO && _serializedScriptableObjectHeatSources.Contains(heatSourceSO))
-            _serializedScriptableObjectHeatSources.Remove(heatSourceSO);
-        _ambientHeatSources.Remove(heatSource);
+        // Authored links survive a fire going out; disabled local sources are ignored below.
+        bool authored = heatSource is MonoBehaviour behaviour && _serializedMonoBehaviourHeatSources.Contains(behaviour)
+            || heatSource is ScriptableObject asset && _serializedScriptableObjectHeatSources.Contains(asset);
+        if (!authored) _ambientHeatSources.Remove(heatSource);
         SetAmbientTemperature();
     }
 
@@ -71,11 +63,12 @@ public class HeatSensitive : MonoBehaviour
 
         foreach (var _source in _ambientHeatSources)
         {
-            if (_source == null)
+            if (_source == null || _source is UnityEngine.Object unitySource && unitySource == null)
             {
                 _toBeRemoved.Add(_source);
                 continue;
             }
+            if (_source is LocalHeatSource local && !local.isActiveAndEnabled) continue;
             if (_source.Temperature > _hottestTemperature)
                 _hottestTemperature = _source.Temperature;
         }

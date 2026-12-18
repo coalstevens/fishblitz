@@ -49,6 +49,19 @@ public class Narrator : MonoBehaviour
         }
     }
 
+    public static bool IsAvailable => _instance != null && _instance.isActiveAndEnabled;
+    public static bool TryPost(string message)
+    {
+        if (_instance == null) return false;
+        _instance.PostMessage(message);
+        return true;
+    }
+
+    private void OnDestroy()
+    {
+        if (_instance == this) _instance = null;
+    }
+
     private void Awake()
     {
         _instance = this;

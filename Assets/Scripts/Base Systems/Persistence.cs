@@ -23,6 +23,18 @@ namespace ColePersistence
       File.WriteAllText(GetPersistencePath(relativePath), json);
     }
 
+    // Atomic replacement keeps a crash from truncating the committed snapshot.
+    public static void PersistJsonAtomic<T>(T item, string relativePath) =>
+      PersistJsonAtomicAtPath(item, GetPersistencePath(relativePath));
+
+    private static void PersistJsonAtomicAtPath<T>(T item, string destination)
+    {
+      string temporary = destination + ".tmp";
+      File.WriteAllText(temporary, JsonConvert.SerializeObject(item, SerializerSettings));
+      if (File.Exists(destination)) File.Replace(temporary, destination, null);
+      else File.Move(temporary, destination);
+    }
+
     public static T FromJson<T>(string relativePath)
     {
       string json = File.ReadAllText(GetPersistencePath(relativePath));

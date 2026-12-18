@@ -1,8 +1,10 @@
 using System;
 using System.Reflection;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using UnityEditor;
 using UnityEngine;
+using WoodRackState = WoodRack.StateData;
 
 public static class WoodRackHeavyObjectChecks
 {
@@ -63,7 +65,7 @@ public static class WoodRackHeavyObjectChecks
                 instance.SetActive(false);
                 instance.SetActive(true);
                 Check(rack.CaptureState() == initial, "Enable cycle duplicated contents or changed identity.");
-                rack.RestoreState("{\"Logs\":[]}");
+                rack.RestoreState(JsonConvert.SerializeObject(new WoodRackState { Capacity = capacity }));
                 Check(rack.LogCount == 0, "Empty new save incorrectly seeded starting logs.");
 
                 var wet = LogHeavyObjects.CreateStored(true, new Vector3(-2, 4, 0));
@@ -74,14 +76,14 @@ public static class WoodRackHeavyObjectChecks
                 var mismatched = LogHeavyObjects.CreateStored(true, Vector3.zero);
                 mismatched.Record.PrefabId = LogHeavyObjects.DryPrefabId;
                 Check(!rack.TryAddItem(mismatched), "Mismatched log type/prefab accepted.");
-                for (int minute = 0; minute < 100; minute++) rack.OnGameMinuteTick();
+                for (int minute = 0; minute < 100; minute++) rack.SavedState.AdvanceMinute(Temperature.Freezing);
                 string halfway = rack.CaptureState();
                 rack.RestoreState(halfway);
                 Check(rack.CaptureState() == halfway, "Save round-trip changed records or per-log progress.");
                 Check(!rack.TryTakeDryLog(carry), "Wet-only rack dispensed a dry log.");
-                for (int minute = 0; minute < 2779; minute++) rack.OnGameMinuteTick();
+                for (int minute = 0; minute < 2779; minute++) rack.SavedState.AdvanceMinute(Temperature.Freezing);
                 Check((string)Logs(rack)[0]["Item"]["TypeName"] == "Wet Log", "Unheated log dried too early.");
-                rack.OnGameMinuteTick();
+                rack.SavedState.AdvanceMinute(Temperature.Freezing);
                 var dried = Logs(rack)[0]["Item"];
                 Check((string)dried["TypeName"] == "Dry Log" && (string)dried["PrefabId"] == "Dry Log"
                     && (string)dried["PersistentID"] == id, "Drying lost identity or failed type/prefab conversion.");
@@ -106,7 +108,7 @@ public static class WoodRackHeavyObjectChecks
                     carry.IsCarrying.Value = false;
                     restoreStrength();
                 }
-                rack.RestoreState("{\"Logs\":[]}");
+                rack.RestoreState(JsonConvert.SerializeObject(new WoodRackState { Capacity = capacity }));
                 for (int i = 0; i < capacity; i++) Check(rack.TryAddItem(LogHeavyObjects.CreateStored(false, Vector3.zero)), "Capacity too small.");
                 string fullRack = rack.CaptureState();
                 Check(!rack.TryAddItem(LogHeavyObjects.CreateStored(true, Vector3.zero)) && rack.CaptureState() == fullRack,
@@ -116,29 +118,21 @@ public static class WoodRackHeavyObjectChecks
                 instance.SetActive(true);
                 Check(rack.CaptureState() == fullRack, "Re-enable duplicated full rack.");
 
-                rack.RestoreState("{\"NumWetLogs\":2,\"NumDryLogs\":1,\"LogTimers\":[100,200]}");
-                var migrated = Logs(rack);
-                Check(migrated.Count == 3 && (float)migrated[0]["DryingMinutes"] == 100f
-                    && (float)migrated[1]["DryingMinutes"] == 200f, "Legacy counts/timers did not migrate.");
-                string migratedSave = rack.CaptureState();
-                rack.RestoreState(migratedSave);
-                Check(rack.CaptureState() == migratedSave, "Migrated IDs changed on new-format restore.");
-                rack.RestoreState("{\"NumWetLogs\":0,\"NumDryLogs\":" + (capacity + 1) + ",\"LogTimers\":[]}");
-                Check(rack.LogCount == capacity + 1, "Migration silently discarded over-capacity legacy contents.");
-
-                rack.RestoreState("{\"NumWetLogs\":1,\"NumDryLogs\":0,\"LogTimers\":[2868]}");
+                rack.RestoreState(JsonConvert.SerializeObject(new WoodRackState { Capacity = capacity }));
+                Check(rack.TryAddItem(LogHeavyObjects.CreateStored(true, Vector3.zero)), "Wet test log rejected.");
+                rack.SavedState.Logs[0].DryingMinutes = 2868;
                 var heat = new TestHeat { Temperature = Temperature.Warm };
                 instance.GetComponent<HeatSensitive>().AddHeatSource(heat);
-                rack.OnGameMinuteTick();
+                rack.SavedState.AdvanceMinute(instance.GetComponent<HeatSensitive>().Temperature);
                 Check((string)Logs(rack)[0]["Item"]["TypeName"] == "Dry Log", "Warm drying must advance 12 game minutes per tick.");
                 instance.GetComponent<HeatSensitive>().RemoveHeatSource(heat);
             }
 
-            var record = new SceneObjectRecord { PrefabId = "WoodRack", Position = new Vector3(3, 4, 0) };
-            var legacyRack = record.Instantiate(inactive.transform);
-            Check(legacyRack != null && legacyRack.GetComponent<WoodRack>().PrefabId == "WoodRack"
-                && legacyRack.transform.position == record.Position, "Legacy Medium rack save ID failed to resolve.");
-            Debug.Log("Heavy woodrack checks passed: both assets, initial/empty contents, identity/timer round-trips, wet/dry conversion, warm drying, transfer/capacity rejection, exactly-once ownership, enable cycles and legacy save migration. Play-test input, sounds/animation and offline scene drying.");
+            var record = new SceneObjectRecord { PrefabId = "WoodRackMedium", Position = new Vector3(3, 4, 0) };
+            var restoredRack = record.Instantiate(inactive.transform);
+            Check(restoredRack != null && restoredRack.GetComponent<WoodRack>().PrefabId == record.PrefabId
+                && restoredRack.transform.position == record.Position, "Medium rack prefab ID failed to resolve.");
+            Debug.Log("Heavy woodrack checks passed: both assets, initial/empty contents, identity/timer round-trips, wet/dry conversion, warm drying, transfer/capacity rejection, exactly-once ownership, enable cycles and current prefab IDs. Play-test input, sounds/animation and offline scene drying.");
         }
         finally
         {

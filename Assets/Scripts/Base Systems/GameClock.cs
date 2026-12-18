@@ -72,7 +72,10 @@ public class GameClock : MonoBehaviour
     public Reactive<bool> GameIsPaused = new Reactive<bool>(false);
     private float _timeBuffer = 0;
     private float _gameMinuteInRealSeconds;
+    private bool _initialized;
 
+    // Consumers such as racks read starting heat before fires consume this minute's fuel.
+    public event Action OnBeforeGameMinuteTick;
     public event Action OnGameMinuteTick;
     public event Action OnGameHourTick;
     public event Action OnGameDayTick;
@@ -81,8 +84,19 @@ public class GameClock : MonoBehaviour
 
     private void OnEnable()
     {
+        if (_initialized) return;
+        _initialized = true;
         _gameMinuteInRealSeconds = _gameDayInRealMinutes * 60 / 1440;
         InitializeClock();
+        if (!SceneSaveLoadManager.IsCurrentSceneTransient && SceneSaveLoadManager.RestoreGameMinute() is int minute)
+            RestoreGameMinute(minute);
+    }
+
+    public void RestoreGameMinute(int minute)
+    {
+        if (minute < 0) throw new ArgumentOutOfRangeException(nameof(minute));
+        _gameMinutesElapsed = minute;
+        _timeBuffer = 0f;
     }
 
     private void Update()
@@ -113,6 +127,7 @@ public class GameClock : MonoBehaviour
     {
         _gameMinutesElapsed++;
 
+        OnBeforeGameMinuteTick?.Invoke();
         OnGameMinuteTick?.Invoke();
         if (GameMinute == 0)
         {
@@ -179,6 +194,7 @@ public class GameClock : MonoBehaviour
     public void ResetToStart()
     {
         InitializeClock();
+        _timeBuffer = 0f;
     }
 
 }

@@ -48,7 +48,6 @@ public class SceneObjectRecord
                 "W_FallenLarch" => "LarchFallen_W",
                 "E_FallenSpruce" => "SpruceFallen_E",
                 "W_FallenSpruce" => "SpruceFallen_W",
-                "WoodRack" => "WoodRackMedium",
                 _ => null
             };
             if (renamedPrefab != null)

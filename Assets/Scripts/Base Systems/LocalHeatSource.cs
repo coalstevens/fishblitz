@@ -3,6 +3,8 @@ using UnityEngine;
 
 public class LocalHeatSource : MonoBehaviour, IHeatSource {
     [SerializeField] private Collider2D _heatCollider;
+    // Scene restoration runs before trigger callbacks; explicitly seed current overlaps before catch-up.
+    public void RefreshOverlaps() { if (isActiveAndEnabled) AddSourceToOverlappedHeatSensitives(); }
     private Temperature _temperature;
     public Temperature Temperature {
         get => _temperature;

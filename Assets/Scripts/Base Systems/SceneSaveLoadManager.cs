@@ -5,303 +5,257 @@ using ColePersistence;
 using System.Collections.Generic;
 using System.IO;
 
-// Note about instantiating objects here:
-// World objects instantiated by this Manager should use Awake() instead of Start()
-// Awake() is called when a prefab object is instantiated.
-// Start() is called before first frame of scene, which has occured before instantiation.
-
+// Scene objects own their state. Unloaded time is replayed only when that scene is restored.
 [DefaultExecutionOrder(100)]
-public class SceneSaveLoadManager : MonoBehaviour {
-
+public class SceneSaveLoadManager : MonoBehaviour
+{
     [SerializeField] private Logger _logger = new();
-
+    private const string PLAYER_SAVE_FILE = "PlayerComponents.json";
+    private static SceneSaveLoadManager _instance;
+    private static bool? _isFirstVisit;
+    private static readonly HashSet<ulong> TransientScenes = new();
+    public static string SceneSaveSuffix { get; set; } = "";
+    public static bool IsCurrentSceneTransient => TransientScenes.Contains(SceneManager.GetActiveScene().handle.GetRawData());
+    public static void RegisterTransientScene(Scene scene) => TransientScenes.Add(scene.handle.GetRawData());
+    public static void UnregisterTransientScene(Scene scene) => TransientScenes.Remove(scene.handle.GetRawData());
+    private ulong? _loadedSceneHandle;
     private Transform _impermanentContainer;
-    private Transform ImpermanentContainer {
-        get {
-            if (_impermanentContainer == null) {
+    private Transform ImpermanentContainer
+    {
+        get
+        {
+            if (_impermanentContainer == null)
+            {
                 _impermanentContainer = GameObject.FindGameObjectWithTag("Impermanent").transform;
-                if (!_impermanentContainer.TryGetComponent<WorldObjectOccupancyMap>(out _))
-                    Debug.LogError("Impermanent container is missing WorldObjectOccupancyMap.");
-                if (!_impermanentContainer.TryGetComponent<Tilemap>(out _))
-                    Debug.LogError("Impermanent container is missing Tilemap.");
-                if (!_impermanentContainer.TryGetComponent<TilemapRenderer>(out _))
-                    Debug.LogError("Impermanent container is missing TilemapRenderer.");
+                if (!_impermanentContainer.TryGetComponent<WorldObjectOccupancyMap>(out _)) Debug.LogError("Impermanent container is missing WorldObjectOccupancyMap.");
+                if (!_impermanentContainer.TryGetComponent<Tilemap>(out _)) Debug.LogError("Impermanent container is missing Tilemap.");
+                if (!_impermanentContainer.TryGetComponent<TilemapRenderer>(out _)) Debug.LogError("Impermanent container is missing TilemapRenderer.");
             }
             return _impermanentContainer;
         }
     }
-
-    // Scene-local experiments can opt out without deleting or replacing normal saves.
-    private static readonly HashSet<ulong> TransientScenes = new();
-    public static bool IsCurrentSceneTransient => TransientScenes.Contains(SceneManager.GetActiveScene().handle.GetRawData());
-    public static void RegisterTransientScene(Scene scene) => TransientScenes.Add(scene.handle.GetRawData());
-    public static void UnregisterTransientScene(Scene scene) => TransientScenes.Remove(scene.handle.GetRawData());
-
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetTransientScenes() => TransientScenes.Clear();
-
-    private static SceneSaveLoadManager _instance;
-    private static bool? _isFirstVisit = null;
-    public static string SceneSaveSuffix { get; set; } = "";
-
-    public static bool IsFirstVisit {
-        get {
-            if (IsCurrentSceneTransient)
-                return true;
-            if (_instance == null) {
-                Debug.LogError("No SceneSaveLoadManager in scene — cannot determine IsFirstVisit.");
-                return false;
-            }
-            if (_isFirstVisit == null) {
-                _isFirstVisit = !JsonPersistence.JsonExists(_instance.GetSceneFileName());
-            }
-            return _isFirstVisit.Value;
-        }
-    }
-
-    private class SceneSaveData {
+    private class SceneSaveData
+    {
         public List<SceneObjectRecord> Records = new();
         public int SceneExitGameTime;
     }
-
-    private class PlayerComponentsSaveData {
+    private class PlayerComponentsSaveData
+    {
         public Dictionary<string, string> ComponentStates = new();
+        public int? GameMinute;
     }
 
-    private const string PLAYER_SAVE_FILE = "PlayerComponents.json";
-
-    private void Awake() {
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatic()
+    {
+        TransientScenes.Clear();
+        SceneSaveSuffix = "";
+        _instance = null;
+        _isFirstVisit = null;
+    }
+    public static bool IsFirstVisit
+    {
+        get
+        {
+            if (IsCurrentSceneTransient) return true;
+            if (_instance == null) { Debug.LogError("No SceneSaveLoadManager in scene — cannot determine IsFirstVisit."); return false; }
+            return _isFirstVisit ??= !JsonPersistence.JsonExists(_instance.GetSceneFileName());
+        }
+    }
+    public static int? RestoreGameMinute()
+    {
+        if (!JsonPersistence.JsonExists(PLAYER_SAVE_FILE)) return null;
+        return JsonPersistence.FromJson<PlayerComponentsSaveData>(PLAYER_SAVE_FILE)?.GameMinute;
+    }
+    private void Awake()
+    {
         _instance = this;
         _isFirstVisit = null;
-        LoadScene();
         SceneManager.sceneLoaded += OnSceneLoaded;
     }
-
-    private void OnDestroy() {
-        SceneManager.sceneLoaded -= OnSceneLoaded;
-    }
-
-    private void OnSceneLoaded(Scene scene, LoadSceneMode mode) 
+    private void OnDestroy()
     {
-        LoadPlayerComponents();
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+        if (_instance == this) _instance = null;
+    }
+    private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        if (mode != LoadSceneMode.Additive && scene == SceneManager.GetActiveScene()) LoadCurrentScene(scene);
+    }
+    private void Start()
+    {
+        var scene = SceneManager.GetActiveScene();
+        if (_loadedSceneHandle != scene.handle.GetRawData()) LoadCurrentScene(scene);
+    }
+    private void LoadCurrentScene(Scene scene)
+    {
+        var global = !IsCurrentSceneTransient && JsonPersistence.JsonExists(PLAYER_SAVE_FILE)
+            ? JsonPersistence.FromJson<PlayerComponentsSaveData>(PLAYER_SAVE_FILE) : null;
+        // TWN location identity must be restored before choosing this scene's save variant.
+        LoadPlayerComponents(global, locationOnly: true);
+        if (!IsCurrentSceneTransient && string.IsNullOrEmpty(SceneSaveSuffix) && TheWayNorth.Instance != null)
+            SceneSaveSuffix = TheWayNorth.Instance.GetSceneSaveSuffix(scene.name);
         _impermanentContainer = null;
         _isFirstVisit = null;
         LoadScene();
+        // Scene-local global owners may have been replaced. Restore once, on the final objects.
+        LoadPlayerComponents(global, locationOnly: false);
+        _loadedSceneHandle = scene.handle.GetRawData();
     }
-
-    private void Start() 
+    private void OnApplicationQuit()
     {
-        LoadPlayerComponents();
-    }
-
-    private void OnApplicationQuit() {
+        // A transition may have staged a destination suffix while the source is still active.
+        if (!OysterUtils.SmoothSceneManager.IsLoading) SaveScene();
         SavePlayerComponents();
     }
 
-    // --- World Object Save/Load (per-scene) ---
-
-    public void SaveScene() {
-        if (IsCurrentSceneTransient) return;
-        SceneSaveData _sceneSaveData = new();
-        _sceneSaveData.Records = GatherChildRecords(ImpermanentContainer);
-        _sceneSaveData.Records.AddRange(ThrownObjectPayload.CaptureInFlight(SceneManager.GetActiveScene()));
-        _sceneSaveData.SceneExitGameTime = GameClock.Instance.GameMinutesElapsed;
-
-        JsonPersistence.PersistJson(_sceneSaveData, GetSceneFileName()); 
+    public void SaveScene()
+    {
+        if (IsCurrentSceneTransient || GameObject.FindGameObjectWithTag("Impermanent") == null) return;
+        var data = new SceneSaveData { Records = GatherChildRecords(ImpermanentContainer),
+            SceneExitGameTime = GameClock.Instance.GameMinutesElapsed };
+        data.Records.AddRange(ThrownObjectPayload.CaptureInFlight(SceneManager.GetActiveScene()));
+        JsonPersistence.PersistJsonAtomic(data, GetSceneFileName());
     }
-
-    private void LoadScene() {
+    private void LoadScene()
+    {
         if (IsCurrentSceneTransient) return;
-        string _fileName = GetSceneFileName();
-        string _sceneName = SceneManager.GetActiveScene().name;
-
-        if (!JsonPersistence.JsonExists(_fileName)) {
-            _logger.Info($"{_sceneName} initial scene visit.");
+        string file = GetSceneFileName();
+        if (!JsonPersistence.JsonExists(file))
+        {
+            _logger.Info($"{SceneManager.GetActiveScene().name} initial scene visit.");
             return;
         }
-
-        var _loadedSaveData = JsonPersistence.FromJson<SceneSaveData>(_fileName);
-        if (_loadedSaveData?.Records == null) {
-            _logger.Warning($"{_sceneName} save is in an old or invalid format; treating as first visit.");
-            return;
-        }
-
+        var data = JsonPersistence.FromJson<SceneSaveData>(file);
+        if (data?.Records == null) throw new System.InvalidOperationException("Invalid scene save: " + file);
         DestroyChildren(ImpermanentContainer);
-
-        InstantiateAndLoadSavedObjects(_loadedSaveData.Records, ImpermanentContainer);
-        ProcessElaspedTimeForChildren(_loadedSaveData.SceneExitGameTime, ImpermanentContainer);
-        _logger.Info($"{_sceneName} loaded from save.");
+        InstantiateAndLoadSavedObjects(data.Records, ImpermanentContainer);
+        ProcessElapsedTimeForChildren(data.SceneExitGameTime, ImpermanentContainer);
+        _logger.Info($"{SceneManager.GetActiveScene().name} loaded from save.");
     }
 
-    // --- Player Component Save/Load (global, persists across scenes) ---
-
-    public static void SavePlayerComponents() {
+    public static void SavePlayerComponents()
+    {
         if (IsCurrentSceneTransient) return;
-        var _saveables = FindAllSaveables();
-        if (_saveables.Count == 0) return;
-
-        // Scene-local campaign owners (e.g. Maron) may be absent here. Preserve their entries.
-        var _saveData = JsonPersistence.JsonExists(PLAYER_SAVE_FILE)
+        var data = JsonPersistence.JsonExists(PLAYER_SAVE_FILE)
             ? JsonPersistence.FromJson<PlayerComponentsSaveData>(PLAYER_SAVE_FILE) ?? new PlayerComponentsSaveData()
             : new PlayerComponentsSaveData();
-        _saveData.ComponentStates ??= new Dictionary<string, string>();
-        foreach (var _saveable in _saveables) {
-            try {
-                var _json = _saveable.CaptureState();
-                if (!string.IsNullOrEmpty(_json))
-                    _saveData.ComponentStates[_saveable.SaveableId] = _json;
-                else
-                    _saveData.ComponentStates.Remove(_saveable.SaveableId); // Present owner explicitly cleared its state (TWN end-run).
-            }
-            catch (System.Exception ex) {
-                Debug.LogError($"Failed to save component '{_saveable.SaveableId}': {ex.Message}");
-            }
+        data.ComponentStates ??= new Dictionary<string, string>();
+        foreach (var owner in FindAllSaveables())
+        {
+            string json = owner.CaptureState();
+            if (!string.IsNullOrEmpty(json)) data.ComponentStates[owner.SaveableId] = json;
+            else data.ComponentStates.Remove(owner.SaveableId);
         }
-
-        JsonPersistence.PersistJson(_saveData, PLAYER_SAVE_FILE);
+        if (GameClock.Instance != null) data.GameMinute = GameClock.Instance.GameMinutesElapsed;
+        JsonPersistence.PersistJsonAtomic(data, PLAYER_SAVE_FILE);
     }
-
 #if UNITY_EDITOR
-    // Debug tooling: remove only one component's progress, preserving all other player data.
-    public static void ClearPlayerComponentSave(string saveableId) {
-        if (IsCurrentSceneTransient) return;
-        if (!JsonPersistence.JsonExists(PLAYER_SAVE_FILE)) return;
-
-        var saveData = JsonPersistence.FromJson<PlayerComponentsSaveData>(PLAYER_SAVE_FILE);
-        if (saveData?.ComponentStates == null || !saveData.ComponentStates.Remove(saveableId)) return;
-
-        JsonPersistence.PersistJson(saveData, PLAYER_SAVE_FILE);
+    public static void ClearPlayerComponentSave(string saveableId)
+    {
+        if (IsCurrentSceneTransient || !JsonPersistence.JsonExists(PLAYER_SAVE_FILE)) return;
+        var data = JsonPersistence.FromJson<PlayerComponentsSaveData>(PLAYER_SAVE_FILE);
+        if (data?.ComponentStates == null || !data.ComponentStates.Remove(saveableId)) return;
+        JsonPersistence.PersistJsonAtomic(data, PLAYER_SAVE_FILE);
     }
 #endif
-
-    private void LoadPlayerComponents() {
-        if (IsCurrentSceneTransient) return;
-        if (!JsonPersistence.JsonExists(PLAYER_SAVE_FILE)) {
-            _logger.Info("No player component save found.");
-            return;
-        }
-
-        var _saveData = JsonPersistence.FromJson<PlayerComponentsSaveData>(PLAYER_SAVE_FILE);
-        if (_saveData?.ComponentStates == null) return;
-
-        var _saveables = FindAllSaveables();
-        foreach (var _saveable in _saveables) {
-            if (_saveData.ComponentStates.TryGetValue(_saveable.SaveableId, out var _json)) {
-                try {
-                    _saveable.RestoreState(_json);
-                }
-                catch (System.Exception ex) {
-                    Debug.LogWarning($"Failed to restore component '{_saveable.SaveableId}': {ex.Message}");
-                }
-            }
-        }
-
-        _logger.Info("Player components loaded from save.");
-    }
-
-    // World objects are ISceneSaveable, not player components — they persist per-scene,
-    // so they must not be captured into the global PlayerComponents file.
-    private static List<ISaveable> FindAllSaveables() {
-        var _results = new List<ISaveable>();
-        var _allMonoBehaviours = FindObjectsByType<MonoBehaviour>();
-        foreach (var _mb in _allMonoBehaviours) {
-            if (_mb is ISceneSaveable) continue;
-            if (_mb is ISaveable _saveable)
-                _results.Add(_saveable);
-        }
-        return _results;
-    }
-
-    // --- Shared utilities ---
-
-    private void DestroyChildren(Transform parent) {
-        foreach (Transform _child in parent)
-            Destroy(_child.gameObject);
-    }
-
-    private List<SceneObjectRecord> GatherChildRecords(Transform parent) {
-        List<SceneObjectRecord> _records = new();
-        foreach (Transform _child in parent) {
-            SceneObjectRecord _record;
-            if (_child.TryGetComponent<ISceneSaveable>(out var _saveable)) {
-                _record = SceneObjectRecord.Capture(_saveable, _child.position);
-            } else {
-                _record = new SceneObjectRecord {
-                    PrefabId = _child.gameObject.name.Replace("(Clone)", ""),
-                    Position = _child.position
-                };
-            }
-            _records.Add(_record);
-        }
-        return _records;
-    }
-
-    private void InstantiateAndLoadSavedObjects(List<SceneObjectRecord> records, Transform container) {
-        foreach (var _record in records) {
-            var newObject = _record.Instantiate(container);
-            if (newObject == null) continue;
-            if (newObject.TryGetComponent<ISceneSaveable>(out var _saveable))
-                _record.Restore(_saveable);
+    private void LoadPlayerComponents(PlayerComponentsSaveData data, bool locationOnly)
+    {
+        if (IsCurrentSceneTransient || data?.ComponentStates == null) return;
+        foreach (var owner in FindAllSaveables())
+        {
+            if ((owner is TheWayNorth) != locationOnly) continue;
+            if (!data.ComponentStates.TryGetValue(owner.SaveableId, out string json)) continue;
+            try { owner.RestoreState(json); }
+            catch (System.Exception ex) { Debug.LogWarning($"Failed to restore component '{owner.SaveableId}': {ex.Message}"); }
         }
     }
-
-    private void ProcessElaspedTimeForChildren(int pastTime, Transform parent) {  
-        int _elapsedGameMinutes = GameClock.CalculateElapsedGameMinutesSinceTime(pastTime);
-        List<GameClock.ITickable> _tickables = new();
-
-        foreach (Transform _child in parent)
-            if (_child.TryGetComponent<GameClock.ITickable>(out var _tickable))
-                _tickables.Add(_tickable);
-        
-        for (int i = 0; i < _elapsedGameMinutes; i++)
-            foreach(var _tickable in _tickables)
-                _tickable.OnGameMinuteTick();
+    private static List<ISaveable> FindAllSaveables()
+    {
+        var owners = new List<ISaveable>();
+        foreach (var component in FindObjectsByType<MonoBehaviour>())
+            if (component is not ISceneSaveable && component is ISaveable owner) owners.Add(owner);
+        return owners;
     }
-
-    private string GetSceneFileName() {
-        return GetSceneSaveFileName(SceneManager.GetActiveScene().name, SceneSaveSuffix);
+    private void DestroyChildren(Transform parent)
+    {
+        var children = new List<Transform>();
+        foreach (Transform child in parent) children.Add(child);
+        foreach (var child in children)
+        {
+            child.gameObject.SetActive(false); // Stop old tick subscriptions before restoring replacements.
+            child.SetParent(null, true);
+            Destroy(child.gameObject);
+        }
     }
-
-    public static string GetSceneSaveFileName(string sceneName, string suffix = "") {
-        string suffixPart = string.IsNullOrEmpty(suffix) ? "" : "_" + suffix;
-        return sceneName + suffixPart + "_savedData.json";
+    private List<SceneObjectRecord> GatherChildRecords(Transform parent)
+    {
+        var records = new List<SceneObjectRecord>();
+        foreach (Transform child in parent)
+            records.Add(child.TryGetComponent<ISceneSaveable>(out var owner) ? SceneObjectRecord.Capture(owner, child.position)
+                : new SceneObjectRecord { PrefabId = child.gameObject.name.Replace("(Clone)", ""), Position = child.position });
+        return records;
     }
-
+    private void InstantiateAndLoadSavedObjects(List<SceneObjectRecord> records, Transform container)
+    {
+        foreach (var record in records)
+        {
+            var instance = record.Instantiate(container);
+            if (instance != null && instance.TryGetComponent<ISceneSaveable>(out var owner)) record.Restore(owner);
+        }
+    }
+    private void ProcessElapsedTimeForChildren(int pastTime, Transform parent)
+    {
+        // Restored geometry must be queryable before the first physics/trigger callbacks.
+        Physics2D.SyncTransforms();
+        foreach (var source in parent.GetComponentsInChildren<LocalHeatSource>(true)) source.RefreshOverlaps();
+        var racks = new List<GameClock.ITickable>();
+        var others = new List<GameClock.ITickable>();
+        foreach (Transform child in parent)
+        {
+            if (!child.TryGetComponent<GameClock.ITickable>(out var tickable)) continue;
+            if (tickable is WoodRack) racks.Add(tickable);
+            else others.Add(tickable);
+        }
+        ReplayMinutes(racks, others, GameClock.CalculateElapsedGameMinutesSinceTime(pastTime));
+    }
+    private static void ReplayMinutes(IReadOnlyList<GameClock.ITickable> racks, IReadOnlyList<GameClock.ITickable> others, int minutes)
+    {
+        for (int minute = 0; minute < minutes; minute++)
+        {
+            // Same order as live ticks: racks consume starting heat, then fires consume fuel.
+            foreach (var rack in racks) rack.OnGameMinuteTick();
+            foreach (var other in others) other.OnGameMinuteTick();
+        }
+    }
+    private string GetSceneFileName() => GetSceneSaveFileName(SceneManager.GetActiveScene().name, SceneSaveSuffix);
+    public static string GetSceneSaveFileName(string sceneName, string suffix = "") =>
+        sceneName + (string.IsNullOrEmpty(suffix) ? "" : "_" + suffix) + "_savedData.json";
 #if UNITY_EDITOR
-    // Editor tooling deletes persisted world objects only, never global player data.
-    public static bool DeleteSceneSave(string sceneName, string suffix = "") {
-        if (Application.isPlaying)
-            throw new System.InvalidOperationException("Delete scene saves outside Play Mode.");
-        if (string.IsNullOrWhiteSpace(sceneName))
-            throw new System.ArgumentException("A scene name is required.", nameof(sceneName));
-
-        string fileName = GetSceneSaveFileName(sceneName, suffix);
-        if (fileName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
-            fileName.Contains('/') || fileName.Contains('\\'))
+    public static bool DeleteSceneSave(string sceneName, string suffix = "")
+    {
+        if (Application.isPlaying) throw new System.InvalidOperationException("Delete scene saves outside Play Mode.");
+        if (string.IsNullOrWhiteSpace(sceneName)) throw new System.ArgumentException("A scene name is required.", nameof(sceneName));
+        string file = GetSceneSaveFileName(sceneName, suffix);
+        if (file.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || file.Contains('/') || file.Contains('\\'))
             throw new System.ArgumentException("Scene name and suffix must form a filename, not a path.");
-
-        if (!JsonPersistence.JsonExists(fileName)) return false;
-        JsonPersistence.DeleteFile(fileName);
-        if (SceneManager.GetActiveScene().name == sceneName &&
-            string.Equals(SceneSaveSuffix ?? "", suffix ?? "", System.StringComparison.Ordinal))
-            _isFirstVisit = null;
+        if (!JsonPersistence.JsonExists(file)) return false;
+        JsonPersistence.DeleteFile(file);
+        if (SceneManager.GetActiveScene().name == sceneName && (SceneSaveSuffix ?? "") == (suffix ?? "")) _isFirstVisit = null;
         return true;
     }
 #endif
-
-    public static void ClearTWNSaves(HashSet<string> twnSceneNames) {
-        string[] files = Directory.GetFiles(Application.persistentDataPath, "*_savedData.json");
-        foreach (string file in files) {
-            string fileName = Path.GetFileName(file);
-            string baseName = fileName.Substring(0, fileName.Length - "_savedData.json".Length);
-            int lastUnderscore = baseName.LastIndexOf('_');
-            if (lastUnderscore < 0) continue;
-            string sceneName = baseName.Substring(0, lastUnderscore);
-            string suffix = baseName.Substring(lastUnderscore + 1);
-            // Clear legacy numbered runs and authored location variants, never unsuffixed saves.
-            if ((int.TryParse(suffix, out _) || suffix.StartsWith("twn-", System.StringComparison.Ordinal))
-                && twnSceneNames.Contains(sceneName))
-                JsonPersistence.DeleteFile(fileName);
+    public static void ClearTWNSaves(HashSet<string> twnSceneNames)
+    {
+        foreach (string file in Directory.GetFiles(Application.persistentDataPath, "*_savedData.json"))
+        {
+            string name = Path.GetFileName(file);
+            string baseName = name.Substring(0, name.Length - "_savedData.json".Length);
+            int split = baseName.LastIndexOf('_');
+            if (split < 0) continue;
+            string scene = baseName.Substring(0, split), suffix = baseName.Substring(split + 1);
+            if ((int.TryParse(suffix, out _) || suffix.StartsWith("twn-", System.StringComparison.Ordinal)) && twnSceneNames.Contains(scene))
+                JsonPersistence.DeleteFile(name);
         }
     }
 }
