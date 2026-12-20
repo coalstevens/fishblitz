@@ -30,13 +30,9 @@ public class PlacedMountedRod : MonoBehaviour, InteractInput.IInteractable, ISce
     [SerializeField] private float _shakeStrength = 1;
     [SerializeField] private int _shakeVibrato = 10;
     [SerializeField] private float _shakeRandomness = 90;
-    private Inventory _inventory;
     private SpriteRenderer _spriteRenderer;
     private Reactive<bool> _fishOn = new Reactive<bool>(false);
     private Reactive<bool> _selected = new Reactive<bool>(false);
-    private FishingGame _fishBar;
-    private Coroutine _changeStateRoutine;
-    private InteractInput _activeGridCell;
     private List<Action> _unsubscribeHooks = new();
 
     public Collider2D ObjCollider {
@@ -68,12 +64,8 @@ public class PlacedMountedRod : MonoBehaviour, InteractInput.IInteractable, ISce
 
     private void Awake()
     {
-        // References
-        _activeGridCell = GameObject.FindWithTag("ActiveGridCell").GetComponent<InteractInput>();
-        _inventory = GameObject.FindWithTag("Inventory").GetComponent<Inventory>();
-        _fishBar = GameObject.FindWithTag("Player").GetComponentInChildren<FishingGame>(true);
-        _changeStateRoutine = StartCoroutine(ChangeStateRoutine());
         _spriteRenderer = WorldObjectVisual.RendererFor(this);
+        StartCoroutine(ChangeStateRoutine());
     }
     
     private void OnEnable() {
@@ -88,6 +80,7 @@ public class PlacedMountedRod : MonoBehaviour, InteractInput.IInteractable, ISce
     private void OnDisable() {
         foreach (var hook in _unsubscribeHooks)
             hook();
+        _unsubscribeHooks.Clear();
     }
 
     private void Shake()
@@ -116,41 +109,9 @@ public class PlacedMountedRod : MonoBehaviour, InteractInput.IInteractable, ISce
         }
     }
 
-    private void Update()
-    {
-        List<Collider2D> _results = new List<Collider2D>();
-        //Physics2D.OverlapBox(_activeGridCell.GetActiveCursorLocation() + new Vector3(0.5f, 0.5f, 0f), new Vector2(1, 1), 0, new ContactFilter2D().NoFilter(), _results);
-
-        bool _found = false;
-        foreach (var _result in _results)
-        {
-            var _rod = _result.gameObject.GetComponent<PlacedMountedRod>();
-            if (_rod == this)
-            {
-                _found = true;
-                _selected.Value = true;
-            }
-        }
-
-        if (!_found)
-        {
-            _selected.Value = false;
-        }
-    }
-
-    public bool CursorInteract(Vector3 cursorLocation)
-    {
-        if (!_fishOn.Value) {
-            Shake();
-            return true;
-        }
-
-        StopCoroutine(_changeStateRoutine);
-        //_inventory.TryAddItem("MountedRod", 1);
-        _fishBar.Play();
-        Destroy(gameObject);
-        return true;
-    }
+    // Archived mounted rods retain their saved/decorative state, but no longer launch
+    // the removed vertical fishing HUD (or bypass charged inventory-rod casting).
+    public bool CursorInteract(Vector3 cursorLocation) => false;
 
     private string _persistentID;
     public string PrefabId => _identifier;

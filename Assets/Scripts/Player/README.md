@@ -27,7 +27,7 @@ Weather + heat + game-minute ticks → wetness / temperature → sleep recovery
 
 - `PlayerState` tracks what the player is doing and answers what that state allows. `Current` is reactive; capability checks such as `CanMove()` are instance methods. `IsRunning` is driven by permitted movement input, not measured Rigidbody speed.
 - [Combat](../Combat/README.md) owns the shared motor, damage contracts, weapons, and projectiles. Player movement supplies intent; it does not overwrite physical velocity.
-- Item-use input remains outside this folder (`UseItemInput`); item definitions live in their feature folders. Inventory and world-heavy-object stacks are separate systems.
+- Item-use input remains outside this folder (`UseItemInput`); item definitions live in their feature folders. Inventory and world-heavy-object stacks are separate systems. [Fishing](../Fishing/README.md) coordinates hold-to-charge → bobber cast lob → DriftPhase → TickerPhase and heavy fish rewards/lob presentation.
 - [Scene](../Scene/README.md) owns transitions and scene-reference build validation. Player scene data provides saved position and pending-spawn handoff, not loading itself.
 - [Tutorial experiment](../TutorialExperiment/README.md) observes interaction/lesson events and temporarily overrides normal tutorial persistence.
 - Presentation is not yet purely passive: `PlayerAnimatorController` schedules some action-state resets. See its map before changing action duration or disabling animation.

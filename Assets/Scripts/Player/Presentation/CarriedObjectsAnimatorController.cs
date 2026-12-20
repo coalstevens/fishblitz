@@ -8,6 +8,32 @@ public class CarriedObjectsAnimatorController : MonoBehaviour
 {
     private WeightyObjectStack _playerCarriedObjects;
     List<Action> _unsubscribeHooks = new();
+    private readonly HashSet<string> _inFlight = new();
+
+    /// <summary>Presentation only: the carried record stays owned/saved by PlayerCarry.</summary>
+    public void SetItemInFlight(string persistentId, bool inFlight)
+    {
+        if (inFlight) _inFlight.Add(persistentId);
+        else _inFlight.Remove(persistentId);
+        if (_playerCarriedObjects != null) UpdateStackItemRenderers();
+    }
+
+    public bool TryGetItemRenderer(StoredWeightyObject item, out SpriteRenderer renderer)
+    {
+        renderer = null;
+        if (_playerCarriedObjects == null) return false;
+        int i = 0;
+        foreach (var stored in _playerCarriedObjects.StoredObjects)
+        {
+            if (stored == item)
+            {
+                renderer = transform.GetChild(i).GetComponent<SpriteRenderer>();
+                return renderer != null;
+            }
+            i++;
+        }
+        return false;
+    }
 
     private void OnEnable()
     {
@@ -35,7 +61,9 @@ public class CarriedObjectsAnimatorController : MonoBehaviour
         {
             Transform _child = transform.GetChild(i);
             _child.gameObject.SetActive(true);
-            _child.GetComponent<SpriteRenderer>().sprite = carriedObject.Type.NSCarry;
+            var renderer = _child.GetComponent<SpriteRenderer>();
+            renderer.sprite = carriedObject.Type.NSCarry;
+            renderer.enabled = !_inFlight.Contains(carriedObject.Record.PersistentID);
             // _child.GetComponent<SpriteRenderer>().sprite = carriedObject.Type.EWCarry;
             i++;
         }

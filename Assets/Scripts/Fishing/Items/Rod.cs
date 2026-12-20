@@ -1,28 +1,13 @@
 using UnityEngine;
 
-
 [CreateAssetMenu(fileName = "NewRod", menuName = "Items/Rod")]
-public class Rod : Inventory.Item, UseItemInput.IUsableOnTileMap, PlayerEnergyManager.IEnergyDepleting
+public class Rod : Inventory.Item, PlayerEnergyManager.IEnergyDepleting
 {
+    public const string FishableWaterLayer = "Water_Fishable";
+
     [SerializeField] private int _energyCost = 2;
     public int EnergyCost => _energyCost;
 
-    public bool UseOnTileMap(Inventory.ItemInstanceData instanceData, string tilemapLayerName, Vector3Int cursorLocation)
-    {
-        // if fishing stop fishing
-        if (PlayerState.Instance.Current.Value == PlayerStates.Fishing) {
-            PlayerState.Instance.TransitionTo(PlayerStates.Idle);
-            FishingGame.Instance.ReelInLine();
-            return true;
-        }
-
-        // if cursor is on water, start fishing
-        if (tilemapLayerName == "Water") {
-            PlayerState.Instance.TransitionTo(PlayerStates.Fishing);
-            FishingGame.Instance.CastForFish();
-            return true;
-        }
-        
-        return false;
-    }
+    // Rods start without a nearby tile target; water/energy commit is checked at touchdown.
+    public bool BeginCast(Vector2 direction) => FishingGame.Instance.BeginCast(this, direction);
 }

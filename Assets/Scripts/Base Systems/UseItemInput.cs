@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Assertions;
 using UnityEngine.EventSystems;
@@ -22,15 +21,6 @@ public class UseItemInput : MonoBehaviour
         public bool UseOnWorldObject(Inventory.ItemInstanceData instanceData, IUsableTarget interactableWorldObject, Vector3Int cursorLocation);
     }
 
-    public interface IUsableOnTileMap
-    {
-        /// <summary>
-        /// Uses tool on the interactive tilemap under player cursor. Returns false if ignored.
-        /// </summary>
-        /// ///
-        public bool UseOnTileMap(Inventory.ItemInstanceData instanceData, string tilemapLayerName, Vector3Int cursorLocation);
-    }
-
     public interface IUsableWithoutTarget
     {
         /// <returns> True if energy is used </returns>
@@ -49,6 +39,7 @@ public class UseItemInput : MonoBehaviour
     private PlayerCarry _playerCarry;
     private PlayerWheelBarrow _playerWheelBarrow;
     private bool _useItemQueued;
+    private Rod _castingRod;
     private Axe _swingAxe;
     private Axe.IUseableWithAxe _axeTarget;
     private float _swingStartedAt;
@@ -77,7 +68,6 @@ public class UseItemInput : MonoBehaviour
     private float _throwAngle;
     private float _throwFocusElapsed;
     private float _nextThrowTime;
-    private static readonly List<string> INTERACTABLE_TILEMAP_LAYERS = new List<string> { "Water" };
 
     private void OnEnable()
     {
@@ -111,6 +101,7 @@ public class UseItemInput : MonoBehaviour
         {
             CancelCarryUse();
             CancelAxeSwing();
+            CancelRodCast();
         });
         _unsubscribeStack = _playerCarry.CarriedStack.StoredObjects.OnChange(_ =>
         {
@@ -131,6 +122,7 @@ public class UseItemInput : MonoBehaviour
         _unsubscribeHealth?.Invoke();
         CancelCarryUse();
         CancelAxeSwing();
+        CancelRodCast();
         _useItemQueued = false;
         _carryPressReserved = false;
         _nextThrowTime = 0f;
@@ -140,6 +132,13 @@ public class UseItemInput : MonoBehaviour
     {
         UpdateAxeSwing();
         UpdateCarryUse();
+        if (_castingRod != null)
+        {
+            if (_inventory.GetActiveItem() != _castingRod || _playerCarry.IsCarrying.Value)
+                CancelRodCast();
+            else if (FishingGame.Instance == null || !FishingGame.Instance.IsCasting)
+                _castingRod = null;
+        }
         if (!_useItemQueued) return;
         _useItemQueued = false;
 
@@ -155,16 +154,22 @@ public class UseItemInput : MonoBehaviour
 
         if (!state.CanUseItem()) return;
 
-        IUsableTarget _targetWorldObject = _playerCursor.FindTarget<IUsableTarget>();
-        Vector3Int _cursorLocation = _playerCursor.GridPosition;
-        string _targetTileMapTag = _playerCursor.FindInteractableTileMapByTags(INTERACTABLE_TILEMAP_LAYERS);
+        // Target-free rods must not search world objects or tilemaps before charging.
+        if (!_playerCarry.IsCarrying.Value && _inventory.GetActiveItem() is Rod rod)
+        {
+            if (rod.BeginCast(_playerCursor.InteractDirection)) _castingRod = rod;
+            return;
+        }
 
-        if (TryUseCarriedObject(_targetWorldObject)) return;
-        if (TryUseInventoryItem(_cursorLocation, _targetTileMapTag, _targetWorldObject)) return;
+        IUsableTarget target = _playerCursor.FindTarget<IUsableTarget>();
+        if (TryUseCarriedObject(target)) return;
+        TryUseInventoryItem(_playerCursor.GridPosition, target);
     }
 
     private void OnUseItem()
     {
+        // Fishing owns this press, even if its Update ends the game before ours runs.
+        if (_state != null && _state.Current.Value == PlayerStates.Catching) return;
         // The whole carrying press belongs to tap/hold, including its final release.
         if (_carryPressReserved || (_playerCarry != null && _playerCarry.IsCarrying.Value)) return;
         _useItemQueued = true;
@@ -295,7 +300,7 @@ public class UseItemInput : MonoBehaviour
         return true;
     }
 
-    private bool TryUseInventoryItem(Vector3Int cursorLocation, string targetTilemapTag, IUsableTarget targetWorldObject)
+    private bool TryUseInventoryItem(Vector3Int cursorLocation, IUsableTarget targetWorldObject)
     {
         _logger.Info("Trying to use inventory item");
         Inventory.Item _activeItem = _inventory.GetActiveItem();
@@ -318,9 +323,15 @@ public class UseItemInput : MonoBehaviour
             return true;
         }
         if (TryUseItemOnWorldObject(_activeItem, _activeItemInstanceData, cursorLocation, targetWorldObject)) return true;
-        if (TryUseItemOnTileMap(_activeItem, _activeItemInstanceData, targetTilemapTag, cursorLocation)) return true;
         if (TryUseItemWithoutTarget(_activeItem, _activeItemInstanceData)) return true;
         return false;
+    }
+
+    private void CancelRodCast()
+    {
+        if (_castingRod != null && FishingGame.Instance != null && FishingGame.Instance.IsCasting)
+            FishingGame.Instance.ReelInLine();
+        _castingRod = null;
     }
 
     private void UpdateAxeSwing()
@@ -375,21 +386,6 @@ public class UseItemInput : MonoBehaviour
                     PlayHitSound(item, instanceData);
                     return true;
                 }
-            }
-        }
-        return false;
-    }
-
-    private bool TryUseItemOnTileMap(Inventory.Item item, Inventory.ItemInstanceData instanceData, string tilemapLayerName, Vector3Int cursorLocation)
-    {
-        _logger.Info("Trying to use item on tilemap");
-        if (item is IUsableOnTileMap)
-        {
-            if (((IUsableOnTileMap)item).UseOnTileMap(instanceData, tilemapLayerName, cursorLocation))
-            {
-                DepleteUseEnergy(item, instanceData);
-                PlayHitSound(item, instanceData);
-                return true;
             }
         }
         return false;

@@ -16,6 +16,10 @@ Repair Box → SawmillRepairProgress → wheel + mill access
 - Other boxes keep their existing prize-prefab/item behavior. Repair cost/type belongs to its dedicated BoxData, not the shared Box prefab.
 - Mill access is gated only when `_requiresSawmillRepair` is enabled (SawmillInterior). Locked clicks/deposits return false; contents are not consumed. Saved Running state cannot animate/run a locked mill. Repaired saw idle/off behavior stays separate from the always-spinning repaired exterior wheel.
 
+## Archived mounted rods
+
+- `PlacedMountedRod` retains existing decorative bite/shake state and saved `fishOnState` for archived rod props/tile placement helpers. Its interaction no longer destroys the prop or launches the retired vertical fishing HUD. Active [fishing](../Fishing/README.md) starts only through inventory-rod charged casts.
+
 ## Placement and visual anchors
 
 | Owner | Responsibility |

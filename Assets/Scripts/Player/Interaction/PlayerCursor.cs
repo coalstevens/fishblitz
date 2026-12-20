@@ -109,23 +109,11 @@ public class PlayerCursor : MonoBehaviour
         return null;
     }
 
-    public string FindInteractableTileMapByTags(List<string> tilemapTags)
+    public static bool HasTileOnLayer(Tilemap tilemap, Vector3 worldPosition, string layerName)
     {
-        List<string> foundInteractableTags = new();
-        Tilemap[] tilemaps = FindObjectsByType<Tilemap>();
-        Vector3Int cursorPosition = GridPosition;
-
-        foreach (Tilemap tilemap in tilemaps)
-            if (IsWorldPositionInTilemap(tilemap, cursorPosition) && tilemapTags.Contains(tilemap.tag))
-                foundInteractableTags.Add(tilemap.tag);
-
-        if (foundInteractableTags.Count == 0)
-            return null;
-
-        if (foundInteractableTags.Count > 1)
-            Debug.LogWarning($"There are {foundInteractableTags.Count} tilemaps with matching tags on this cursor location.");
-
-        return foundInteractableTags[0];
+        return tilemap != null && tilemap.isActiveAndEnabled
+            && tilemap.gameObject.layer == LayerMask.NameToLayer(layerName)
+            && tilemap.HasTile(tilemap.WorldToCell(worldPosition));
     }
 
     public bool TryGetUnoccupiedTileNearPlayer(out Vector3Int tile)
@@ -209,12 +197,6 @@ public class PlayerCursor : MonoBehaviour
             int byScore = b.Score.CompareTo(a.Score);
             return byScore != 0 ? byScore : a.Distance.CompareTo(b.Distance);
         });
-    }
-
-    private static bool IsWorldPositionInTilemap(Tilemap tilemap, Vector3 worldPosition)
-    {
-        Vector3Int cellPosition = tilemap.WorldToCell(worldPosition);
-        return tilemap.GetTile(cellPosition) != null;
     }
 
     private static Vector2 DirectionToVector(CompassDirection direction)

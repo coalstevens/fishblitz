@@ -1,406 +1,575 @@
-using System.Collections;
+using System;
 using System.Collections.Generic;
-using System.Linq;
-using DG.Tweening;
 using UnityEngine;
+using UnityEngine.Assertions;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
+using UnityEngine.Tilemaps;
 
+/// <summary>Charge/cast/Drift/Ticker lifecycle, unlit views, and immediate heavy-fish rewards.</summary>
 public class FishingGame : MonoBehaviour
 {
     private static FishingGame _instance;
-    public static FishingGame Instance {
-        get => _instance;
-    }
-    [SerializeField] private float _startHeight;
-    [SerializeField] private float _endHeight;
-    [SerializeField] private Vector2 _biteTimeRange = new Vector2(3f, 10f);
-    [SerializeField] private SpriteRenderer _barSprite;
-    [SerializeField] private GameObject _fishCursor;
-    [SerializeField] private GameObject _triggersContainer;
-    [SerializeField] private GameObject _fishBarTriggerPrefab;
+    public static FishingGame Instance => _instance;
+
+    [Header("Authored child views")]
+    [SerializeField] private FishingPowerView _powerView;
+    [SerializeField] private FishingDriftView _driftView;
+    [SerializeField] private FishingTickerView _tickerView;
+    [SerializeField] private FishingCatchView _catchView;
+
+    [Header("Ticker Phase (model units)")]
+    [SerializeField, Min(0.1f)] private float _barLength = 5f;
+    [SerializeField, Min(0.01f)] private float _cursorSpeed = 2f;
+    [SerializeField] private float[] _targetWidths = { 0.9f, 0.6f, 0.3f };
+    [Header("Species")]
     [SerializeField] private GameObject _fishTypeContainer;
-    [SerializeField] private Inventory _inventory;
-    private PlayerCaptureLogs _captureLogs;
-    
-    [Header("Sound Effects")]
+
+    [Header("Casting")]
+    [SerializeField, Min(0.01f)] private float _castChargeDuration = 1f;
+    [SerializeField, Min(0.01f)] private float _minimumCastDistance = 1f;
+    [SerializeField, Min(0.01f)] private float _maximumCastDistance = 8f;
+    [SerializeField, Min(0.01f)] private float _castLobDuration = 0.5f;
+    [SerializeField, Min(0f)] private float _castLobHeight = 1.5f;
+    [SerializeField, Min(0f)] private float _castLaunchHeight = 0.75f;
+
+    [Header("Drift Phase")]
+    [SerializeField, Min(0.01f)] private float _bobberSpeed = 1.75f;
+    [SerializeField, Min(0f)] private float _bobberAcceleration = 5f;
+    [SerializeField, Min(1f)] private float _bobberWidthPixels = 5f;
+    [SerializeField, Min(0f)] private float _bankClearancePixels = 5f;
+    private float _bobberRadius = 0.1f;
+    [SerializeField, Min(0.01f)] private float _fishSwimSpeed = 2f;
+    [SerializeField] private Vector2 _fishSpawnInterval = new(10f, 18f);
+    [SerializeField, Min(0.01f)] private float _fishPassHalfRange = 3f;
+    [SerializeField, Min(0f)] private float _silhouetteFadeDuration = 0.35f;
+
+    [Header("Catch lob (visual only; hands own the fish immediately)")]
+    [SerializeField, Min(0.01f)] private float _lobDuration = 0.65f;
+    [SerializeField, Min(0f)] private float _lobHeight = 1.5f;
+
+    [Header("Optional sounds")]
     [SerializeField] private SoundData _missedSound;
     [SerializeField] private SoundData _caughtSound;
     [SerializeField] private SoundData _hitTriggerSound;
     [SerializeField] private SoundData _reelingInSound;
-    [SerializeField] private AudioSource _audioSource;
 
-    private System.Action _stopReelingSFXCB;
+    private PlayerCarry _carry;
+    private PlayerState _state;
+    private PlayerInput _input;
+    private PlayerCaptureLogs _captureLogs;
+    private PlayerEnergyManager _energy;
+    private CarriedObjectsAnimatorController _carryView;
+    private InputAction _useAction;
+    private InputAction _moveAction;
+    private InputAction _cancelAction;
+    private CastPhase _castPhase;
+    private Rod _castRod;
+    private bool _isCharging;
+    private bool _isCasting;
+    private bool _castReleaseQueued;
+    private float _chargeStartedAt;
+    private float _releaseHeldSeconds;
+    private float _castElapsed;
+    private Vector3 _castOrigin;
+    private Vector3 _castDirection;
+    private Vector3 _castLanding;
+    public bool IsCasting => _isCharging || _isCasting;
+    private bool IsBusy => IsCasting || _isDrifting || _isTicking || _landing;
 
-    [Header("Shake Options")]
-    [SerializeField] private float _shakeDuration = 1;
-    [SerializeField] private float _shakeStrength = 1;
-    [SerializeField] private int _shakeVibrato = 10;
-    [SerializeField] private float _shakeRandomness = 90;
-
-    [Header("Fish Indicator Options")]
-    [SerializeField] private float _forceStrength = 2f;
-    [SerializeField] private float _positionRadius = 1f;
-    [SerializeField] private float _mass = 1f;
-
-    [Header("Overlay Options")]
-    [SerializeField] private SpriteRenderer _overlaySpriteRenderer; // Highlights all of fish bar
-    [SerializeField] private Sprite _greyOverlay;
-    [SerializeField] private Sprite _redOverlay;
-    [SerializeField] private float _blinkDuration = 0.2f;
-
-    [SerializeField] Logger _logger = new();
-
-    private Collider2D _playerCollider;
-    private Collider2D _gameCursorCollider;
-    private Rigidbody2D _gameCursorRB;
-    private List<FishBarTrigger> _triggers;
-    private SpriteRenderer _bar;
-    private bool _failed;
-    private int _roundNumber;
-    private Vector2 _gameCursorStartPosition = new Vector2(0f, 3.68658f); // Start position of cursor
+    private TickerPhase _tickerPhase;
+    private DriftPhase _driftPhase;
+    private FishingWaterArea _water;
+    private bool _horizontal;
+    private float _controlPlane;
+    private float _nextFish;
+    private bool _isDrifting;
+    private bool _cancelQueued;
     private FishType _fishType;
-    private Coroutine _waitForFish;
-    private GameClock.Seasons _gameStartSeason;
-    private GameClock.DayPeriods _gameStartPeriod;
-    
-    // Fields below map the normalized trigger positions to the 
-    // actual length of the fishbar play area, uses y = mx + b
-    public static readonly float TRIGGER_MAPPING_SLOPE = 3.35f;
-    public static readonly float TRIGGER_MAPPING_INTERCEPT = 0.35f;
+    private readonly List<FishType> _fishTypes = new();
+    private Action _unsubscribeState;
+    private Vector3 _fishPosition;
+    private bool _isTicking;
+    private bool _clickQueued;
+    private bool _landing;
+    private float _lobElapsed;
+    private StoredWeightyObject _caughtFish;
+    private Action _stopReeling;
 
-    private void Awake() {
+    private void Awake()
+    {
         _instance = this;
-        _bar = GetComponent<SpriteRenderer>();
-        _captureLogs = FindAnyObjectByType<PlayerCaptureLogs>();
+        _carry = GetComponentInParent<PlayerCarry>();
+        Assert.IsNotNull(_carry);
+        _state = _carry.GetComponent<PlayerState>();
+        _input = _carry.GetComponent<PlayerInput>();
+        _captureLogs = _carry.GetComponent<PlayerCaptureLogs>();
+        _energy = _carry.GetComponent<PlayerEnergyManager>();
+        _carryView = _carry.GetComponentInChildren<CarriedObjectsAnimatorController>(true);
+        Assert.IsNotNull(_state);
+        Assert.IsNotNull(_input);
+        Assert.IsNotNull(_captureLogs);
+        Assert.IsNotNull(_energy);
+        Assert.IsNotNull(_carryView);
+        Assert.IsNotNull(_fishTypeContainer);
+        Assert.IsNotNull(_powerView);
+        Assert.IsNotNull(_driftView);
+        Assert.IsNotNull(_tickerView);
+        Assert.IsNotNull(_catchView);
+        foreach (var fish in _fishTypeContainer.GetComponentsInChildren<FishType>(true))
+            if (fish.HasValidHeavyCatch()) _fishTypes.Add(fish);
+        _powerView.SetVisible(false);
+        _driftView.SetVisible(false);
+        _tickerView.SetVisible(false);
+        _catchView.Hide();
     }
 
-    // Play the fishing mini game
-    public void Play()
+    private void OnEnable()
     {
-        _fishTypeContainer.SetActive(true);
-        _triggersContainer.SetActive(true);
-        _barSprite.gameObject.SetActive(true);
-        _bar.enabled = true;
-        _overlaySpriteRenderer.gameObject.SetActive(true);
-        _playerCollider = GameObject.FindWithTag("Player").GetComponent<Collider2D>();
-        _gameCursorCollider = _fishCursor.GetComponent<Collider2D>();
-        _gameCursorRB = _fishCursor.GetComponent<Rigidbody2D>();
-        InitializeNewGame();
-        InitializeNewRound(_fishType.Rounds[_roundNumber]);
-        StartCoroutine(PlayRound(_fishType.Rounds[_roundNumber].GameSpeed));
-    }
-    private IEnumerator WaitForFishToBite()
-    {
-        yield return new WaitForSeconds(UnityEngine.Random.Range(_biteTimeRange.x, _biteTimeRange.y));
-        Play();
-    }
-
-    public void CastForFish() {
-        _waitForFish = StartCoroutine(WaitForFishToBite());
-    }
-    
-    public void ReelInLine() {
-        StopCoroutine(_waitForFish);
-    }
-
-    private void InitializeNewGame()
-    {
-        _logger.Info("New game started.");
-        _stopReelingSFXCB = AudioManager.PlayLoopingSFX(_audioSource, _reelingInSound);
-        PlayerState.Instance.TransitionTo(PlayerStates.Catching);
-        _fishType = GetRandomValidFishType();
-        _gameStartPeriod = GameClock.Instance.GameDayPeriod;
-        _gameStartSeason = GameClock.Instance.GameSeason;
-        _overlaySpriteRenderer.sprite = null;
-        _failed = false;
-        _roundNumber = 0;
-    }
-
-    private void InitializeNewRound(FishingRound round) 
-    {
-        _logger.Info($"Round {_roundNumber} start");
-
-        // Reset game
-        foreach (Transform _child in _triggersContainer.transform)
-            Destroy(_child.gameObject);
-        ResetFishCursor();
-
-        // Configure next round
-        _triggers = InstantiateTriggers(GenerateNormalizedTriggerPositions(round));
-        if (round.HasOscillatingTriggers) 
-            ConfigureTriggerOscillation(_triggers, round);
-    }
-
-    // Called from FishBarTrigger
-    // Checks whether passed trigger was unfulfilled
-    private void PassedFishBarTrigger(FishBarTrigger fishBarTrigger)
-    {
-        if (fishBarTrigger.Fulfilled == false)
-            _failed = true;
-    }
-
-    private IEnumerator PlayRound(float duration)
-    {
-        // Gameplay loop
-        float _time = 0f;
-        while (_time < duration)
+        _useAction = _input.actions.FindAction("Player/UseItem", true);
+        _moveAction = _input.actions.FindAction("Player/Move", true);
+        _cancelAction = _input.actions.FindAction("Player/Interact", true);
+        // Callbacks only queue; UI checks and state changes happen after input processing.
+        _useAction.started += OnClickStarted;
+        _useAction.canceled += OnCastReleased;
+        _cancelAction.started += OnCancelStarted;
+        _unsubscribeState = _state.Current.OnChange(next =>
         {
-            UpdateGameCursor(Mathf.InverseLerp(0, duration, _time));
-            float _elapsed = Time.deltaTime;
-            yield return new WaitForSeconds(_elapsed);
-            _time += _elapsed;
-            if (_failed)
-                break;
+            if (IsBusy && next != PlayerStates.Catching) CancelGame();
+        });
+    }
+
+    private void OnDisable()
+    {
+        if (_useAction != null)
+        {
+            _useAction.started -= OnClickStarted;
+            _useAction.canceled -= OnCastReleased;
         }
-        
-        // Check if failed
-        if (_failed || _triggers.Any(trigger => trigger.Fulfilled == false)) {
-            HandleGameFail();
-            yield break;
-        }
-
-        // Round won! Check if it was the last round
-        _roundNumber++;
-        if (_roundNumber >= _fishType.Rounds.Count) {
-            HandleGameWin();
-            yield break;
-        }
-
-        // Move to next round
-        InitializeNewRound(_fishType.Rounds[_roundNumber]);
-        StartCoroutine(PlayRound(_fishType.Rounds[_roundNumber].GameSpeed));
+        if (_cancelAction != null) _cancelAction.started -= OnCancelStarted;
+        _unsubscribeState?.Invoke();
+        _unsubscribeState = null;
+        CancelGame();
     }
 
-    // Move cursor and stretch fillbar to match
-    public void UpdateGameCursor(float percent)
+    private void OnDestroy()
     {
-        float _currHeight = Mathf.Lerp(_startHeight, _endHeight, percent);
-        _barSprite.size = new Vector2(_barSprite.size.x, _currHeight);
-
-        if (!_failed)
-            _fishCursor.transform.localPosition = new Vector2(_fishCursor.transform.localPosition.x, _currHeight);
+        if (_instance == this) _instance = null;
     }
 
-    private void HandleGameWin() {
-        PlayerState.Instance.TransitionTo(PlayerStates.Celebrating);
-        AudioManager.PlaySFX(_audioSource, _caughtSound);
-        _inventory.AddItemOrDrop(_fishType.CaughtItem, 1, _playerCollider);
-        _captureLogs.FishingLog.AddToLog(_fishType.CaughtItem.ItemLabel);
-        _stopReelingSFXCB();
-        _stopReelingSFXCB = null;
-        EndGame();
-    }
-
-    private void HandleGameFail()
+    /// <summary>Reserve a rod press without requiring nearby water. Release determines the actual landing.</summary>
+    public bool BeginCast(Rod rod, Vector2 direction)
     {
-        transform.DOShakePosition(_shakeDuration, _shakeStrength, _shakeVibrato, _shakeRandomness);
-        StartCoroutine(FailRoutine());
+        if (IsBusy || !isActiveAndEnabled || rod == null || !_state.CanUseItem()
+            || !_input.inputIsActive || !_useAction.enabled || !_energy.IsSufficientEnergyAvailable(rod)) return false;
+        _castPhase = new CastPhase(_castChargeDuration, _minimumCastDistance, _maximumCastDistance);
+        _castRod = rod;
+        _horizontal = Mathf.Abs(direction.x) >= Mathf.Abs(direction.y);
+        _castDirection = _horizontal
+            ? (direction.x < 0f ? Vector3.left : Vector3.right)
+            : (direction.y < 0f ? Vector3.down : Vector3.up);
+        _castOrigin = _carry.transform.position;
+        _controlPlane = _horizontal ? _castOrigin.y : _castOrigin.x;
+        _chargeStartedAt = Time.time;
+        _releaseHeldSeconds = 0f;
+        // A tap can be pressed/released before this Update handles the queued tool use.
+        _castReleaseQueued = !_useAction.IsPressed();
+        _isCharging = true;
+        _clickQueued = _cancelQueued = false;
+        _state.TransitionTo(PlayerStates.Catching);
+        _powerView.SetVisible(true);
+        _powerView.Render(_castPhase.Power);
+        return true;
     }
 
-    private IEnumerator FailRoutine()
+    private void LaunchCast()
     {
-        // Blink fishbar red/grey twice
-        _overlaySpriteRenderer.sprite = _redOverlay;
-        yield return new WaitForSeconds(_blinkDuration);
-        _overlaySpriteRenderer.sprite = _greyOverlay;
-        yield return new WaitForSeconds(_blinkDuration);
-        _overlaySpriteRenderer.sprite = _redOverlay;
-        yield return new WaitForSeconds(_blinkDuration);
-        _overlaySpriteRenderer.sprite = _greyOverlay;
-
-        LaunchFishCursor();
-        _stopReelingSFXCB();
-        yield return new WaitForSeconds(1.5f);
-        PlayerState.Instance.TransitionTo(PlayerStates.Idle);
-        EndGame();
+        _castLanding = _castOrigin + _castDirection * _castPhase.Distance;
+        var maps = FindObjectsByType<Tilemap>();
+        // Invalid landings still get a lob, using native art scale if there is no water sprite.
+        if (!TryGetWaterPixelSize(maps, _castLanding, out float pixelSize))
+            pixelSize = 1f / _driftView.BobberSprite.pixelsPerUnit;
+        _bobberRadius = _bobberWidthPixels * pixelSize * 0.5f;
+        _isCharging = _castReleaseQueued = false;
+        _isCasting = true;
+        _castElapsed = 0f;
+        _powerView.SetVisible(false);
+        _driftView.SetVisible(true);
+        _driftView.HideFish();
+        RefreshBobberView(_castOrigin + Vector3.up * _castLaunchHeight);
     }
 
-    private void EndGame() {
-        _fishTypeContainer.SetActive(false);
-        _triggersContainer.SetActive(false);
-        _barSprite.gameObject.SetActive(false);
-        _overlaySpriteRenderer.gameObject.SetActive(false);
-        _bar.enabled = false;
-    }
-
-    /// <summary>
-    /// Determines result of keypress. Success, Hit, or Failed
-    /// </summary>
-    private void OnUseItem()
+    private static bool TryGetWaterPixelSize(IEnumerable<Tilemap> maps, Vector3 target, out float pixelSize)
     {
-        if (PlayerState.Instance.Current.Value != PlayerStates.Fishing &&
-            PlayerState.Instance.Current.Value != PlayerStates.Catching)
-            return;
+        foreach (var map in maps)
+            if (PlayerCursor.HasTileOnLayer(map, target, Rod.FishableWaterLayer)
+                && FishingWaterArea.TryGetPixelSize(map, target, out pixelSize)) return true;
+        pixelSize = 0f;
+        return false;
+    }
 
-        // ignore if lost already
-        if (_failed)
-            return;
+    private bool TryPrepareDrift()
+    {
+        var maps = FindObjectsByType<Tilemap>();
+        if (!TryGetWaterPixelSize(maps, _castLanding, out float pixelSize)) return false;
+        _bobberRadius = _bobberWidthPixels * pixelSize * 0.5f;
+        // Cover the full art, including its slightly greater height, even with reduced bank tuning.
+        Sprite bobberSprite = _driftView.BobberSprite;
+        float halfHeight = _bobberRadius * bobberSprite.bounds.size.y / bobberSprite.bounds.size.x;
+        float clearance = Mathf.Max(_bankClearancePixels * pixelSize, _bobberRadius, halfHeight);
+        var water = new FishingWaterArea(maps);
+        if (!water.TryGetSpan(_castLanding, _horizontal, out float waterMinimum, out float waterMaximum,
+                clearance, requireSeedInside: true)) return false;
+        float origin = _horizontal ? _castOrigin.x : _castOrigin.y;
+        float landing = _horizontal ? _castLanding.x : _castLanding.y;
+        if (!_castPhase.TryLimitSpan(origin, landing, waterMinimum, waterMaximum, out float minimum, out float maximum))
+            return false;
+        _water = water;
+        _driftPhase = new DriftPhase(minimum, maximum, _bobberRadius, _bobberSpeed,
+            _driftView.SilhouetteSize.x, _driftView.SilhouetteSize.y, 0f, landing, _bobberAcceleration);
+        return _fishType == null || HasCrossingWater();
+    }
 
-        // Check for hit or miss
-        // Checks for unfulfilled triggers under game cursor
-        List<Collider2D> _results = new List<Collider2D>();
-        _gameCursorCollider.Overlap(ContactFilter2D.noFilter, _results);
-        List<FishBarTrigger> _overlappedTriggers = _results
-            .Select(collider => collider.GetComponent<FishBarTrigger>())
-            .Where(trigger => trigger != null)
-            .OrderBy(trigger => trigger.transform.position.y)
-            .ToList();
-
-        foreach(var trigger in _overlappedTriggers) {
-            if (trigger.Fulfilled) 
-                continue;
-            // Yay, a hit!
-            trigger.Fulfilled = true;
-            AudioManager.PlaySFX(_audioSource, _hitTriggerSound);
+    private void CompleteCast()
+    {
+        // Eligibility is sampled at touchdown. Empty waters are still castable.
+        _fishType = SelectFish();
+        if (_castRod == null || !_energy.IsSufficientEnergyAvailable(_castRod) || !TryPrepareDrift())
+        {
+            PlaySound(_missedSound);
+            CancelGame();
             return;
         }
-
-        // Missed!
-        _failed = true;
+        // Only a valid, playable water landing commits energy. Nothing is charged for a failed cast.
+        _energy.DepleteEnergy(_castRod.EnergyCost);
+        _castRod = null;
+        _castPhase = null;
+        _isCasting = false;
+        _isDrifting = true;
+        _clickQueued = _cancelQueued = false;
+        _nextFish = NextFishDelay();
+        RefreshDriftView();
     }
 
-    private void ResetFishCursor()
+    public void ReelInLine() => CancelGame();
+
+    private FishType SelectFish()
     {
-        _gameCursorRB.transform.SetLocalPositionAndRotation(_gameCursorStartPosition, Quaternion.identity);
-        _gameCursorRB.bodyType = RigidbodyType2D.Kinematic;
+        FishType fish = null;
+        int count = 0;
+        string scene = SceneManager.GetActiveScene().name;
+        var clock = GameClock.Instance;
+        // Reservoir sampling keeps selection uniform without a temporary candidates list.
+        foreach (var candidate in _fishTypes)
+            if (candidate != null && candidate.IsCatchableIn(scene)
+                && candidate.SpawnableSeasons.Contains(clock.GameSeason)
+                && candidate.SpawnablePeriods.Contains(clock.GameDayPeriod)
+                && _carry.HasEnoughSpace(candidate.CaughtObject.Weight)
+                && UnityEngine.Random.Range(0, ++count) == 0)
+                fish = candidate;
+        return fish;
     }
 
-    private void LaunchFishCursor()
+    private void BeginTickerPhase()
     {
-        _gameCursorRB.bodyType = RigidbodyType2D.Dynamic;
-        _gameCursorRB.mass = _mass;
-
-        Vector2 randomForce = new Vector2(Random.Range(-_forceStrength, _forceStrength), Random.Range(_forceStrength - 1, _forceStrength));
-        _gameCursorRB.AddForceAtPosition(randomForce, (Vector2)_fishCursor.transform.position + (Random.insideUnitCircle * _positionRadius), ForceMode2D.Impulse);
-        AudioManager.PlaySFX(_audioSource, _missedSound);
+        _isDrifting = false;
+        _driftPhase = null;
+        _water = null;
+        _driftView.SetVisible(false);
+        _tickerPhase = new TickerPhase(_barLength, _cursorSpeed, _targetWidths);
+        _tickerView.SetVisible(true);
+        _isTicking = true;
+        _clickQueued = false;
+        _state.TransitionTo(PlayerStates.Catching);
+        if (_reelingInSound != null)
+            _stopReeling = PlayerAudioManager.Instance.PlayLooping(_reelingInSound);
+        RefreshTickerView();
     }
 
-    /// <summary>
-    /// Generates trigger positions for game.
-    /// Ordered from bottom to top of gamebar 
-    /// </summary>
-    private float[] GenerateNormalizedTriggerPositions(FishingRound fishingRound)
+    private void Update()
     {
-        float[] _triggerPositions = new float[fishingRound.NumberOfTriggers];
-
-        bool _triggersTooClose;
-        _triggerPositions[0] = 1.0f; // Trigger right at end
-
-        switch (fishingRound.GameModifier)
+        if (!IsBusy) return;
+        if (_state.Current.Value != PlayerStates.Catching || !_input.inputIsActive || !_useAction.enabled)
         {
-            // Generates triggers in singles spaced apart
-            case FishingRound.StackedTriggerType.none:
-                for (int i = 1; i < fishingRound.NumberOfTriggers; i++)
-                {
-                    _triggerPositions[i] = Random.Range(0.1f, 0.9f);
-                    do
-                    {
-                        _triggersTooClose = false;
-                        for (int j = 0; j < i; j++)
-                        {
-                            if (Mathf.Abs(_triggerPositions[i] - _triggerPositions[j]) < fishingRound.MinimumTriggerSpacing)
-                            {
-                                _triggerPositions[i] = Random.Range(0.1f, 0.9f);
-                                _triggersTooClose = true;
-                            }
-                        }
-                    } while (_triggersTooClose);
-                }
-                break;
-
-            // Generates triggers in pairs spaced apart
-            case FishingRound.StackedTriggerType.doubles:
-                int k = 1;
-                if (fishingRound.NumberOfTriggers % 2 == 0)
-                {
-                    _triggerPositions[1] = 1.0f - fishingRound.StackedTriggerSpacing;
-                    k++;
-                }
-
-                for (; k < fishingRound.NumberOfTriggers; k += 2)
-                {
-                    _triggerPositions[k] = Random.Range(0.1f, 0.9f);
-
-                    do
-                    {
-                        _triggersTooClose = false;
-                        for (int j = 0; j < k; j++)
-                        {
-                            if (Mathf.Abs(_triggerPositions[k] - _triggerPositions[j]) < fishingRound.MinimumTriggerSpacing)
-                            {
-                                _triggerPositions[k] = Random.Range(0.1f, 0.9f);
-                                _triggersTooClose = true;
-                            }
-                        }
-                    } while (_triggersTooClose);
-
-                    _triggerPositions[k + 1] = _triggerPositions[k] + fishingRound.StackedTriggerSpacing;
-                }
-
-                break;
-
-            // generates a stack of triggers
-            case FishingRound.StackedTriggerType.mega:
-                _triggerPositions[1] = Random.Range(0.1f, 0.9f - fishingRound.StackedTriggerSpacing * fishingRound.NumberOfTriggers);
-                for (int i = 1; i < fishingRound.NumberOfTriggers; i++)
-                {
-                    _triggerPositions[i + 1] = _triggerPositions[1] + fishingRound.StackedTriggerSpacing;
-                }
-                break;
+            CancelGame();
+            return;
         }
-
-        System.Array.Sort(_triggerPositions);
-        _logger.Info("Trigger Normalized Positions: " + Logger.FloatArrayToString(_triggerPositions));
-        return _triggerPositions;
-    }
-
-
-    private List<FishBarTrigger> InstantiateTriggers(float[] positions)
-    {
-        List<FishBarTrigger> _fishBarTriggers = new();
-        for (int i = 0; i < positions.Length; i++)
+        if (_cancelQueued && (IsCasting || _isDrifting))
         {
-            Vector3 _localPosition = new Vector3(0, positions[i] * TRIGGER_MAPPING_SLOPE + TRIGGER_MAPPING_INTERCEPT, 0);
-            var _fishBarTrigger = Instantiate(_fishBarTriggerPrefab, transform.position + _localPosition, Quaternion.identity, _triggersContainer.transform);
-            _fishBarTriggers.Add(_fishBarTrigger.GetComponent<FishBarTrigger>());
+            CancelGame();
+            return;
         }
-
-        _logger.Info("Number of triggers instantiated: " + _fishBarTriggers.Count);
-        return _fishBarTriggers;
-    }
-
-    private FishType GetRandomValidFishType()
-    {
-        FishType _fish;
-        List<FishType> _fishes = new List<FishType>();
-        foreach (Transform _child in _fishTypeContainer.transform)
+        if (_isCharging)
         {
-            _fish = _child.GetComponent<FishType>();
-            if (
-                _fish.IsCatchableIn(SceneManager.GetActiveScene().name) &&
-                _fish.SpawnableSeasons.Contains(GameClock.Instance.GameSeason) &&
-                _fish.SpawnablePeriods.Contains(GameClock.Instance.GameDayPeriod) 
-            )
+            _castPhase.SetHeldTime(_castReleaseQueued ? _releaseHeldSeconds : Time.time - _chargeStartedAt);
+            return;
+        }
+        if (_isCasting)
+        {
+            _castElapsed += Time.deltaTime;
+            return;
+        }
+        if (_isDrifting)
+        {
+            Vector2 move = _moveAction.ReadValue<Vector2>();
+            bool hadFish = _driftPhase.HasFish;
+            _driftPhase.Advance(_horizontal ? move.x : move.y, Time.deltaTime);
+            if (hadFish && !_driftPhase.HasFish) _nextFish = NextFishDelay();
+            if (_fishType != null && !_driftPhase.HasFish)
             {
-                _fishes.Add(_fish);
+                _nextFish -= Time.deltaTime;
+                if (_nextFish <= 0f)
+                {
+                    SpawnFishPass();
+                    _nextFish = NextFishDelay();
+                }
+            }
+            return;
+        }
+        if (_landing)
+        {
+            _lobElapsed += Time.deltaTime;
+            // Damage/load transfers can remove the fish; never recreate it from the visual.
+            if (!_carryView.TryGetItemRenderer(_caughtFish, out _) || _lobElapsed >= _lobDuration)
+                FinishLanding();
+            return;
+        }
+        _tickerPhase.Advance(Time.deltaTime);
+    }
+
+    private void LateUpdate()
+    {
+        // EventSystem has updated this frame before LateUpdate. Never query its
+        // pointer state inside InputAction callbacks (which run during input processing).
+        if (IsCasting)
+        {
+            if (_state.Current.Value != PlayerStates.Catching || !_input.inputIsActive || !_useAction.enabled)
+            {
+                CancelGame();
+                return;
+            }
+            if (_isCharging)
+            {
+                _powerView.Render(_castPhase.Power);
+                if (_castReleaseQueued && Time.timeScale > 0f)
+                {
+                    if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) CancelGame();
+                    else LaunchCast();
+                }
             }
             else
             {
-                Debug.LogError("There are no valid fish at the current time");
+                float castT = Mathf.Clamp01(_castElapsed / _castLobDuration);
+                RefreshBobberView(EvaluateLob(_castOrigin + Vector3.up * _castLaunchHeight,
+                    _castLanding, castT, _castLobHeight));
+                if (castT >= 1f) CompleteCast();
             }
+            return;
         }
-        if (_fishes.Count == 0) Debug.LogError("Did not find any fish types");
-        _logger.Info("Valid fishes in area: " + Logger.GetGameObjectNames<FishType>(_fishes.ToArray()));
-        _fish = _fishes[Random.Range(0, _fishes.Count)];
-        _logger.Info("Selected fish: " + _fish.gameObject.name);
-        return _fish;
+        if (_isTicking || _isDrifting)
+        {
+            if (_clickQueued)
+            {
+                _clickQueued = false;
+                if (_input.inputIsActive && _useAction.enabled && Time.timeScale > 0f
+                    && (EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject()))
+                    ProcessClick();
+            }
+            if (_isTicking) RefreshTickerView();
+            if (_isDrifting) RefreshDriftView();
+        }
+        if (!_landing || !_carryView.TryGetItemRenderer(_caughtFish, out var hand)) return;
+        float t = Mathf.Clamp01(_lobElapsed / _lobDuration);
+        _catchView.Render(EvaluateLob(_fishPosition, hand.transform.position, t, _lobHeight), hand.transform);
     }
 
-    void ConfigureTriggerOscillation(List<FishBarTrigger> triggers, FishingRound fishingRound)
+    public static Vector3 EvaluateLob(Vector3 start, Vector3 end, float t, float height) =>
+        Vector3.Lerp(start, end, t) + Vector3.up * (4f * height * t * (1f - t));
+
+    private void OnClickStarted(InputAction.CallbackContext context)
     {
-        // Ends because the final index is the final trigger,
-        // and the final trigger should not oscillate
-        for (int i = 0; i < triggers.Count - 1; i++)
-            triggers[i].InitalizeOscillation(fishingRound);
+        if ((_isTicking || _isDrifting) && _input.inputIsActive && Time.timeScale > 0f)
+            _clickQueued = true;
     }
+
+    private void OnCastReleased(InputAction.CallbackContext context)
+    {
+        if (!_isCharging || _castReleaseQueued) return;
+        _releaseHeldSeconds = Time.time - _chargeStartedAt;
+        _castReleaseQueued = true;
+    }
+
+    private void OnCancelStarted(InputAction.CallbackContext context)
+    {
+        if (IsCasting || _isDrifting) _cancelQueued = true;
+    }
+
+    private void ProcessClick()
+    {
+        if (_isDrifting)
+        {
+            if (!_driftPhase.CanHook())
+            {
+                PlaySound(_missedSound);
+                CancelGame();
+                return;
+            }
+            _fishPosition = DriftWorldPosition(_driftPhase.FishAlong, _driftPhase.FishAcross);
+            PlaySound(_hitTriggerSound);
+            BeginTickerPhase();
+            return;
+        }
+        switch (_tickerPhase.Click())
+        {
+            case TickerPhase.ClickResult.Hit:
+                PlaySound(_hitTriggerSound);
+                break;
+            case TickerPhase.ClickResult.Caught:
+                CatchFish();
+                break;
+            case TickerPhase.ClickResult.Missed:
+                PlaySound(_missedSound);
+                CancelGame();
+                break;
+        }
+    }
+
+    private void CatchFish()
+    {
+        _tickerView.SetVisible(false);
+        StopReeling();
+        // Capacity can change during a cast. Never overflow or fall back to inventory.
+        if (!_carry.HasEnoughSpace(_fishType.CaughtObject.Weight))
+        {
+            PlaySound(_missedSound);
+            CancelGame();
+            return;
+        }
+        _isTicking = false;
+        _caughtFish = _fishType.CreateCatch(_carry.transform.position);
+        _carryView.SetItemInFlight(_caughtFish.Record.PersistentID, true);
+        _landing = true;
+        _lobElapsed = 0f;
+        // Ownership commits before animation: saving/quitting mid-lob keeps exactly one fish.
+        _carry.Push(_caughtFish);
+        _captureLogs.FishingLog.AddToLog(_fishType.CaughtObject.name);
+        PlaySound(_caughtSound);
+        _catchView.Show(_caughtFish.Type.NSCarry, _fishPosition);
+    }
+
+    private void FinishLanding()
+    {
+        ClearLandingVisual();
+        if (_state.Current.Value == PlayerStates.Catching) _state.TransitionTo(PlayerStates.Idle);
+    }
+
+    private void CancelGame()
+    {
+        bool ownedState = IsBusy;
+        _isCharging = _isCasting = _castReleaseQueued = false;
+        _castRod = null;
+        _castPhase = null;
+        if (_powerView != null) _powerView.SetVisible(false);
+        _isDrifting = _isTicking = _clickQueued = _cancelQueued = false;
+        _driftPhase = null;
+        _water = null;
+        _fishType = null;
+        if (_driftView != null) _driftView.SetVisible(false);
+        StopReeling();
+        ClearLandingVisual();
+        if (_tickerView != null) _tickerView.SetVisible(false);
+        if (ownedState && _state != null && _state.Current.Value is PlayerStates.Fishing or PlayerStates.Catching)
+            _state.TransitionTo(PlayerStates.Idle);
+    }
+
+    private void ClearLandingVisual()
+    {
+        if (_caughtFish != null && _carryView != null)
+            _carryView.SetItemInFlight(_caughtFish.Record.PersistentID, false);
+        _caughtFish = null;
+        _landing = false;
+        if (_catchView != null) _catchView.Hide();
+    }
+
+    private void StopReeling()
+    {
+        _stopReeling?.Invoke();
+        _stopReeling = null;
+    }
+
+    private static void PlaySound(SoundData sound)
+    {
+        if (sound != null) PlayerAudioManager.Instance.PlayOneShot(sound);
+    }
+
+    private Vector3 DriftWorldPosition(float along, float across = 0f) => _horizontal
+        ? new Vector3(along, _controlPlane + across, _carry.transform.position.z)
+        : new Vector3(_controlPlane + across, along, _carry.transform.position.z);
+
+    private bool TryGetFishPath(float along, out float start, out float end)
+    {
+        Vector3 crossing = DriftWorldPosition(along);
+        // Sweep the full rotated sprite rectangle, not just its centreline. Nearby banks,
+        // dry notches and islands must constrain the whole pass, including entry/exit.
+        if (!_water.TryGetSpan(crossing, !_horizontal, out start, out end,
+                _driftView.SilhouetteSize.x * 0.5f, requireSeedInside: true,
+                transverseClearance: _driftView.SilhouetteSize.y * 0.5f)) return false;
+        // Limit distance perpendicular to the bobber action line, on either cast axis.
+        // Intersect with the footprint-safe water span; never extend a path onto land.
+        start = Mathf.Max(start - _controlPlane, -_fishPassHalfRange);
+        end = Mathf.Min(end - _controlPlane, _fishPassHalfRange);
+        return start < -_bobberRadius && end > _bobberRadius;
+    }
+
+    private bool HasCrossingWater()
+    {
+        for (int i = 0; i <= 16; i++)
+            if (TryGetFishPath(Mathf.Lerp(_driftPhase.Minimum, _driftPhase.Maximum, i / 16f), out _, out _))
+                return true;
+        return false;
+    }
+
+    private float NextFishDelay() => UnityEngine.Random.Range(_fishSpawnInterval.x, _fishSpawnInterval.y);
+
+    private void SpawnFishPass()
+    {
+        if (_fishType == null) return;
+        for (int i = 0; i < 29; i++)
+        {
+            float along = i < 12
+                ? UnityEngine.Random.Range(_driftPhase.Minimum, _driftPhase.Maximum)
+                : Mathf.Lerp(_driftPhase.Minimum, _driftPhase.Maximum, (i - 12) / 16f);
+            if (!TryGetFishPath(along, out float low, out float high)) continue;
+            bool forward = UnityEngine.Random.value > 0.5f;
+            if (!_driftPhase.TrySpawnFish(along, forward ? low : high, forward ? high : low, _fishSwimSpeed)) continue;
+            _driftView.SetFishDirection(forward);
+            return;
+        }
+    }
+
+#if UNITY_EDITOR
+    private void OnDrawGizmos()
+    {
+        if (!_isDrifting || _driftPhase == null || _carry == null) return;
+        Color previousColor = Gizmos.color;
+        Gizmos.color = new Color(0.8f, 0.95f, 1f);
+        Gizmos.DrawLine(DriftWorldPosition(_driftPhase.Minimum), DriftWorldPosition(_driftPhase.Maximum));
+        Gizmos.color = previousColor;
+    }
+#endif
+
+    private void RefreshDriftView()
+    {
+        RefreshBobberView(DriftWorldPosition(_driftPhase.Bobber));
+        _driftView.RenderFish(_driftPhase.HasFish,
+            DriftWorldPosition(_driftPhase.FishAlong, _driftPhase.FishAcross), _horizontal,
+            _driftPhase.GetFishOpacity(_silhouetteFadeDuration));
+    }
+
+    private void RefreshBobberView(Vector3 position) =>
+        _driftView.RenderBobber(position, _bobberRadius,
+            _carry.transform.position + Vector3.up * _castLaunchHeight, onWater: _isDrifting);
+
+    private void RefreshTickerView() => _tickerView.Render(_tickerPhase, _barLength);
 }

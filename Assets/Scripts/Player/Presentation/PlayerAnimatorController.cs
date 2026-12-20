@@ -31,6 +31,7 @@ public class PlayerAnimatorController : MonoBehaviour
     private WeightyObjectStack _carriedObjects;
     private List<Action> _unsubscribeHooks = new();
     public CompassDirection AnimationDirection = CompassDirection.SouthEast;
+    public bool IsShowingRod { get; private set; }
 
     private void Awake()
     {
@@ -69,6 +70,7 @@ public class PlayerAnimatorController : MonoBehaviour
 
     private void OnDisable()
     {
+        IsShowingRod = false;
         foreach (var hook in _unsubscribeHooks)
             hook();
         _unsubscribeHooks.Clear();
@@ -105,6 +107,7 @@ public class PlayerAnimatorController : MonoBehaviour
 
     private void OnStateChange(PlayerStates curr)
     {
+        IsShowingRod = false;
         CompassDirection playerDirection = _playerMovementController.Direction.Value;
         CompassDirection[] faceSouthEast = {CompassDirection.East, CompassDirection.NorthEast, CompassDirection.SouthEast};
         CompassDirection[] faceSouthWest = {CompassDirection.West, CompassDirection.NorthWest, CompassDirection.SouthWest};
@@ -209,6 +212,10 @@ public class PlayerAnimatorController : MonoBehaviour
             case "Axe":
                 PlayRunningAxe();
                 break;
+            case "Fishing Rod":
+                IsShowingRod = true;
+                CurrentAnimator.Play("S_Running_Rod");
+                break;
             default:
                 PlayRunning();
                 break;
@@ -254,6 +261,10 @@ public class PlayerAnimatorController : MonoBehaviour
         {
             case "Axe":
                 PlayIdleAxe();
+                break;
+            case "Fishing Rod":
+                IsShowingRod = true;
+                CurrentAnimator.Play("S_Idle_Rod");
                 break;
             default:
                 PlayIdle();
@@ -369,14 +380,16 @@ public class PlayerAnimatorController : MonoBehaviour
 
     private void HandleCatching()
     {
-        ShowDefaultSprite();
-        switch (AnimationDirection)
+        // A won fish already belongs to the hands while its visual lobs in.
+        if (_playerCarry.IsCarrying.Value)
         {
-            case CompassDirection.SouthEast:
-            case CompassDirection.SouthWest:
-                CurrentAnimator.Play("S_Catch");
-                break;
+            ShowCarryingSprite();
+            HandleCarryIdle();
+            return;
         }
+        // Prototype: fishing/catching clips are not authored yet.
+        ShowDefaultSprite();
+        PlayIdle();
     }
     
     private void HandleCrouched()
@@ -407,14 +420,9 @@ public class PlayerAnimatorController : MonoBehaviour
 
     private void HandleFishing()
     {
+        // Keep gameplay state without depending on the missing fishing clip.
         ShowDefaultSprite();
-        switch (AnimationDirection)
-        {
-            case CompassDirection.SouthEast:
-            case CompassDirection.SouthWest:
-                CurrentAnimator.Play("S_Fishing");
-                break;
-        }
+        PlayIdle();
     }
 
     private void HandleChopping()
