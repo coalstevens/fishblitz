@@ -18,6 +18,8 @@ public class PlayerAimProvider : MonoBehaviour, IAimProvider
     private PlayerCarry _playerCarry;
     private PlayerWheelBarrow _playerWheelBarrow;
     private PlayerState _stateController;
+    private PlayerHealth _health;
+    private WeaponWielder _wielder;
     private bool _requiresRelease;
 
     private bool HandsOccupied =>
@@ -79,6 +81,8 @@ public class PlayerAimProvider : MonoBehaviour, IAimProvider
         _playerCarry = GetComponentInParent<PlayerCarry>();
         _playerWheelBarrow = GetComponentInParent<PlayerWheelBarrow>();
         _stateController = GetComponentInParent<PlayerState>();
+        _health = GetComponentInParent<PlayerHealth>();
+        TryGetComponent(out _wielder);
 
         if (_playerInput != null)
         {
@@ -89,6 +93,7 @@ public class PlayerAimProvider : MonoBehaviour, IAimProvider
     private void OnEnable()
     {
         _requiresRelease = HandsOccupied;
+        if (_health != null) _health.HitTaken += OnHitTaken;
         if (_useItemAction == null) return;
         _useItemAction.started += OnUseStarted;
         _useItemAction.canceled += OnUseCanceled;
@@ -96,9 +101,17 @@ public class PlayerAimProvider : MonoBehaviour, IAimProvider
 
     private void OnDisable()
     {
+        if (_health != null) _health.HitTaken -= OnHitTaken;
         if (_useItemAction == null) return;
         _useItemAction.started -= OnUseStarted;
         _useItemAction.canceled -= OnUseCanceled;
+    }
+
+    private void OnHitTaken()
+    {
+        // Movement-enabled bows may charge while Idle, so a state reset alone is insufficient.
+        _requiresRelease = true; // Canceled edge or a fresh press clears this reservation.
+        if (_wielder != null) _wielder.CancelCharge();
     }
 
     private void OnUseStarted(InputAction.CallbackContext context)

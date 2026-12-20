@@ -75,6 +75,14 @@ public class PlayerState : MonoBehaviour
         IsRunning.Value = running;
     }
 
+    /// <summary>Accepted hits end focused actions, without changing crouch/dive or neutral movement.</summary>
+    public void InterruptOnHit()
+    {
+        if (Current.Value is PlayerStates.Fishing or PlayerStates.Catching or PlayerStates.Birding
+            or PlayerStates.BowCharging or PlayerStates.ThrowCharging)
+            TransitionTo(PlayerStates.Idle);
+    }
+
     public void ResetPlayerState()
     {
         TransitionTo(PlayerStates.Idle);

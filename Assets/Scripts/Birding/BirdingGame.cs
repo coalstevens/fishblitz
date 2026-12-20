@@ -36,6 +36,8 @@ public class BirdingGame : MonoBehaviour
     private GameStates _gameState = GameStates.CHARGING;
     private Vector2 _motionInput = Vector2.zero;
     private PlayerInput _playerInput;
+    private PlayerState _state;
+    private Action _unsubscribeState;
     private InputAction _useAction;
     private SpriteRenderer _cursorSpriteRenderer;
     private Collider2D cursorCollider;
@@ -69,7 +71,12 @@ public class BirdingGame : MonoBehaviour
 
         var player = GameObject.FindGameObjectWithTag("Player");
         if (player != null)
+        {
             _playerInput = player.GetComponent<PlayerInput>();
+            _state = player.GetComponent<PlayerState>();
+        }
+
+        Assert.IsNotNull(_state);
 
         Assert.IsNotNull(_playerInput, "PlayerInput component is not set on the player object.");
         Assert.IsNotNull(_cursorSpriteRenderer, "Cursor sprite renderer is not set.");
@@ -80,6 +87,21 @@ public class BirdingGame : MonoBehaviour
         {
             gameObject.SetActive(false);
         }
+    }
+
+    private void OnEnable()
+    {
+        _unsubscribeState = _state.Current.OnChange(next =>
+        {
+            if (next != PlayerStates.Birding) gameObject.SetActive(false);
+        });
+    }
+
+    private void OnDisable()
+    {
+        _unsubscribeState?.Invoke();
+        _unsubscribeState = null;
+        StopAllCoroutines();
     }
 
     private void HandleState()

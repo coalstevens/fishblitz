@@ -3,7 +3,7 @@ using ReactiveUnity;
 using UnityEngine;
 using UnityEngine.Assertions;
 
-[RequireComponent(typeof(PlayerCarry), typeof(PlayerWheelBarrow))]
+[RequireComponent(typeof(PlayerCarry), typeof(PlayerWheelBarrow), typeof(PlayerState))]
 public class PlayerHealth : MonoBehaviour, IDamageable
 {
     [SerializeField] private float _maxHealth = 5f;
@@ -22,6 +22,10 @@ public class PlayerHealth : MonoBehaviour, IDamageable
     private PlayerWheelBarrow _playerWheelBarrow;
     private PlayerAnimatorController _animatorController;
     private PlayerMovement _movement;
+    private PlayerState _state;
+
+    /// <summary>Every accepted hit, including load-absorbed hits; invulnerable hits do not notify.</summary>
+    public event System.Action HitTaken;
     private bool _hasDied;
     private bool _processingHit;
     private SpriteRenderer[] _tintedRenderers;
@@ -62,6 +66,7 @@ public class PlayerHealth : MonoBehaviour, IDamageable
         _playerWheelBarrow = GetComponent<PlayerWheelBarrow>();
         _animatorController = GetComponentInChildren<PlayerAnimatorController>();
         TryGetComponent(out _movement);
+        _state = GetComponent<PlayerState>();
     }
 
     private void OnEnable()
@@ -103,10 +108,13 @@ public class PlayerHealth : MonoBehaviour, IDamageable
         Assert.IsTrue(damage > 0);
         if (!(damage > 0f)) return;
 
-        // Prevent reentrant drop notifications, without granting post-hit protection.
+        // Interrupt before dropping/losing health, including hits absorbed by a carried load.
+        // Keep notifications under the reentrancy guard; they may notify other gameplay owners.
         _processingHit = true;
         try
         {
+            HitTaken?.Invoke();
+            _state.InterruptOnHit();
             if (TryAbsorbDamageByDropping())
                 return;
         }
