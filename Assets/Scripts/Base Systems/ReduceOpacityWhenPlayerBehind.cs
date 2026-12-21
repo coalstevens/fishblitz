@@ -9,7 +9,7 @@ public class ReduceOpacityWhenPlayerBehind : MonoBehaviour
 {
     [SerializeField, Range(0f, 1f)] private float _fadedOpacity = 0.5f;
     [SerializeField, Min(0f)] private float _fadeDuration = 0.5f;
-    [Tooltip("Visual owner: SpriteRenderer, SortingGroup, CanvasGroup or Image. Never inferred from hierarchy.")]
+    [Tooltip("Visual owner: SpriteRenderer, SortingGroup, CanvasGroup, Image or IPlayerOcclusionVisual. Never inferred from hierarchy.")]
     [SerializeField] private Transform _visualTarget;
 
     private Collider2D _sensor;
@@ -18,6 +18,7 @@ public class ReduceOpacityWhenPlayerBehind : MonoBehaviour
     private readonly Dictionary<SpriteRenderer, float> _spriteAlphas = new();
     private Image _image;
     private CanvasGroup _canvasGroup;
+    private IPlayerOcclusionVisual _opacityVisual;
     private float _originalAlpha;
     private readonly List<Collider2D> _overlaps = new();
     private bool _initialized;
@@ -35,7 +36,10 @@ public class ReduceOpacityWhenPlayerBehind : MonoBehaviour
         Assert.IsNotNull(_visualTarget, "Fade sensor needs an explicit visual target.");
         Assert.IsTrue(_sensor.isTrigger, "Fade sensor must be a trigger.");
         if (_visualTarget == null) { enabled = false; return; }
-        if (_visualTarget.TryGetComponent<SortingGroup>(out _sortingGroup))
+        _opacityVisual = _visualTarget.GetComponent<IPlayerOcclusionVisual>();
+        if (_opacityVisual != null)
+            _originalAlpha = 1f;
+        else if (_visualTarget.TryGetComponent<SortingGroup>(out _sortingGroup))
             _visualTarget.GetComponentsInChildren(true, _sprites);
         else if (_visualTarget.TryGetComponent<SpriteRenderer>(out var sprite))
             _sprites.Add(sprite);
@@ -45,7 +49,7 @@ public class ReduceOpacityWhenPlayerBehind : MonoBehaviour
             _originalAlpha = _image.color.a;
         else
         {
-            Debug.LogError("Fade target needs a SpriteRenderer, SortingGroup, CanvasGroup or Image.", this);
+            Debug.LogError("Fade target needs a SpriteRenderer, SortingGroup, CanvasGroup, Image or IPlayerOcclusionVisual.", this);
             enabled = false;
             return;
         }
@@ -53,6 +57,9 @@ public class ReduceOpacityWhenPlayerBehind : MonoBehaviour
         _initialized = true;
         _dirty = true;
     }
+
+    /// <summary>Dynamic visual bounds can move the sensor without a physics enter/exit yet.</summary>
+    public void InvalidateOverlap() => _dirty = true;
 
     private void OnTriggerEnter2D(Collider2D other)
     {
@@ -116,6 +123,8 @@ public class ReduceOpacityWhenPlayerBehind : MonoBehaviour
         }
         if (_image != null) { Color color = _image.color; color.a = Alpha(_originalAlpha); _image.color = color; }
         if (_canvasGroup != null) _canvasGroup.alpha = Alpha(_originalAlpha);
+        if (_opacityVisual is MonoBehaviour owner && owner != null)
+            _opacityVisual.SetOcclusionOpacity(Mathf.Lerp(1f, _fadedOpacity, _blend));
     }
 
     private void OnDisable()

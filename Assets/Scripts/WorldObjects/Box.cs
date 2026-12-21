@@ -1,4 +1,3 @@
-using System;
 using System.Collections;
 using System.Collections.Generic;
 using Newtonsoft.Json;
@@ -6,36 +5,31 @@ using UnityEngine;
 using UnityEngine.Assertions;
 using DG.Tweening;
 
+[RequireComponent(typeof(BoxAnimator))]
 public class Box : MonoBehaviour, IWeightyObjectContainer, UseItemInput.IUsableTarget, ISceneSaveable
 {
     [Header("References")]
-    [SerializeField] private GameObject _blurb;
-    [SerializeField] private SpriteRenderer _itemImage;
-    [SerializeField] private PixelTextRenderer _quantityText;
+    [SerializeField] private BoxRequestView _requests;
     [SerializeField] private float _fadeDelaySeconds = 3f;
-
     [Header("Shake Properties")]
     [SerializeField] private float _shakeDuration = 0.2f;
     [SerializeField] private float _shakeStrength = 0.05f;
     [SerializeField] private int _shakeVibrato = 5;
     [SerializeField] private float _shakeRandomness = 90f;
-
     [Header("Quest Data")]
     [SerializeField] private BoxData _boxData;
-
-
     [Header("Sound Effects")]
     [SerializeField] private SoundData _winChimeSound;
     [SerializeField] private AudioSource _audioSource;
-
     [SerializeField] private WeightyObjectStack _weightyContainer = new();
     [SerializeField] private WeightyObjectStackConfig _stackConfig;
     private BoxAnimator _boxAnimator;
-    private bool _hasInteracted = false;
-    private bool _isComplete = false;
-    private bool _winInProgress;
+    private bool _hasInteracted, _isComplete, _winInProgress, _started;
     private Coroutine _fadeRoutine;
+    private Transform _shakeAnchor;
+    private Vector3 _shakeRestPosition;
 
+    // Preserve existing save fields and object ownership, including single-requirement saves.
     private class BoxSaveData
     {
         public string BoxDataName;
@@ -47,63 +41,68 @@ public class Box : MonoBehaviour, IWeightyObjectContainer, UseItemInput.IUsableT
     private string _persistentID;
     public string PrefabId => "Box";
     public string PersistentID { get => _persistentID; set => _persistentID = value; }
-
-    public string CaptureState()
-    {
-        var extended = new BoxSaveData
-        {
-            BoxDataName = _boxData.name,
-            HasInteracted = _hasInteracted,
-            IsComplete = _isComplete,
-            ContainedItems = StoredWeightyObjectSaveData.CaptureAll(_weightyContainer.StoredObjects)
-        };
-
-        return JsonConvert.SerializeObject(extended);
-    }
-
-    public void RestoreState(string json)
-    {
-        var extended = JsonConvert.DeserializeObject<BoxSaveData>(json);
-        _boxData = Resources.Load<BoxData>("BoxPrizes/" + extended.BoxDataName);
-        _hasInteracted = extended.HasInteracted;
-        _isComplete = extended.IsComplete;
-
-        _weightyContainer.Clear();
-        foreach (var saveData in extended.ContainedItems)
-        {
-            var storedObject = saveData.Restore();
-            if (storedObject != null)
-                _weightyContainer.Push(storedObject);
-        }
-    }
-
-    public void ResetState() { }
-
     public WeightyObjectStack WeightyStack => _weightyContainer;
     private bool IsAlreadyCompleted => _isComplete || (_boxData.CompletesSawmillRepair
         && SawmillRepairProgress.Instance != null && SawmillRepairProgress.Instance.IsRepaired);
 
+    public string CaptureState() => JsonConvert.SerializeObject(new BoxSaveData {
+        BoxDataName = _boxData.name, HasInteracted = _hasInteracted, IsComplete = _isComplete,
+        ContainedItems = StoredWeightyObjectSaveData.CaptureAll(_weightyContainer.StoredObjects)
+    });
+
+    public void RestoreState(string json)
+    {
+        var data = JsonConvert.DeserializeObject<BoxSaveData>(json);
+        _boxData = Resources.Load<BoxData>("BoxPrizes/" + data.BoxDataName);
+        _hasInteracted = data.HasInteracted;
+        _isComplete = data.IsComplete;
+        _weightyContainer.Clear();
+        foreach (var saved in data.ContainedItems)
+        {
+            var item = saved.Restore();
+            if (item != null) _weightyContainer.Push(item);
+        }
+        UpdateUI(true); // Completed entries restore hidden; never replay a completion flourish.
+    }
+
+    public void ResetState() { }
+
     private void Awake()
     {
         _boxAnimator = GetComponent<BoxAnimator>();
-
-        Assert.IsNotNull(_blurb);
-        Assert.IsNotNull(_itemImage);
-        Assert.IsNotNull(_quantityText);
+        _shakeAnchor = WorldObjectVisual.AnchorFor(this);
+        _shakeRestPosition = _shakeAnchor.localPosition;
+        Assert.IsNotNull(_requests);
         Assert.IsNotNull(_boxData);
-        Assert.IsNotNull(_boxAnimator);
+        Assert.IsTrue(_boxData.IsValid(out string error), error);
+    }
 
+    private void OnEnable()
+    {
+        if (_started && _isComplete && !_winInProgress) ResumePrizeDelivery();
+    }
+
+    private void ResumePrizeDelivery()
+    {
+        _winInProgress = true;
+        _boxAnimator.PlayWin();
+        _boxAnimator.SetComplete();
+        StartCoroutine(DeliverPrize());
     }
 
     private IEnumerator Start()
     {
-        SetBlurbVisible(false);
+        _started = true;
+        _requests.gameObject.SetActive(false);
         _boxAnimator.SetAlertVisible(!_hasInteracted);
         _boxAnimator.ResetToClosed();
-        UpdateUI();
-        if (!_boxData.CompletesSawmillRepair) yield break;
-        // Global progression restoration runs in Start; world saves may recreate this box first.
-        yield return null;
+        UpdateUI(true);
+        if (!_boxData.CompletesSawmillRepair)
+        {
+            if (_isComplete) ResumePrizeDelivery();
+            yield break;
+        }
+        yield return null; // Global progression restoration runs in Start.
         var progress = SawmillRepairProgress.Instance;
         Assert.IsNotNull(progress);
         if (_isComplete) progress.CompleteRepair();
@@ -112,7 +111,7 @@ public class Box : MonoBehaviour, IWeightyObjectContainer, UseItemInput.IUsableT
 
     public bool CursorInteract(Vector3 cursorLocation)
     {
-        if (IsAlreadyCompleted) return false;
+        if (IsAlreadyCompleted || !_boxData.IsValid(out _)) return false;
         _boxAnimator.ClearAlert();
         UpdateUI();
         ShowBlurb();
@@ -121,158 +120,59 @@ public class Box : MonoBehaviour, IWeightyObjectContainer, UseItemInput.IUsableT
 
     private void ShowBlurb()
     {
-        SetBlurbVisible(true);
-
-        if (!_hasInteracted)
-        {
-            _hasInteracted = true;
-            _boxAnimator.ClearAlert();
-        }
-
-        StartFadeTimer();
-    }
-
-    private bool ValidateItemType(WeightyObjectType type)
-    {
-        if (_boxData.RequiredObjects.Count == 0)
-            return false;
-
-        var targetObject = _boxData.RequiredObjects[0];
-        if (type != targetObject.Type)
-            return false;
-
-        int required = targetObject.Quantity;
-        int fulfilled = FulfilledCount(targetObject.Type);
-
-        return fulfilled < required;
-    }
-
-    private void RejectInvalidItem()
-    {
-        Debug.Log("Box: Invalid item deposited");
+        _requests.gameObject.SetActive(true);
+        _requests.Show(PlayerDialogue.Instance != null ? PlayerDialogue.Instance.transform.root : null);
+        if (!_hasInteracted) { _hasInteracted = true; _boxAnimator.ClearAlert(); }
+        if (_fadeRoutine != null) StopCoroutine(_fadeRoutine);
+        _fadeRoutine = StartCoroutine(FadeOutBlurb());
     }
 
     public bool TryAddItem(StoredWeightyObject item)
     {
-        if (IsAlreadyCompleted) return false;
+        if (IsAlreadyCompleted || !_boxData.IsValid(out _)) return false;
         UpdateUI();
         ShowBlurb();
-
-        if (!ValidateItemType(item.Type))
-        {
-            RejectInvalidItem();
-            return false;
-        }
-
-        Debug.Log("Added " + item.Type);
-
+        if (!BoxRequirements.CanAccept(_boxData, _weightyContainer, item)) return false;
         _weightyContainer.Push(item);
         if (_stackConfig != null && _stackConfig.InsertSound != null)
             PlayerAudioManager.Instance.PlayOneShot(_stackConfig.InsertSound);
         UpdateUI();
-        Shake();
-        CheckWinCondition();
-
+        if (_shakeDuration > 0f)
+        {
+            _shakeAnchor.DOKill();
+            _shakeAnchor.localPosition = _shakeRestPosition;
+            _shakeAnchor.DOShakePosition(_shakeDuration, _shakeStrength, _shakeVibrato, _shakeRandomness);
+        }
+        if (BoxRequirements.IsComplete(_boxData, _weightyContainer)) Win();
         return true;
     }
 
-    private void Shake()
+    private void UpdateUI(bool reset = false)
     {
-        WorldObjectVisual.AnchorFor(this).DOShakePosition(_shakeDuration, _shakeStrength, _shakeVibrato, _shakeRandomness);
-    }
-
-    private void UpdateUI()
-    {
-        if (_boxData.RequiredObjects.Count == 0)
-            return;
-
-        var targetObject = _boxData.RequiredObjects[0];
-        _itemImage.sprite = targetObject.Type.NSCarry;
-
-        int remaining = targetObject.Quantity - FulfilledCount(targetObject.Type);
-        _quantityText.Text = remaining.ToString();
-    }
-
-    private int FulfilledCount(WeightyObjectType type)
-    {
-        int count = 0;
-        foreach (var stored in _weightyContainer.StoredObjects)
-            if (stored.Type == type)
-                count++;
-        return count;
-    }
-
-    private void StartFadeTimer()
-    {
-        if (_fadeRoutine != null)
-            StopCoroutine(_fadeRoutine);
-
-        _fadeRoutine = StartCoroutine(FadeOutBlurb());
+        if (_requests != null && _boxData != null && _boxData.IsValid(out _))
+            _requests.Sync(_boxData, _weightyContainer, reset);
     }
 
     private IEnumerator FadeOutBlurb()
     {
         yield return new WaitForSeconds(_fadeDelaySeconds);
-        yield return FadeRenderersToZero(0.5f);
+        yield return FadeToZero();
     }
 
-    private IEnumerator FadeRenderersToZero(float duration)
+    private IEnumerator FadeToZero()
     {
-        var renderers = _blurb.GetComponentsInChildren<SpriteRenderer>(true);
-        Color[] originalColors = new Color[renderers.Length];
-        for (int i = 0; i < renderers.Length; i++)
-            if (renderers[i] != null)
-                originalColors[i] = renderers[i].color;
-
-        float time = 0f;
-
-        while (time < duration)
+        // Every newly fulfilled entry gets its complete flourish, including the last one.
+        while (_requests.HasCompletionAnimations) yield return null;
+        float elapsed = 0f;
+        while (elapsed < 0.5f)
         {
-            time += Time.deltaTime;
-            float t = time / duration;
-            for (int i = 0; i < renderers.Length; i++)
-            {
-                if (renderers[i] == null) continue;
-                Color c = originalColors[i];
-                renderers[i].color = new Color(c.r, c.g, c.b, Mathf.Lerp(c.a, 0f, t));
-            }
+            elapsed += Time.deltaTime;
+            _requests.SetAlpha(1f - elapsed / 0.5f);
             yield return null;
         }
-
-        for (int i = 0; i < renderers.Length; i++)
-        {
-            if (renderers[i] == null) continue;
-            Color c = originalColors[i];
-            renderers[i].color = new Color(c.r, c.g, c.b, 0f);
-        }
-        _blurb.SetActive(false);
-    }
-
-    private void SetBlurbVisible(bool visible)
-    {
-        _blurb.SetActive(visible);
-        if (visible)
-        {
-            var renderers = _blurb.GetComponentsInChildren<SpriteRenderer>(true);
-            for (int i = 0; i < renderers.Length; i++)
-            {
-                if (renderers[i] == null) continue;
-                Color c = renderers[i].color;
-                renderers[i].color = new Color(c.r, c.g, c.b, 1f);
-            }
-        }
-    }
-
-    private void CheckWinCondition()
-    {
-        if (_boxData.RequiredObjects.Count == 0)
-            return;
-
-        var targetObject = _boxData.RequiredObjects[0];
-        if (FulfilledCount(targetObject.Type) >= targetObject.Quantity)
-        {
-            Win();
-        }
+        _requests.SetAlpha(0f);
+        _requests.gameObject.SetActive(false);
+        _fadeRoutine = null;
     }
 
     private void Win()
@@ -284,55 +184,44 @@ public class Box : MonoBehaviour, IWeightyObjectContainer, UseItemInput.IUsableT
             Assert.IsNotNull(SawmillRepairProgress.Instance);
             SawmillRepairProgress.Instance.CompleteRepair();
         }
-
-        ReduceOpacityWhenPlayerBehind opacityScript = _blurb.GetComponent<ReduceOpacityWhenPlayerBehind>();
-        if (opacityScript != null)
-            opacityScript.enabled = false;
-
-        if (_fadeRoutine != null)
-            StopCoroutine(_fadeRoutine);
-
-        StartCoroutine(FadeRenderersToZero(0.5f));
-
+        if (_fadeRoutine != null) StopCoroutine(_fadeRoutine);
+        _fadeRoutine = StartCoroutine(FadeToZero());
         AudioManager.PlaySFX(_audioSource, _winChimeSound);
-
         _boxAnimator.PlayWin();
         _boxAnimator.SetComplete();
-
         StartCoroutine(DeliverPrize());
     }
 
     private IEnumerator DeliverPrize()
     {
         yield return new WaitForSeconds(_boxAnimator.GetClipLength("Win"));
-
-        if (_boxData.CompletesSawmillRepair)
-        {
-            Destroy(gameObject);
-            yield break;
-        }
+        while (_requests.HasCompletionAnimations) yield return null;
+        if (_boxData.CompletesSawmillRepair) { Destroy(gameObject); yield break; }
         if (_boxData.PrizePrefab != null)
         {
-            Vector3 spawnPos = transform.position + _boxData.PrizeSpawnOffset;
-            GameObject prize = Instantiate(_boxData.PrizePrefab, spawnPos, Quaternion.identity);
-            if (prize.TryGetComponent<BoxData.IBoxPrize>(out var prizeComponent))
-                prizeComponent.AwardPrize();
+            GameObject prize = Instantiate(_boxData.PrizePrefab, transform.position + _boxData.PrizeSpawnOffset, Quaternion.identity);
+            if (prize.TryGetComponent<BoxData.IBoxPrize>(out var component)) component.AwardPrize();
         }
         else if (_boxData.PrizeItem != null && _boxData.PrizePlaceholderPrefab != null)
         {
-            Vector3 spawnPos = transform.position + _boxData.PrizeSpawnOffset;
-            GameObject prize = Instantiate(_boxData.PrizePlaceholderPrefab, spawnPos, Quaternion.identity);
-            if (prize.TryGetComponent<PrizePlaceholder>(out var placeholder))
-                placeholder.SetItem(_boxData.PrizeItem);
-            if (prize.TryGetComponent<BoxData.IBoxPrize>(out var prizeComponent))
-                prizeComponent.AwardPrize();
+            GameObject prize = Instantiate(_boxData.PrizePlaceholderPrefab, transform.position + _boxData.PrizeSpawnOffset, Quaternion.identity);
+            if (prize.TryGetComponent<PrizePlaceholder>(out var placeholder)) placeholder.SetItem(_boxData.PrizeItem);
+            if (prize.TryGetComponent<BoxData.IBoxPrize>(out var component)) component.AwardPrize();
         }
-        else
-        {
-            Debug.LogWarning("BoxData has no prize configured");
-        }
-
+        else Debug.LogWarning("BoxData has no prize configured");
         Destroy(gameObject);
     }
 
+    private void OnDisable()
+    {
+        StopAllCoroutines();
+        _fadeRoutine = null;
+        _winInProgress = false;
+        if (_requests != null) _requests.gameObject.SetActive(false);
+        if (_shakeAnchor != null)
+        {
+            _shakeAnchor.DOKill();
+            _shakeAnchor.localPosition = _shakeRestPosition;
+        }
+    }
 }

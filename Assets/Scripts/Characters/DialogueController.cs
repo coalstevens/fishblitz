@@ -4,25 +4,23 @@ using UnityEngine;
 public class DialogueController : MonoBehaviour
 {
     private PixelTextRenderer text;
-    private Transform _followTransform;
     private float _postedTime;
+    private bool _hasPostedMessage;
     [SerializeField] private float _messageDurationSecs = 5f;
     [SerializeField] private float _fadeRateAlphaPerFrame = 0.005f;
 
+    private void Awake() => text = GetComponent<PixelTextRenderer>();
+
     private void Start()
     {
-        text = GetComponent<PixelTextRenderer>();
+        // Authored initial messages also capture a side, after player Awake has registered its instance.
+        if (!_hasPostedMessage) CaptureBubbleOrientation();
+    }
 
-        if (text == null)
-        {
-            Debug.LogError("PixelTextRenderer component is missing from DiaglogueController.");
-            return;
-        }
-
-        if (transform.parent != null)
-            _followTransform = transform.parent;
-        else
-            Debug.LogWarning("CharacterDialogueController has no parent transform.");
+    private void CaptureBubbleOrientation()
+    {
+        if (TryGetComponent<DialogueBubble>(out var bubble))
+            bubble.BeginMessage(PlayerDialogue.Instance != null ? PlayerDialogue.Instance.transform.root : null);
     }
 
     private void Update()
@@ -50,12 +48,10 @@ public class DialogueController : MonoBehaviour
 
     public void PostMessage(string message)
     {
-        if (text == null)
-        {
-            Debug.LogError("Cannot post message: PixelTextRenderer is not assigned.");
-            return;
-        }
-
+        // Also safe when another component posts during its own Awake.
+        if (text == null) text = GetComponent<PixelTextRenderer>();
+        _hasPostedMessage = true;
+        CaptureBubbleOrientation();
         text.Text = message;
         text.Color = new Color(text.Color.r, text.Color.g, text.Color.b, 1f);
         _postedTime = Time.time;

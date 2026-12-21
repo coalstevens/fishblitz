@@ -55,6 +55,23 @@ public class PixelTextRenderer : MonoBehaviour
         }
     }
 
+    private float _opacityMultiplier = 1f;
+
+    // Presentation opacity is independent of the message's authored/lifetime Color and Alpha.
+    public float OpacityMultiplier
+    {
+        get => _opacityMultiplier;
+        set
+        {
+            float opacity = Mathf.Clamp01(value);
+            if (_opacityMultiplier == opacity) return;
+            _opacityMultiplier = opacity;
+            ApplyColorToActiveGlyphs();
+        }
+    }
+
+    private Color DisplayColor => new Color(_color.r, _color.g, _color.b, _color.a * _opacityMultiplier);
+
     public Material Material
     {
         get => _material;
@@ -66,6 +83,22 @@ public class PixelTextRenderer : MonoBehaviour
     }
 
     public float TotalWidth => _totalWorldWidth;
+
+    // Actual visible glyph bounds, in this component's local space (including layout offset).
+    public Bounds VisualBounds { get; private set; }
+    public bool HasVisibleGlyphs => _activeGlyphCount > 0;
+    private Vector3 _layoutOffset;
+
+    public void SetLayoutOffset(Vector3 offset)
+    {
+        Vector3 delta = offset - _layoutOffset;
+        _layoutOffset = offset;
+        for (int i = 0; i < _activeGlyphCount; i++)
+            _glyphPool[i].transform.localPosition += delta;
+        var bounds = VisualBounds;
+        bounds.center += delta;
+        VisualBounds = bounds;
+    }
 
     public int SortingOrder
     {
@@ -140,6 +173,7 @@ public class PixelTextRenderer : MonoBehaviour
     public void Rebuild()
     {
         string text = _text.Replace("\\n", "\n");
+        VisualBounds = new Bounds();
 
         if (_font == null || string.IsNullOrEmpty(text))
         {
@@ -195,14 +229,22 @@ public class PixelTextRenderer : MonoBehaviour
 
                 SpriteRenderer glyph = GetOrCreateGlyph(_activeGlyphCount);
                 glyph.sprite = sprite;
-                glyph.color = _color;
+                glyph.color = DisplayColor;
                 glyph.sortingOrder = _sortingOrder;
                 glyph.sortingLayerName = _sortingLayerName;
                 glyph.gameObject.SetActive(true);
 
                 float worldX = lineStartX + currentPixelX * unitsPerPixel;
                 float worldY = -(float)(lineIndex * _lineHeight) * unitsPerPixel;
-                glyph.transform.localPosition = new Vector3(worldX, worldY, 0f);
+                glyph.transform.localPosition = new Vector3(worldX, worldY, 0f) + _layoutOffset;
+                var glyphBounds = new Bounds(sprite.bounds.center + glyph.transform.localPosition, sprite.bounds.size);
+                if (_activeGlyphCount == 0) VisualBounds = glyphBounds;
+                else
+                {
+                    var bounds = VisualBounds;
+                    bounds.Encapsulate(glyphBounds);
+                    VisualBounds = bounds;
+                }
 
                 currentPixelX += advance;
                 _activeGlyphCount++;
@@ -308,6 +350,8 @@ public class PixelTextRenderer : MonoBehaviour
     {
         for (int i = transform.childCount - 1; i >= 0; i--)
         {
+            // Glyphs may be serialized from an editor preview. Never delete authored siblings (e.g. bubble art).
+            if (transform.GetChild(i).name != "Glyph") continue;
             if (immediate || !Application.isPlaying)
                 DestroyImmediate(transform.GetChild(i).gameObject);
             else
@@ -327,7 +371,7 @@ public class PixelTextRenderer : MonoBehaviour
     private void ApplyColorToActiveGlyphs()
     {
         for (int i = 0; i < _activeGlyphCount; i++)
-            _glyphPool[i].color = _color;
+            _glyphPool[i].color = DisplayColor;
     }
 
     private void ApplyMaterialToActiveGlyphs()

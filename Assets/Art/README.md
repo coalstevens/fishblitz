@@ -24,6 +24,7 @@ Organized by subject, not Unity asset class. Keep related Aseprite sheets, clips
 - Cross-terrain assets live in `World/Tilemaps/Transitions`: GrassToDirt, GrassToSand, GrassToStone, GrassToWater, StoneToWater, DryToWetStone and PathToWater. Banks live with GrassToWater; legacy WaterOutline tiles live with StoneToWater.
 - Each terrain or transition-pair folder containing tiles has a `Tiles` subfolder for both ordinary tiles and RuleTiles. Source sheets and non-tile prefabs stay in the parent; do not create empty `Tiles` folders.
 - Building source sheets stay with their building; reusable floor/wall tile assets live in Tilemaps/Architecture.
+- `UI/HUD/ChatBubble.aseprite` supplies the shared dialogue, box-request and player-tooltip frame. Legacy `BoxBlurb.aseprite` and its preserved `.meta` live in `Archive`; no active prefab/scene references remain. Box/tooltip bindings: **Tools → World Objects → Rebuild Box And Tooltip Bubbles**.
 - Do not infer unused status from WIP/test/placeholder filenames. Check references before archiving or deleting.
 - Asset moves can break string paths even when GUID references survive. Search editor tools, runtime loading and documentation; Rotorseed checks and AxeChoppingSetup have explicit art paths.
 

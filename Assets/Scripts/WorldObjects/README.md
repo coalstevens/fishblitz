@@ -2,7 +2,7 @@
 
 | Owner | Responsibility |
 | --- | --- |
-| `Box` / `BoxData` | Required carried-object type/count, deposit UI, win animation and prize delivery. Scene save stores data asset name and deposited object records; data must live in Resources/BoxPrizes. |
+| `Box` / `BoxData` / `BoxRequirements` | 1–6 distinct carried-object requirements, quota/identity validation, deposit ownership, completion and prizes. Scene save stores the same data asset name and deposited records; data must live in Resources/BoxPrizes. |
 | `BoxAnimator` | Box alert/closed/win presentation. |
 | `Mill` | Saw on/off, dry-log feeding and collectible plank stack; serialized animator/stack/type refs. Scene save stores saw state/plank count. |
 
@@ -11,11 +11,27 @@ UseItemInput → receiver.TryAddItem(Peek()) → accepted → caller.Pop()
 Repair Box → SawmillRepairProgress → wheel + mill access
 ```
 
-- Boxes currently use the first RequiredObjects entry, not multi-requirement recipes. Items beyond its required count are rejected.
+- Boxes accept any unfulfilled requested type and win only when **all** requirements are fulfilled. Recipes require 1–6 unique non-null types with NSCarry icons and positive quantities; the BoxData Inspector caps additions at six and shows validation errors. Wrong types, duplicate record IDs and excess items reject without consuming the carried load. Existing single-type quantities are unchanged.
 - `BoxData.CompletesSawmillRepair` replaces physical prize delivery for the repair box only. Completion updates campaign progression before its win animation finishes. After startup restoration, a stale repair box removes itself if repair is already complete; an incomplete box cannot accept another payment once globally repaired.
-- Other boxes keep their existing prize-prefab/item behavior. Repair cost/type belongs to its dedicated BoxData, not the shared Box prefab.
-- Fade colliders are dedicated WorldSensors children with explicit visual targets. Box.Blurb remains presentation-only; tree/shed/box fades share player-body filtering and disable cleanup. Mill interaction geometry is also a non-blocking sensor. [Character/sensor ownership](../Base%20Systems/README.md#character-bodies-and-world-sensors).
+- Other boxes keep their existing prize-prefab/item behavior. Completed ordinary boxes restored mid-win resume delayed prize delivery; re-enabling a disabled winning box also resumes it. Entry flourishes never replay on restoration. Repair cost/type belongs to its dedicated BoxData, not the shared Box prefab.
+- Fade colliders are dedicated WorldSensors children with explicit visual targets. Box.Blurb keeps its SortingGroup and now owns ChatBubbleFrame; its sensor uses the frame's opacity interface so overlap fade multiplies presentation fade rather than overwriting it. Tree/shed/box fades share player-body filtering and disable cleanup. Mill interaction geometry is also a non-blocking sensor. [Character/sensor ownership](../Base%20Systems/README.md#character-bodies-and-world-sensors).
 - Mill access is gated only when `_requiresSawmillRepair` is enabled (SawmillInterior). Locked clicks/deposits return false; contents are not consumed. Saved Running state cannot animate/run a locked mill. Repaired saw idle/off behavior stays separate from the always-spinning repaired exterior wheel.
+
+## Box request bubbles
+
+| Owner | Responsibility |
+| --- | --- |
+| `BoxRequestView` | Six authored reusable slots, compact 3-column/2-row layout, entry updates and pixel-quantized frame resize/reflow. No saved counters. |
+| `BoxRequestSlot` | Icon + remaining number as one animated unit; completion blooms to 1.18× over 0.12s, shrinks away over 0.2s, then releases its grid cell. |
+| `UI/ChatBubbleFrame` + `ChatBubbleGeometry` | Same art/geometry as dialogue: native corners, thin strips, extended infill, split bottom/tail cutout, mirrored third-positioned tail and dynamic fade sensor. |
+
+- Only unfinished entries (plus entries currently completing) occupy cells. Removing entries reflows survivors and resizes the frame over 0.2s; dimensions stay whole 32-PPU pixels rather than scaling the entire frame. No resize when the remaining grid extents are unchanged. The last entry disappearing hides the empty frame/sensor.
+- Single-entry bubbles add **3 art pixels on the right only**, preserving the left margin rather than recentering the entry. This also applies after completion leaves one visible entry; the padding follows the existing reflow transition. That extra width is single-entry only. Tune Single Item Right Padding Pixels on BoxRequestView.
+- All box grids additionally shift **1 art pixel left**: left padding −1px, right padding +1px, with no width or icon/count-gap change. Single-entry bubbles retain the extra right padding above; dialogue/tooltips are unaffected. Tune Content Left Shift Pixels on BoxRequestView.
+- Tune bloom/shrink timing and scale on the six Request children; Reflow Seconds and Gap Pixels on BoxRequestView. The slightly non-native entry scaling is intentional animation; corners/tail remain native-sized throughout resize. No frame/entry GameObjects spawn per interaction; PixelTextRenderer owns its normal generated glyphs.
+- Opening a hidden blurb captures the player's side until that presentation closes; the tail tip stays above the box. Refreshing the blurb restarts its 3-second hold, followed by the existing 0.5-second fade. Completion flourishes finish before expiry/prize delivery can hide/destroy them. Lifetime and behind-player opacity compose across frame, icons and quantities. Disabling stops animations/timers, clears the sensor and restores shake offsets; reopening derives layout from deposited records.
+- Save fields and recipe asset names are unchanged. Fulfilment is derived by type from the deposited records; reload hides already-complete entries immediately. Existing single-requirement saves and the 10-Dry-Log repair remain valid.
+- **Tools → World Objects → Rebuild Box And Tooltip Bubbles** binds Box.prefab and all three player hints, and moves old BoxBlurb art + meta to Art/Archive with its GUID preserved. **Run Box Bubble Checks** uses disposable fixtures for 1–6 requirements, quota/identity rejection, all-type completion, bloom/shrink/removal/reflow, record/save restore, composed opacity, tooltip fitting and zero active references to archived art. Also run Sawmill Repair, Dialogue Bubble and Character/Sensor checks. Play Mode still required for real carried deposits, final win/prize timing, repeated interaction during animation/fade, disable/re-enable and mid-win save/reload.
 
 ## Retired mounted rods
 
