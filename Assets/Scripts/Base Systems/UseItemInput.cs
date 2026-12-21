@@ -62,6 +62,10 @@ public class UseItemInput : MonoBehaviour
     private System.Action _unsubscribeHealth;
     private StoredWeightyObject _pressItem;
     private bool _carryPressReserved;
+    private StoredWeightyObject _pendingCarryItem;
+    private float _pendingCarryStartedAt;
+    private bool _pendingCarryReleased;
+    private bool _usePointerInput;
     private bool _carryReleased;
     private bool _throwCharging;
     private float _pressStartedAt;
@@ -128,9 +132,26 @@ public class UseItemInput : MonoBehaviour
         _nextThrowTime = 0f;
     }
 
-    private void Update()
+    private void Update() => UpdateAxeSwing();
+
+    private void LateUpdate()
     {
-        UpdateAxeSwing();
+        // Resolve permissions after EventSystem.Update, never inside action callbacks.
+        if (_pendingCarryItem != null)
+        {
+            StoredWeightyObject item = _pendingCarryItem;
+            float startedAt = _pendingCarryStartedAt;
+            bool released = _pendingCarryReleased;
+            CancelCarryUse();
+            if (CanUseCarriedObject && !IsUseBlockedByUI && _playerCarry.CarriedCount > 0
+                && _playerCarry.Peek() == item)
+            {
+                _pressItem = item;
+                _pressStartedAt = startedAt;
+                _carryReleased = released;
+                _useItemQueued = false;
+            }
+        }
         UpdateCarryUse();
         if (_castingRod != null)
         {
@@ -142,7 +163,7 @@ public class UseItemInput : MonoBehaviour
         if (!_useItemQueued) return;
         _useItemQueued = false;
 
-        if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;
+        if (IsUseBlockedByUI) return;
 
         PlayerState state = PlayerState.Instance;
 
@@ -178,29 +199,32 @@ public class UseItemInput : MonoBehaviour
     private bool CanUseCarriedObject => isActiveAndEnabled && _input.inputIsActive && _useAction.enabled
         && _movement.isActiveAndEnabled && _wielder.isActiveAndEnabled && _health.CurrentHealth.Value > 0f
         && !_playerWheelBarrow.IsHoldingWheelBarrow.Value
-        && (_state.Current.Value == PlayerStates.ThrowCharging || _state.CanUseItem())
-        && (EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject());
+        && (_state.Current.Value == PlayerStates.ThrowCharging || _state.CanUseItem());
+
+    private bool IsUseBlockedByUI => _usePointerInput && EventSystem.current != null
+        && EventSystem.current.IsPointerOverGameObject();
 
     private void OnCarryPressStarted(InputAction.CallbackContext context)
     {
-        CancelCarryUse();
+        _usePointerInput = context.control.device is Pointer;
         _carryPressReserved = _playerCarry.IsCarrying.Value;
         if (!_carryPressReserved || !CanUseCarriedObject) return;
-        _pressItem = _playerCarry.Peek();
-        _pressStartedAt = Time.time;
-        _carryReleased = false;
+        _pendingCarryItem = _playerCarry.Peek();
+        _pendingCarryStartedAt = Time.time;
+        _pendingCarryReleased = false;
         _useItemQueued = false;
     }
 
     private void OnCarryPressReleased(InputAction.CallbackContext context)
     {
+        if (_pendingCarryItem != null) _pendingCarryReleased = true;
         if (_pressItem != null) _carryReleased = true;
     }
 
     private void UpdateCarryUse()
     {
         if (_pressItem == null) return;
-        if (!CanUseCarriedObject || _playerCarry.CarriedCount == 0 || _playerCarry.Peek() != _pressItem)
+        if (!CanUseCarriedObject || IsUseBlockedByUI || _playerCarry.CarriedCount == 0 || _playerCarry.Peek() != _pressItem)
         {
             CancelCarryUse();
             return;
@@ -273,6 +297,8 @@ public class UseItemInput : MonoBehaviour
 
     public void CancelCarryUse()
     {
+        _pendingCarryItem = null;
+        _pendingCarryReleased = false;
         _pressItem = null;
         _carryReleased = false;
         if (_throwCharging) _throwView.HideWedge();
