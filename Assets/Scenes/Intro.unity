@@ -164,15 +164,15 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::IntroManager
   _skipIntro: 1
-  _playerData: {fileID: 0}
-  _playerCarriedObjects: {fileID: 0}
   _playerInventory: {fileID: 0}
   _rainManager: {fileID: 0}
   _worldStateCalendar: {fileID: 0}
   _toScene:
     _sceneName: Outside
     _sceneGuid: 8c9cfa26abfee488c85f1582747f6a02
-  _spawnName: 
+  _spawnPosition: 0
+  _useCustomSpawn: 0
+  _customSpawnLocation: {x: 0, y: 0, z: 0}
 --- !u!4 &1312362304848080084
 Transform:
   m_ObjectHideFlags: 0
@@ -468,10 +468,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c77db177f236545c685a76c841c549ac, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  _playerData: {fileID: 11400000, guid: e1a7058445f9b4d60934811ba9779fc7, type: 2}
-  _menuScene:
-    _sceneName: GameMenu
-    _sceneGuid: ca42dab8167fa4af78138b823a9e2d08
 --- !u!114 &7983837212363168335
 MonoBehaviour:
   m_ObjectHideFlags: 0
