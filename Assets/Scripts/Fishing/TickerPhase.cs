@@ -43,7 +43,7 @@ public sealed class TickerPhase
     public void Advance(float deltaTime)
     {
         if (IsFinished || deltaTime <= 0f || float.IsNaN(deltaTime) || float.IsInfinity(deltaTime)) return;
-        // Expiration takes priority over any click queued for this frame.
+        // Once this advance expires the timer, subsequent presses are ignored.
         _remaining = Math.Max(0d, _remaining - deltaTime);
         if (_remaining == 0d)
         {

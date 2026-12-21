@@ -61,6 +61,9 @@ public class FishingGame : MonoBehaviour
     [SerializeField, Min(0.01f)] private float _lobDuration = 0.65f;
     [SerializeField, Min(0f)] private float _lobHeight = 1.5f;
 
+    [Header("Input diagnostics")]
+    [SerializeField] private bool _logInputDiagnostics;
+
     [Header("Optional sounds")]
     [SerializeField] private SoundData _missedSound;
     [SerializeField] private SoundData _caughtSound;
@@ -108,6 +111,8 @@ public class FishingGame : MonoBehaviour
     private Vector3 _fishPosition;
     private bool _isTicking;
     private bool _clickQueued;
+    private bool _clickWasReady;
+    private bool _usePointerInput;
     private bool _landing;
     private float _lobElapsed;
     private StoredWeightyObject _caughtFish;
@@ -348,23 +353,6 @@ public class FishingGame : MonoBehaviour
             _castElapsed += Time.deltaTime;
             return;
         }
-        if (_isDrifting)
-        {
-            Vector2 move = _moveAction.ReadValue<Vector2>();
-            bool hadFish = _driftPhase.HasFish;
-            _driftPhase.Advance(_horizontal ? move.x : move.y, Time.deltaTime);
-            if (hadFish && !_driftPhase.HasFish) _nextFish = NextFishDelay();
-            if (_fishType != null && !_driftPhase.HasFish)
-            {
-                _nextFish -= Time.deltaTime;
-                if (_nextFish <= 0f)
-                {
-                    SpawnFishPass();
-                    _nextFish = NextFishDelay();
-                }
-            }
-            return;
-        }
         if (_landing)
         {
             _lobElapsed += Time.deltaTime;
@@ -373,7 +361,28 @@ public class FishingGame : MonoBehaviour
                 FinishLanding();
             return;
         }
-        AdvanceTicker(Time.deltaTime);
+        // Drift/Ticker advance in LateUpdate, after UseItem is judged against the last render.
+    }
+
+    private void AdvanceDrift(float deltaTime)
+    {
+        Vector2 move = _moveAction.ReadValue<Vector2>();
+        bool hadFish = _driftPhase.HasFish;
+        _driftPhase.Advance(_horizontal ? move.x : move.y, deltaTime);
+        if (hadFish && !_driftPhase.HasFish) _nextFish = NextFishDelay();
+        if (_fishType == null || _driftPhase.HasFish) return;
+        _nextFish -= deltaTime;
+        if (_nextFish > 0f) return;
+        SpawnFishPass();
+        _nextFish = NextFishDelay();
+    }
+
+    private bool IsUseBlockedByUI => _usePointerInput && EventSystem.current != null
+        && EventSystem.current.IsPointerOverGameObject();
+
+    private void TraceInput(string reason)
+    {
+        if (_logInputDiagnostics) Debug.Log($"Fishing UseItem: {reason}", this);
     }
 
     private void AdvanceTicker(float deltaTime)
@@ -382,6 +391,7 @@ public class FishingGame : MonoBehaviour
         if (!_tickerView.IsHookPlaying) _driftView.SetVisible(false);
         if (_tickerPhase.HasTimedOut)
         {
+            TraceInput("ticker timed out");
             PlaySound(_missedSound);
             CancelGame();
         }
@@ -403,7 +413,11 @@ public class FishingGame : MonoBehaviour
                 _powerView.Render(_castPhase.Power);
                 if (_castReleaseQueued && Time.timeScale > 0f)
                 {
-                    if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) CancelGame();
+                    if (IsUseBlockedByUI)
+                    {
+                        TraceInput("cast release blocked by UI");
+                        CancelGame();
+                    }
                     else BeginWindup();
                 }
             }
@@ -420,13 +434,20 @@ public class FishingGame : MonoBehaviour
         }
         if (_isTicking || _isDrifting)
         {
+            bool wasTicking = _isTicking;
             if (_clickQueued)
             {
                 _clickQueued = false;
-                if (_input.inputIsActive && _useAction.enabled && Time.timeScale > 0f
-                    && (EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject()))
-                    ProcessClick();
+                if (!_input.inputIsActive || !_useAction.enabled || Time.timeScale <= 0f)
+                    TraceInput("input disabled or paused");
+                else if (IsUseBlockedByUI) TraceInput("blocked by UI");
+                else if (!_clickWasReady) TraceInput("intro not ready");
+                else ProcessClick();
             }
+            // Judge against the model that produced the last displayed frame, then move.
+            // A hook starts a fresh intro: don't consume the preceding Drift frame's delta.
+            if (_isTicking && wasTicking) AdvanceTicker(Time.deltaTime);
+            if (_isDrifting) AdvanceDrift(Time.deltaTime);
             if (_isTicking) RefreshTickerView();
             if (_isDrifting) RefreshDriftView();
         }
@@ -440,8 +461,10 @@ public class FishingGame : MonoBehaviour
 
     private void OnClickStarted(InputAction.CallbackContext context)
     {
-        if ((_isDrifting || (_isTicking && _tickerView.IsReady)) && _input.inputIsActive && Time.timeScale > 0f)
-            _clickQueued = true;
+        _usePointerInput = context.control.device is Pointer;
+        if (!_isDrifting && !_isTicking) return;
+        _clickWasReady = _isDrifting || _tickerView.IsReady;
+        _clickQueued = true;
     }
 
     private void OnCastReleased(InputAction.CallbackContext context)
@@ -462,11 +485,13 @@ public class FishingGame : MonoBehaviour
         {
             if (!_driftPhase.CanHook())
             {
+                TraceInput("off-fish press ended cast");
                 PlaySound(_missedSound);
                 CancelGame();
                 return;
             }
             _fishPosition = DriftWorldPosition(_driftPhase.FishAlong, _driftPhase.FishAcross);
+            TraceInput("fish hooked");
             PlaySound(_hitTriggerSound);
             BeginTickerPhase();
             return;
@@ -474,13 +499,19 @@ public class FishingGame : MonoBehaviour
         if (!_tickerView.IsReady) return;
         switch (_tickerPhase.Click())
         {
+            case TickerPhase.ClickResult.Ignored:
+                TraceInput("ticker lockout or finished");
+                break;
             case TickerPhase.ClickResult.Hit:
+                TraceInput("ticker hit");
                 PlaySound(_hitTriggerSound);
                 break;
             case TickerPhase.ClickResult.Caught:
+                TraceInput("fish caught");
                 CatchFish();
                 break;
             case TickerPhase.ClickResult.Missed:
+                TraceInput("off-target press ended cast");
                 PlaySound(_missedSound);
                 CancelGame();
                 break;

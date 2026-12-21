@@ -97,7 +97,7 @@ public static class FishingPrototypeChecks
         Near(game.RemainingFraction, 0.5f, "Timer must drain linearly.");
         game.Advance(5f);
         Check(game.HasTimedOut && game.IsFinished && game.RemainingFraction == 0f, "Ten seconds must fail the round.");
-        Check(game.Click() == TickerPhase.ClickResult.Ignored, "Expiration must beat a queued click.");
+        Check(game.Click() == TickerPhase.ClickResult.Ignored, "An already expired ticker must reject UseItem.");
         game.Advance(100f);
         Near(game.RemainingFraction, 0f, "Expired timer must remain empty.");
         game = NewGame();
@@ -106,6 +106,14 @@ public static class FishingPrototypeChecks
         game = NewGame();
         game.Advance(0f); game.Advance(-1f); game.Advance(float.NaN); game.Advance(float.PositiveInfinity);
         Near(game.RemainingFraction, 1f, "Invalid/paused deltas must not drain timer.");
+
+        // Runtime resolves UseItem against the displayed model BEFORE advancing the next frame.
+        game = NewGame();
+        game.Advance(0.95f); // Displayed x=0.4, inside the first target.
+        Check(game.Click() == TickerPhase.ClickResult.Hit, "Displayed in-target press was lost.");
+        game.Advance(0.2f); // A hitch now moves x to 0.8, outside even the old target.
+        Near(game.CursorX, 0.8f, "Post-input ticker advance changed speed.");
+        Check(game.Hits == 1 && !game.IsFinished, "Post-input motion invalidated an accepted hit.");
     }
 
     // Pure bobber/pass rules: same model drives the runtime Drift phase.
