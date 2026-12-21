@@ -1,6 +1,6 @@
 using System;
 
-/// <summary>The Ticker: art/input-independent timing rules. Distances are timing-model units; speed is units/second.</summary>
+/// <summary>The Ticker: art/input-independent bounce, targets and countdown. Distances are model units; time is seconds.</summary>
 public sealed class TickerPhase
 {
     public enum ClickResult { Ignored, Hit, Caught, Missed }
@@ -10,17 +10,22 @@ public sealed class TickerPhase
     private readonly double _speed;
     private double _phase;
     private double _rearmHalfWidth;
+    private readonly double _duration;
+    private double _remaining;
 
     public float CursorX { get; private set; }
     public int Hits { get; private set; }
     public bool IsFinished { get; private set; }
     public bool IsArmed { get; private set; } = true;
+    public bool HasTimedOut { get; private set; }
+    public float RemainingFraction => (float)(_remaining / _duration);
     public float TargetWidth => _targetWidths[Math.Min(Hits, _targetWidths.Length - 1)];
 
-    public TickerPhase(float length, float speed, float[] targetWidths)
+    public TickerPhase(float length, float speed, float[] targetWidths, float duration = 10f)
     {
-        if (!IsPositiveFinite(length) || !IsPositiveFinite(speed) || targetWidths == null || targetWidths.Length == 0)
-            throw new ArgumentException("Fishing needs a positive finite length/speed and target widths.");
+        if (!IsPositiveFinite(length) || !IsPositiveFinite(speed) || !IsPositiveFinite(duration)
+            || targetWidths == null || targetWidths.Length == 0)
+            throw new ArgumentException("Fishing needs positive finite length/speed/duration and target widths.");
         float previous = length;
         foreach (float width in targetWidths)
         {
@@ -29,6 +34,7 @@ public sealed class TickerPhase
             previous = width;
         }
         _length = length;
+        _duration = _remaining = duration;
         _speed = speed;
         _targetWidths = (float[])targetWidths.Clone();
         CursorX = -length * 0.5f;
@@ -37,6 +43,13 @@ public sealed class TickerPhase
     public void Advance(float deltaTime)
     {
         if (IsFinished || deltaTime <= 0f || float.IsNaN(deltaTime) || float.IsInfinity(deltaTime)) return;
+        // Expiration takes priority over any click queued for this frame.
+        _remaining = Math.Max(0d, _remaining - deltaTime);
+        if (_remaining == 0d)
+        {
+            IsFinished = HasTimedOut = true;
+            return;
+        }
         double distance = _speed * deltaTime;
         if (!IsArmed)
         {

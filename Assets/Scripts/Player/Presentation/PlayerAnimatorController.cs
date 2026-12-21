@@ -32,6 +32,25 @@ public class PlayerAnimatorController : MonoBehaviour
     private List<Action> _unsubscribeHooks = new();
     public CompassDirection AnimationDirection = CompassDirection.SouthEast;
     public bool IsShowingRod { get; private set; }
+    private FishingGame _fishingGame;
+    private float _castAnimationDuration;
+    [Header("Rod pose attachments (FlatSprite-local, 32 PPU)")]
+    [SerializeField] private Vector2 _castingRodTip = new(1.265625f, 2.421875f);
+    [SerializeField] private Vector2 _fishingRodTip = new(0.796875f, 1.890625f);
+    [SerializeField] private Vector2 _castBobberRelease = new(0.765625f, 3.109375f);
+    [Tooltip("Final cast-frame displacement; Y positive up, not Aseprite canvas-down.")]
+    [SerializeField] private Vector2 _castReleaseTravelPixels = new(32f, 18f);
+    [SerializeField, Min(0.001f)] private float _castReleaseFrameSeconds = 0.085f;
+    public Vector3 CastBobberReleaseVelocity => _DefaultSprite.transform.TransformVector(
+        _castReleaseTravelPixels / (FishingLineView.PixelsPerUnit * _castReleaseFrameSeconds));
+    // The release frame was removed from S_Cast. Launch at the shortened clip's end,
+    // preserving that deleted frame's authored release position and velocity.
+    public float CastReleaseTime => _castAnimationDuration;
+    public Vector3 CastBobberReleasePosition => _DefaultSprite.transform.TransformPoint(_castBobberRelease);
+    public Vector3 FishingRodTipPosition => _DefaultSprite.transform.TransformPoint(
+        _fishingGame.CurrentRodPose == FishingGame.RodPose.Casting ? _castingRodTip : _fishingRodTip);
+
+    private void OnRodPoseChanged() => OnStateChange(PlayerState.Instance.Current.Value);
 
     private void Awake()
     {
@@ -48,6 +67,14 @@ public class PlayerAnimatorController : MonoBehaviour
         _wheelBarrow = GetComponentInParent<PlayerWheelBarrow>();
         _playerCarry = GetComponentInParent<PlayerCarry>();
         _carriedObjects = _playerCarry.CarriedStack;
+        _fishingGame = _playerCarry.GetComponentInChildren<FishingGame>(true);
+        Assert.IsNotNull(_fishingGame);
+        _castAnimationDuration = 0f;
+        foreach (var clip in _defaultAnimator.runtimeAnimatorController.animationClips)
+            if (clip.name == "S_Cast") _castAnimationDuration = clip.length;
+        Assert.IsTrue(_castAnimationDuration > 0f, "Main_Flat must bind the imported S_Cast clip.");
+        _fishingGame.RodPoseChanged += OnRodPoseChanged;
+        _unsubscribeHooks.Add(() => _fishingGame.RodPoseChanged -= OnRodPoseChanged);
 
         _unsubscribeHooks.Add(PlayerState.Instance.Current.OnChange(curr => OnStateChange(curr)));
         _unsubscribeHooks.Add(PlayerState.Instance.IsRunning.OnChange(_ => OnStateChange(PlayerState.Instance.Current.Value)));
@@ -387,9 +414,19 @@ public class PlayerAnimatorController : MonoBehaviour
             HandleCarryIdle();
             return;
         }
-        // Prototype: fishing/catching clips are not authored yet.
         ShowDefaultSprite();
-        PlayIdle();
+        string animation = _fishingGame.CurrentRodPose switch
+        {
+            FishingGame.RodPose.Charge => "S_Idle_Rod",
+            FishingGame.RodPose.Cast => "S_Cast",
+            FishingGame.RodPose.Casting => "S_Casting",
+            FishingGame.RodPose.Fishing => "S_Fishing",
+            _ => "S_Idle_Rod"
+        };
+        IsShowingRod = _fishingGame.CurrentRodPose == FishingGame.RodPose.Charge;
+        // Reactive updates must not restart the one-shot cast.
+        if (!CurrentAnimator.GetCurrentAnimatorStateInfo(0).IsName(animation))
+            CurrentAnimator.Play(animation, 0, 0f);
     }
     
     private void HandleCrouched()
@@ -420,9 +457,8 @@ public class PlayerAnimatorController : MonoBehaviour
 
     private void HandleFishing()
     {
-        // Keep gameplay state without depending on the missing fishing clip.
         ShowDefaultSprite();
-        PlayIdle();
+        CurrentAnimator.Play("S_Fishing");
     }
 
     private void HandleChopping()

@@ -46566,12 +46566,13 @@ MonoBehaviour:
   - 0.9
   - 0.6
   - 0.3
+  _tickerDuration: 10
   _fishTypeContainer: {fileID: 475000259754962698}
   _castChargeDuration: 1
   _minimumCastDistance: 1
   _maximumCastDistance: 8
-  _castLobDuration: 0.5
-  _castLobHeight: 1.5
+  _castGravity: 32
+  _shortCastGravityMultiplier: 1.5
   _castLaunchHeight: 0.75
   _bobberSpeed: 1.75
   _bobberAcceleration: 5

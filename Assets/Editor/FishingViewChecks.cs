@@ -35,7 +35,7 @@ public static class FishingViewChecks
             Check(count == 1, "Standalone WheelBarrow_Test player must own one fishing game.");
         }
         finally { EditorSceneManager.ClosePreviewScene(scene); }
-        Debug.Log("Fishing child-view checks passed: prefab bindings, permanent children, palettes, native art, water sorting, fade, line attachment, world positions, mirroring, cancellation and reusable catch view.");
+        Debug.Log("Fishing child-view checks passed: prefab bindings, permanent children, palettes, native art, timer layout/drain, HOOK! frame timing and 75% handoff, intro stretch/rise/fade/reset, water sorting, line attachment, world positions, mirroring, cancellation and reusable catch view.");
     }
 
     private static T Ref<T>(UnityEngine.Object owner, string field) where T : UnityEngine.Object
@@ -73,6 +73,9 @@ public static class FishingViewChecks
             Check(renderer.sharedMaterial != null && renderer.sharedMaterial.shader.name == "Universal Render Pipeline/2D/Sprite-Unlit-Default",
                 "Fishing sprites must use an authored unlit material: " + renderer.name);
         var settings = new SerializedObject(game);
+        Near(settings.FindProperty("_tickerDuration").floatValue, 10f, "Wrong ticker countdown duration.");
+        Near(settings.FindProperty("_castGravity").floatValue, 32f, "Wrong cast flight gravity.");
+        Near(settings.FindProperty("_shortCastGravityMultiplier").floatValue, 1.5f, "Wrong short-cast gravity multiplier.");
         Near(settings.FindProperty("_bobberSpeed").floatValue, 1.75f, "Bobber top speed changed.");
         Near(settings.FindProperty("_bobberAcceleration").floatValue, 5f, "Bobber acceleration changed.");
         Check(settings.FindProperty("_fishSpawnInterval").vector2Value == new Vector2(10f, 18f), "Wrong spawn delay.");
@@ -114,8 +117,20 @@ public static class FishingViewChecks
             "Frame/cursor must stay native size.");
         Check(!left.flipX && right.flipX && cursor.sortingOrder > target.sortingOrder && target.sortingOrder > frame.sortingOrder,
             "Ticker cap mirroring/sorting wrong.");
-        Near(frame.sprite.rect.width / 32f, 5f, "Frame width changed.");
-        Near(frame.sprite.rect.height / 32f, 17f / 32f, "Frame height changed.");
+        Near(frame.sprite.rect.width, 14f, "Frame endcap width changed.");
+        Near(frame.sprite.rect.height, 23f, "Frame endcap height changed.");
+        var frameRight = Ref<SpriteRenderer>(tickerView, "_frameRight");
+        var frameFill = Ref<SpriteRenderer>(tickerView, "_frameFill");
+        var timer = Ref<SpriteRenderer>(tickerView, "_timer");
+        var hook = Ref<SpriteRenderer>(tickerView, "_hook");
+        var hookClip = Ref<AnimationClip>(tickerView, "_hookClip");
+        Check(frameRight.sprite == frame.sprite && frameRight.flipX && !frame.flipX, "Frame endcaps must mirror.");
+        Check(frameFill.sprite.name == "TickerHUD_6", "Wrong stretched frame filler.");
+        Near(frameFill.transform.localScale.x, 132f, "Frame filler must preserve the 160px total width.");
+        Near(frame.transform.localPosition.x - 7f / 32f, -2.5f, "Frame left edge changed.");
+        Near(frameRight.transform.localPosition.x + 7f / 32f, 2.5f, "Frame right edge changed.");
+        Check(timer.color == new Color(195f / 255f, 195f / 255f, 195f / 255f), "Timer color must be #C3C3C3.");
+        Check(hookClip.length > 0f && !hook.enabled, "HOOK! must be bound and initially hidden.");
         var ticker = new TickerPhase(5f, 2f, new[] { 0.9f, 0.6f, 0.3f });
         float travel = 149f / 32f;
         Near(cursor.transform.localPosition.x, -travel * 0.5f, "Authored cursor preview must match the initial model.");
@@ -149,6 +164,52 @@ public static class FishingViewChecks
             ticker.Advance(2f);
         }
         Region();
+        var rest = tickerView.transform.localPosition;
+        var anchor = new Vector3(10f, 20f, 0f);
+        ticker = new TickerPhase(5f, 2f, new[] { 0.9f, 0.6f, 0.3f });
+        tickerView.BeginIntro(anchor);
+        tickerView.Render(ticker, 5f);
+        Check(!tickerView.IsReady && hook.enabled && !frame.enabled && !cursor.enabled, "HOOK! must precede the HUD.");
+        Near(frameFill.transform.localScale.x, 0f, "Intro filler must start at zero.");
+        var hookAnchor = hook.transform.position;
+        var hookBindings = AnimationUtility.GetObjectReferenceCurveBindings(hookClip);
+        Check(hookBindings.Length == 1 && hookBindings[0].path == "", "HOOK! must bind directly to its renderer.");
+        var hookFrames = AnimationUtility.GetObjectReferenceCurve(hookClip, hookBindings[0]);
+        Check(hook.sprite == hookFrames[0].value, "HOOK! must start on its authored first frame.");
+        float handoff = hookClip.length * 0.75f;
+        Near(tickerView.AdvancePresentation(handoff + 0.05f), 0f, "Intro must not advance gameplay time.");
+        tickerView.Render(ticker, 5f);
+        Check(frame.enabled && frame.color.a > 0f && frame.color.a < 1f && !cursor.enabled, "Ticker must fade/stretch after 75% HOOK!.");
+        UnityEngine.Object expectedHookFrame = hookFrames[0].value;
+        foreach (var key in hookFrames)
+            if (key.time <= handoff + 0.05f) expectedHookFrame = key.value;
+        Check(hook.sprite == expectedHookFrame, "HOOK! must follow the authored frame timing.");
+        Check(frameFill.transform.localScale.x > 0f && frameFill.transform.localScale.x < 132f, "Ticker must stretch only the filler.");
+        Check(tickerView.transform.localPosition.y < rest.y, "Ticker must rise into its final position.");
+        if (hook.enabled) Check(hook.transform.position == hookAnchor, "Hook anchor must not move with the rising HUD.");
+        Near(ticker.RemainingFraction, 1f, "Intro consumed timer.");
+        float activeTime = tickerView.AdvancePresentation(0.5f);
+        Near(activeTime, 0.25f, "Intro handoff must preserve only the frame's active-time remainder.");
+        ticker.Advance(activeTime);
+        tickerView.Render(ticker, 5f);
+        Check(tickerView.IsReady && cursor.enabled && frame.color.a == 1f, "Gameplay must start after expansion.");
+        Check(tickerView.transform.localPosition == rest, "Intro must restore the authored position.");
+        Near(frameFill.transform.localScale.x, 132f, "Final ticker width changed.");
+        float timerLeft = timer.transform.localPosition.x - timer.transform.localScale.x * timer.sprite.bounds.size.x * 0.5f;
+        ticker.Advance(4.75f);
+        tickerView.Render(ticker, 5f);
+        Near(timer.transform.localPosition.x - timer.transform.localScale.x * timer.sprite.bounds.size.x * 0.5f,
+            timerLeft, "Timer must drain from its right edge.");
+        Near(timer.transform.localScale.x * timer.sprite.bounds.size.x, 67f / 32f, "Half timer width wrong.");
+        tickerView.AdvancePresentation(hookClip.length);
+        tickerView.Render(ticker, 5f);
+        Check(!hook.enabled, "HOOK! must finish normally.");
+        tickerView.SetVisible(false);
+        tickerView.BeginIntro(anchor);
+        tickerView.Render(new TickerPhase(5f, 2f, new[] { 0.9f, 0.6f, 0.3f }), 5f);
+        Check(hook.enabled && !tickerView.IsReady && !frame.enabled, "Reused ticker must restart its intro.");
+        tickerView.SetVisible(false);
+        Check(tickerView.transform.localPosition == rest && !hook.enabled, "Cancel must reset intro presentation.");
 
         var bobber = Ref<SpriteRenderer>(drift, "_bobber");
         var water = Ref<SpriteRenderer>(drift, "_water");

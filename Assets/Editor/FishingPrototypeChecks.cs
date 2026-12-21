@@ -68,8 +68,8 @@ public static class FishingPrototypeChecks
         game.Click();
         game.Advance(3f); // A whole round trip still leaves the region, even within one frame.
         Check(game.IsArmed && game.Click() == TickerPhase.ClickResult.Hit, "Large delta lost leave-region crossing.");
-        var single = NewGame();
-        var split = NewGame();
+        var single = NewGame(30f);
+        var split = NewGame(30f);
         single.Advance(12f);
         for (int i = 0; i < 1200; i++) split.Advance(0.01f);
         Near(single.CursorX, split.CursorX, "Bounce depends on frame partition.");
@@ -84,6 +84,28 @@ public static class FishingPrototypeChecks
         Invalid(() => new TickerPhase(3f, 2f, new[] { 0.5f, 0.6f }));
         Invalid(() => new TickerPhase(3f, 2f, new[] { 3f }));
         Invalid(() => new TickerPhase(3f, 2f, Array.Empty<float>()));
+        Invalid(() => new TickerPhase(3f, 2f, new[] { 0.5f }, 0f));
+        Invalid(() => new TickerPhase(3f, 2f, new[] { 0.5f }, float.PositiveInfinity));
+        Invalid(() => new TickerPhase(3f, 2f, new[] { 0.5f }, float.NaN));
+
+        game = NewGame();
+        Near(game.RemainingFraction, 1f, "Timer must start full.");
+        game.Advance(0.75f);
+        game.Click();
+        Near(game.RemainingFraction, 0.925f, "Hits must not refill the timer.");
+        game.Advance(4.25f);
+        Near(game.RemainingFraction, 0.5f, "Timer must drain linearly.");
+        game.Advance(5f);
+        Check(game.HasTimedOut && game.IsFinished && game.RemainingFraction == 0f, "Ten seconds must fail the round.");
+        Check(game.Click() == TickerPhase.ClickResult.Ignored, "Expiration must beat a queued click.");
+        game.Advance(100f);
+        Near(game.RemainingFraction, 0f, "Expired timer must remain empty.");
+        game = NewGame();
+        game.Advance(100f);
+        Check(game.HasTimedOut && game.RemainingFraction == 0f, "Large delta must clamp the timer.");
+        game = NewGame();
+        game.Advance(0f); game.Advance(-1f); game.Advance(float.NaN); game.Advance(float.PositiveInfinity);
+        Near(game.RemainingFraction, 1f, "Invalid/paused deltas must not drain timer.");
     }
 
     // Pure bobber/pass rules: same model drives the runtime Drift phase.
@@ -602,9 +624,52 @@ public static class FishingPrototypeChecks
         Check(FishingGame.EvaluateLob(water, hand, 1f, 1.5f) == hand, "Lob does not end at hand.");
         Check(FishingGame.EvaluateLob(water, hand, 0.5f, 1.5f) == (water + hand) * 0.5f + Vector3.up * 1.5f,
             "Lob midpoint is not above the straight-line path.");
+
+        var origin = new Vector3(12f, 17f, -1f);
+        const float step = 0.0001f;
+        foreach (float mirror in new[] { -1f, 1f })
+        foreach (var direction in new[] { Vector3.right, Vector3.left, Vector3.up, Vector3.down })
+        for (int charge = 0; charge <= 20; charge++)
+        {
+            float power = charge / 20f;
+            var release = origin + new Vector3(0.765625f * mirror, 3.109375f);
+            var velocity = new Vector3(32f * mirror, 18f) / (32f * 0.085f);
+            var landing = origin + direction * Mathf.Lerp(1f, 8f, power);
+            var flight = new CastFlight(origin, release, landing, velocity, power);
+            Check(flight.Evaluate(0f) == release && flight.Evaluate(-1f) == release,
+                "Cast must start at the hand-animated release point.");
+            Check(flight.Evaluate(flight.Duration) == landing && flight.Evaluate(flight.Duration + 1f) == landing,
+                "Cast must land at the exact charged range.");
+            Check(flight.Duration > 0.4f && flight.Duration < 1.1f && flight.Drag >= 0f
+                && flight.Gravity > 0f && flight.Gravity <= 48.001f,
+                "Cast duration/drag/gravity must stay bounded.");
+            var measured = (flight.Evaluate(step) - release) / step;
+            Check(Vector3.Distance(measured, velocity) < 0.12f,
+                "Flight must match the animation's release velocity in both facings/all four directions.");
+            var beforeLanding = flight.Evaluate(flight.Duration - step);
+            Check(Vector3.Distance(beforeLanding, landing) < 0.01f && beforeLanding.y > landing.y,
+                "Touchdown must be continuous and downward, without an endpoint snap.");
+            float previousX = release.x;
+            for (int i = 1; i <= 100; i++)
+            {
+                var position = flight.Evaluate(flight.Duration * i / 100f);
+                Check(!float.IsNaN(position.x) && !float.IsNaN(position.y)
+                    && !float.IsInfinity(position.x) && !float.IsInfinity(position.y), "Invalid cast position.");
+                if (direction.x * mirror > 0f)
+                    Check((position.x - previousX) * mirror >= -0.00001f,
+                        "Aligned sideways casts must brake without reversing.");
+                previousX = position.x;
+            }
+        }
+        var shortFlight = new CastFlight(Vector3.zero, new Vector3(0.765625f, 3.109375f),
+            Vector3.right, new Vector3(32f, 18f) / (32f * 0.085f), 0f);
+        var longFlight = new CastFlight(Vector3.zero, new Vector3(0.765625f, 3.109375f),
+            Vector3.right * 8f, shortFlight.ReleaseVelocity, 1f);
+        Check(shortFlight.Drag > longFlight.Drag && shortFlight.Duration < longFlight.Duration,
+            "Short casts need stronger braking/shorter flight, not a reduced release speed.");
     }
 
-    private static TickerPhase NewGame() => new(3f, 2f, new[] { 0.9f, 0.6f, 0.3f });
+    private static TickerPhase NewGame(float duration = 10f) => new(3f, 2f, new[] { 0.9f, 0.6f, 0.3f }, duration);
     private static void Near(float actual, float expected, string message) => Check(Math.Abs(actual - expected) < 0.0001f, message);
     private static void Check(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
     private static void Invalid(Action action)

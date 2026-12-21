@@ -13,6 +13,17 @@ public class FishingGame : MonoBehaviour
     private static FishingGame _instance;
     public static FishingGame Instance => _instance;
 
+    public enum RodPose { None, Charge, Cast, Casting, Fishing }
+    public RodPose CurrentRodPose { get; private set; }
+    public event Action RodPoseChanged;
+
+    private void SetRodPose(RodPose pose)
+    {
+        if (CurrentRodPose == pose) return;
+        CurrentRodPose = pose;
+        RodPoseChanged?.Invoke();
+    }
+
     [Header("Authored child views")]
     [SerializeField] private FishingPowerView _powerView;
     [SerializeField] private FishingDriftView _driftView;
@@ -23,6 +34,7 @@ public class FishingGame : MonoBehaviour
     [SerializeField, Min(0.1f)] private float _barLength = 5f;
     [SerializeField, Min(0.01f)] private float _cursorSpeed = 2f;
     [SerializeField] private float[] _targetWidths = { 0.9f, 0.6f, 0.3f };
+    [SerializeField, Min(0.01f)] private float _tickerDuration = 10f;
     [Header("Species")]
     [SerializeField] private GameObject _fishTypeContainer;
 
@@ -30,8 +42,8 @@ public class FishingGame : MonoBehaviour
     [SerializeField, Min(0.01f)] private float _castChargeDuration = 1f;
     [SerializeField, Min(0.01f)] private float _minimumCastDistance = 1f;
     [SerializeField, Min(0.01f)] private float _maximumCastDistance = 8f;
-    [SerializeField, Min(0.01f)] private float _castLobDuration = 0.5f;
-    [SerializeField, Min(0f)] private float _castLobHeight = 1.5f;
+    [SerializeField, Min(0.01f)] private float _castGravity = 32f;
+    [SerializeField, Min(1f)] private float _shortCastGravityMultiplier = 1.5f;
     [SerializeField, Min(0f)] private float _castLaunchHeight = 0.75f;
 
     [Header("Drift Phase")]
@@ -68,6 +80,10 @@ public class FishingGame : MonoBehaviour
     private Rod _castRod;
     private bool _isCharging;
     private bool _isCasting;
+    private bool _isWindingUp;
+    private PlayerAnimatorController _presentation;
+    private Vector3 _castStart;
+    private CastFlight _castFlight;
     private bool _castReleaseQueued;
     private float _chargeStartedAt;
     private float _releaseHeldSeconds;
@@ -75,7 +91,7 @@ public class FishingGame : MonoBehaviour
     private Vector3 _castOrigin;
     private Vector3 _castDirection;
     private Vector3 _castLanding;
-    public bool IsCasting => _isCharging || _isCasting;
+    public bool IsCasting => _isCharging || _isWindingUp || _isCasting;
     private bool IsBusy => IsCasting || _isDrifting || _isTicking || _landing;
 
     private TickerPhase _tickerPhase;
@@ -107,6 +123,8 @@ public class FishingGame : MonoBehaviour
         _captureLogs = _carry.GetComponent<PlayerCaptureLogs>();
         _energy = _carry.GetComponent<PlayerEnergyManager>();
         _carryView = _carry.GetComponentInChildren<CarriedObjectsAnimatorController>(true);
+        _presentation = _carry.GetComponentInChildren<PlayerAnimatorController>(true);
+        Assert.IsNotNull(_presentation);
         Assert.IsNotNull(_state);
         Assert.IsNotNull(_input);
         Assert.IsNotNull(_captureLogs);
@@ -177,14 +195,25 @@ public class FishingGame : MonoBehaviour
         _castReleaseQueued = !_useAction.IsPressed();
         _isCharging = true;
         _clickQueued = _cancelQueued = false;
+        SetRodPose(RodPose.Charge);
         _state.TransitionTo(PlayerStates.Catching);
         _powerView.SetVisible(true);
         _powerView.Render(_castPhase.Power);
         return true;
     }
 
+    private void BeginWindup()
+    {
+        _isCharging = _castReleaseQueued = false;
+        _isWindingUp = true;
+        _castElapsed = 0f;
+        _powerView.SetVisible(false);
+        SetRodPose(RodPose.Cast);
+    }
+
     private void LaunchCast()
     {
+        _isWindingUp = false;
         _castLanding = _castOrigin + _castDirection * _castPhase.Distance;
         var maps = FindObjectsByType<Tilemap>();
         // Invalid landings still get a lob, using native art scale if there is no water sprite.
@@ -195,9 +224,16 @@ public class FishingGame : MonoBehaviour
         _isCasting = true;
         _castElapsed = 0f;
         _powerView.SetVisible(false);
+        _castStart = _presentation != null ? _presentation.CastBobberReleasePosition
+            : _castOrigin + Vector3.up * _castLaunchHeight;
+        Vector3 releaseVelocity = _presentation != null ? _presentation.CastBobberReleaseVelocity
+            : new Vector3(_castDirection.x < 0f ? -32f : 32f, 18f) / (32f * 0.085f);
+        _castFlight = new CastFlight(_castOrigin, _castStart, _castLanding, releaseVelocity,
+            _castPhase.Power, _castGravity, _shortCastGravityMultiplier);
+        SetRodPose(RodPose.Casting);
         _driftView.SetVisible(true);
         _driftView.HideFish();
-        RefreshBobberView(_castOrigin + Vector3.up * _castLaunchHeight);
+        RefreshBobberView(_castStart);
     }
 
     private static bool TryGetWaterPixelSize(IEnumerable<Tilemap> maps, Vector3 target, out float pixelSize)
@@ -246,9 +282,11 @@ public class FishingGame : MonoBehaviour
         _castRod = null;
         _castPhase = null;
         _isCasting = false;
+        _castFlight = null;
         _isDrifting = true;
         _clickQueued = _cancelQueued = false;
         _nextFish = NextFishDelay();
+        SetRodPose(RodPose.Fishing);
         RefreshDriftView();
     }
 
@@ -276,9 +314,9 @@ public class FishingGame : MonoBehaviour
         _isDrifting = false;
         _driftPhase = null;
         _water = null;
-        _driftView.SetVisible(false);
-        _tickerPhase = new TickerPhase(_barLength, _cursorSpeed, _targetWidths);
-        _tickerView.SetVisible(true);
+        _driftView.HoldHookedFish(_fishPosition);
+        _tickerPhase = new TickerPhase(_barLength, _cursorSpeed, _targetWidths, _tickerDuration);
+        _tickerView.BeginIntro(_fishPosition);
         _isTicking = true;
         _clickQueued = false;
         _state.TransitionTo(PlayerStates.Catching);
@@ -305,7 +343,7 @@ public class FishingGame : MonoBehaviour
             _castPhase.SetHeldTime(_castReleaseQueued ? _releaseHeldSeconds : Time.time - _chargeStartedAt);
             return;
         }
-        if (_isCasting)
+        if (_isWindingUp || _isCasting)
         {
             _castElapsed += Time.deltaTime;
             return;
@@ -335,7 +373,18 @@ public class FishingGame : MonoBehaviour
                 FinishLanding();
             return;
         }
-        _tickerPhase.Advance(Time.deltaTime);
+        AdvanceTicker(Time.deltaTime);
+    }
+
+    private void AdvanceTicker(float deltaTime)
+    {
+        _tickerPhase.Advance(_tickerView.AdvancePresentation(deltaTime));
+        if (!_tickerView.IsHookPlaying) _driftView.SetVisible(false);
+        if (_tickerPhase.HasTimedOut)
+        {
+            PlaySound(_missedSound);
+            CancelGame();
+        }
     }
 
     private void LateUpdate()
@@ -355,15 +404,17 @@ public class FishingGame : MonoBehaviour
                 if (_castReleaseQueued && Time.timeScale > 0f)
                 {
                     if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) CancelGame();
-                    else LaunchCast();
+                    else BeginWindup();
                 }
+            }
+            else if (_isWindingUp)
+            {
+                if (_castElapsed >= _presentation.CastReleaseTime) LaunchCast();
             }
             else
             {
-                float castT = Mathf.Clamp01(_castElapsed / _castLobDuration);
-                RefreshBobberView(EvaluateLob(_castOrigin + Vector3.up * _castLaunchHeight,
-                    _castLanding, castT, _castLobHeight));
-                if (castT >= 1f) CompleteCast();
+                RefreshBobberView(_castFlight.Evaluate(_castElapsed));
+                if (_castElapsed >= _castFlight.Duration) CompleteCast();
             }
             return;
         }
@@ -389,7 +440,7 @@ public class FishingGame : MonoBehaviour
 
     private void OnClickStarted(InputAction.CallbackContext context)
     {
-        if ((_isTicking || _isDrifting) && _input.inputIsActive && Time.timeScale > 0f)
+        if ((_isDrifting || (_isTicking && _tickerView.IsReady)) && _input.inputIsActive && Time.timeScale > 0f)
             _clickQueued = true;
     }
 
@@ -420,6 +471,7 @@ public class FishingGame : MonoBehaviour
             BeginTickerPhase();
             return;
         }
+        if (!_tickerView.IsReady) return;
         switch (_tickerPhase.Click())
         {
             case TickerPhase.ClickResult.Hit:
@@ -437,6 +489,7 @@ public class FishingGame : MonoBehaviour
 
     private void CatchFish()
     {
+        _driftView.SetVisible(false);
         _tickerView.SetVisible(false);
         StopReeling();
         // Capacity can change during a cast. Never overflow or fall back to inventory.
@@ -461,15 +514,17 @@ public class FishingGame : MonoBehaviour
     private void FinishLanding()
     {
         ClearLandingVisual();
+        SetRodPose(RodPose.None);
         if (_state.Current.Value == PlayerStates.Catching) _state.TransitionTo(PlayerStates.Idle);
     }
 
     private void CancelGame()
     {
         bool ownedState = IsBusy;
-        _isCharging = _isCasting = _castReleaseQueued = false;
+        _isCharging = _isWindingUp = _isCasting = _castReleaseQueued = false;
         _castRod = null;
         _castPhase = null;
+        _castFlight = null;
         if (_powerView != null) _powerView.SetVisible(false);
         _isDrifting = _isTicking = _clickQueued = _cancelQueued = false;
         _driftPhase = null;
@@ -479,6 +534,7 @@ public class FishingGame : MonoBehaviour
         StopReeling();
         ClearLandingVisual();
         if (_tickerView != null) _tickerView.SetVisible(false);
+        SetRodPose(RodPose.None);
         if (ownedState && _state != null && _state.Current.Value is PlayerStates.Fishing or PlayerStates.Catching)
             _state.TransitionTo(PlayerStates.Idle);
     }
@@ -569,7 +625,8 @@ public class FishingGame : MonoBehaviour
 
     private void RefreshBobberView(Vector3 position) =>
         _driftView.RenderBobber(position, _bobberRadius,
-            _carry.transform.position + Vector3.up * _castLaunchHeight, onWater: _isDrifting);
+            _presentation != null ? _presentation.FishingRodTipPosition
+                : _carry.transform.position + Vector3.up * _castLaunchHeight, onWater: _isDrifting);
 
     private void RefreshTickerView() => _tickerView.Render(_tickerPhase, _barLength);
 }

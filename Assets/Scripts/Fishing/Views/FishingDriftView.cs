@@ -37,6 +37,14 @@ public sealed class FishingDriftView : MonoBehaviour
     public void SetFishDirection(bool forward) => _silhouette.flipX = !forward;
     public void HideFish() => _silhouette.gameObject.SetActive(false);
 
+    public void HoldHookedFish(Vector3 position)
+    {
+        _bobber.enabled = false;
+        _water.enabled = false;
+        _line.SetVisible(false);
+        _silhouette.transform.position = position;
+    }
+
     public void RenderFish(bool visible, Vector3 position, bool horizontalControl, float opacity)
     {
         _silhouette.gameObject.SetActive(visible);
@@ -55,6 +63,7 @@ public sealed class FishingDriftView : MonoBehaviour
     public void RenderBobber(Vector3 position, float radius, Vector3 lineStart, bool onWater = true)
     {
         // Water art shares the bobber's authored canvas origin as a zero-offset child.
+        _bobber.enabled = true;
         _water.enabled = onWater;
         float scale = radius * 2f / BobberSprite.bounds.size.x;
         _bobber.transform.localScale = Vector3.one * scale;

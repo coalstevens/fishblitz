@@ -94862,12 +94862,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 782482a1c025248b9afcbf5af96baf42, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  _tickerDuration: 10
   _fishTypeContainer: {fileID: 296798942657010895}
   _castChargeDuration: 1
   _minimumCastDistance: 1
   _maximumCastDistance: 8
-  _castLobDuration: 0.5
-  _castLobHeight: 1.5
+  _castGravity: 32
+  _shortCastGravityMultiplier: 1.5
   _castLaunchHeight: 0.75
   _missedSound: {fileID: 0}
   _caughtSound: {fileID: 0}
