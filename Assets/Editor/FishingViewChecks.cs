@@ -77,10 +77,10 @@ public static class FishingViewChecks
         int objectCount = root.GetComponentsInChildren<Transform>(true).Length;
         var fill = Ref<SpriteRenderer>(power, "_fill");
         power.SetVisible(true);
-        foreach (float value in new[] { 0f, 0.5f, 1f })
+        foreach (float value in new[] { 0f, 0.013f, 0.37f, 0.5f, 1f })
         {
             power.Render(value);
-            Near(fill.transform.localScale.y, 0.75f * value, "Charge fill height wrong.");
+            Near(fill.transform.localScale.y, Mathf.Ceil(24f * value - 0.00001f) / 32f, "Charge fill must use whole art pixels.");
             Near(fill.transform.localPosition.y - fill.transform.localScale.y * 0.5f, -0.375f, "Charge fill must be bottom anchored.");
             Check(fill.color == Color.white && fill.enabled == (value > 0f), "Charge fill color/visibility wrong.");
         }
@@ -120,8 +120,8 @@ public static class FishingViewChecks
         var ticker = new TickerPhase(5f, 2f, new[] { 0.9f, 0.6f, 0.3f });
         float travel = 149f / 32f;
         Near(cursor.transform.localPosition.x, -travel * 0.5f, "Authored cursor preview must match the initial model.");
-        Near(target.transform.localScale.x / 32f, 0.9f * travel / 5f - 2f / 32f,
-            "Authored target preview must match the first hit region.");
+        Near(target.transform.localScale.x / 32f, Mathf.Ceil((0.9f * travel / 5f - 2f / 32f) * 32f) / 32f,
+            "Authored target preview must cover the first hit region in whole pixels.");
         tickerView.SetVisible(true);
         void Region()
         {
@@ -132,7 +132,8 @@ public static class FishingViewChecks
             float width = ticker.TargetWidth * travel / 5f;
             Near(left.transform.localPosition.x - capWidth * 0.5f, -width * 0.5f, "Left hit edge wrong.");
             Near(right.transform.localPosition.x + capWidth * 0.5f, width * 0.5f, "Right hit edge wrong.");
-            Near(target.transform.localScale.x * target.sprite.rect.width / 32f, width - 2f * capWidth, "Filler gap/overlap.");
+            Near(target.transform.localScale.x * target.sprite.rect.width / 32f,
+                Mathf.Ceil((width - 2f * capWidth) * 32f - 0.00001f) / 32f, "Filler must cover gap in whole pixels.");
             Near(cursor.transform.localPosition.x, ticker.CursorX * travel / 5f, "Cursor model mapping wrong.");
             Check(left.transform.localScale == Vector3.one && right.transform.localScale == Vector3.one,
                 "Target caps must stay native size.");
@@ -171,6 +172,8 @@ public static class FishingViewChecks
             if (key.time <= handoff + 0.05f) expectedHookFrame = key.value;
         Check(hook.sprite == expectedHookFrame, "HOOK! must follow the authored frame timing.");
         Check(frameFill.transform.localScale.x > 0f && frameFill.transform.localScale.x < 132f, "Ticker must stretch only the filler.");
+        float expandedPixels = frameFill.transform.localScale.x * frameFill.sprite.rect.width;
+        Near(expandedPixels, Mathf.Round(expandedPixels), "Animated frame filler must use whole art pixels.");
         Check(tickerView.transform.localPosition.y < rest.y, "Ticker must rise into its final position.");
         if (hook.enabled) Check(hook.transform.position == hookAnchor, "Hook anchor must not move with the rising HUD.");
         Near(ticker.RemainingFraction, 1f, "Intro consumed timer.");
@@ -187,6 +190,8 @@ public static class FishingViewChecks
         Near(timer.transform.localPosition.x - timer.transform.localScale.x * timer.sprite.bounds.size.x * 0.5f,
             timerLeft, "Timer must drain from its right edge.");
         Near(timer.transform.localScale.x * timer.sprite.bounds.size.x, 67f / 32f, "Half timer width wrong.");
+        float timerPixels = timer.transform.localScale.x * timer.sprite.bounds.size.x * 32f;
+        Near(timerPixels, Mathf.Round(timerPixels), "Timer filler must use whole art pixels.");
         tickerView.AdvancePresentation(hookClip.length);
         tickerView.Render(ticker, 5f);
         Check(!hook.enabled, "HOOK! must finish normally.");

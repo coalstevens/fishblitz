@@ -116,7 +116,7 @@ public sealed class FishingTickerView : MonoBehaviour
         transform.localPosition = _restPosition + Vector3.down * (_rise * (1f - expansion));
         float ppu = _frame.sprite.pixelsPerUnit;
         float capWidth = Width(_frame.sprite);
-        float middleWidth = Mathf.Max(0f, _frameWidth - 2f * capWidth) * expansion;
+        float middleWidth = PixelWidth(Mathf.Max(0f, _frameWidth - 2f * capWidth) * expansion, ppu);
         _frame.transform.localPosition = Vector3.left * ((middleWidth + capWidth) * 0.5f);
         _frameRight.transform.localPosition = -_frame.transform.localPosition;
         _frameFill.transform.localScale = new Vector3(middleWidth / Width(_frameFill.sprite), 1f, 1f);
@@ -124,14 +124,16 @@ public sealed class FishingTickerView : MonoBehaviour
         SetAppearance(_frameRight, alpha);
         SetAppearance(_frameFill, alpha, middleWidth > 0f);
 
-        float timerWidth = Mathf.Max(0f, _frameWidth - 2f * _timerInsetPixels / ppu) * expansion;
+        float timerWidth = PixelWidth(Mathf.Max(0f, _frameWidth - 2f * _timerInsetPixels / ppu) * expansion, ppu);
         float remaining = phase.RemainingFraction;
-        _timer.transform.localPosition = new Vector3(-timerWidth * (1f - remaining) * 0.5f, _timerYPixels / ppu, 0f);
-        _timer.transform.localScale = new Vector3(timerWidth * remaining / Width(_timer.sprite),
+        float remainingWidth = PixelWidth(timerWidth * remaining, ppu);
+        _timer.transform.localPosition = new Vector3((remainingWidth - timerWidth) * 0.5f, _timerYPixels / ppu, 0f);
+        _timer.transform.localScale = new Vector3(remainingWidth / Width(_timer.sprite),
             _timerHeightPixels / ppu / (_timer.sprite.rect.height / _timer.sprite.pixelsPerUnit), 1f);
         _timer.color = new Color(195f / 255f, 195f / 255f, 195f / 255f, alpha);
         _timer.enabled = alpha > 0f && remaining > 0f && timerWidth > 0f;
 
+        _fill.sortingOrder = Mathf.Min(_leftCap.sortingOrder, _rightCap.sortingOrder) - 1;
         _fill.sprite = phase.IsArmed ? _armedFill : _disabledFill;
         _leftCap.sprite = _rightCap.sprite = phase.IsArmed ? _armedCap : _disabledCap;
         float travelWidth = _frameWidth - 2f * _trackInsetPixels / ppu - Width(_cursor.sprite);
@@ -143,7 +145,8 @@ public sealed class FishingTickerView : MonoBehaviour
         _leftCap.transform.localPosition = centre + Vector3.left * ((width - targetCapWidth) * 0.5f);
         _rightCap.transform.localPosition = centre + Vector3.right * ((width - targetCapWidth) * 0.5f);
         _fill.transform.localPosition = centre;
-        _fill.transform.localScale = new Vector3(Mathf.Max(0f, width - 2f * targetCapWidth) / Width(_fill.sprite), 1f, 1f);
+        // Cover the exact model gap with whole pixels; the native caps hide the subpixel overlap.
+        _fill.transform.localScale = new Vector3(PixelWidth(Mathf.Max(0f, width - 2f * targetCapWidth), ppu) / Width(_fill.sprite), 1f, 1f);
         _cursor.transform.localPosition = centre + Vector3.right * (phase.CursorX * scale);
         SetAppearance(_cursor, 1f, IsReady);
         SetAppearance(_fill, 1f, IsReady);
@@ -165,5 +168,6 @@ public sealed class FishingTickerView : MonoBehaviour
         renderer.enabled = visible && alpha > 0f;
     }
 
+    private static float PixelWidth(float width, float ppu) => Mathf.Ceil(width * ppu - 0.00001f) / ppu;
     private static float Width(Sprite sprite) => sprite.rect.width / sprite.pixelsPerUnit;
 }
