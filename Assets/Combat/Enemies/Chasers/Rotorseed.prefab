@@ -17,7 +17,7 @@ GameObject:
   - component: {fileID: 8800000000000000001}
   - component: {fileID: 8800000000000000002}
   - component: {fileID: 1654165230521392699}
-  m_Layer: 26
+  m_Layer: 20
   m_Name: Rotorseed
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -63,7 +63,7 @@ MonoBehaviour:
   _arrivalDistance: 0.35
   _obstacleLayers:
     serializedVersion: 2
-    m_Bits: 4195328
+    m_Bits: 262144
   _circleCastRadius: 0.25
   _circleCastRange: 2
   _avoidanceWeight: 5
@@ -112,7 +112,7 @@ BoxCollider2D:
   m_Material: {fileID: 0}
   m_IncludeLayers:
     serializedVersion: 2
-    m_Bits: 1024
+    m_Bits: 0
   m_ExcludeLayers:
     serializedVersion: 2
     m_Bits: 0
@@ -210,7 +210,7 @@ MonoBehaviour:
   _retargetInterval: 0.5
   _obstacleLayers:
     serializedVersion: 2
-    m_Bits: 4195328
+    m_Bits: 262144
   _stationaryVelocityThreshold: 0.15
   _observationInterval: 0.2
 --- !u!114 &1654165230521392699
@@ -237,7 +237,7 @@ GameObject:
   - component: {fileID: 3294168148604999529}
   - component: {fileID: 9170651293676655561}
   - component: {fileID: 8850248974255148065}
-  m_Layer: 14
+  m_Layer: 12
   m_Name: Hurtbox
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -328,7 +328,7 @@ GameObject:
   - component: {fileID: 1224344873384233460}
   - component: {fileID: 9086523122328841305}
   - component: {fileID: 6391015874587491608}
-  m_Layer: 15
+  m_Layer: 13
   m_Name: HitBox
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -430,7 +430,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -2253911629886400664, guid: f80d971902b504bb398e6854681fa0f4, type: 3}
       propertyPath: m_Layer
-      value: 26
+      value: 20
       objectReference: {fileID: 0}
     - target: {fileID: 3626916397498700004, guid: f80d971902b504bb398e6854681fa0f4, type: 3}
       propertyPath: m_SortingLayer

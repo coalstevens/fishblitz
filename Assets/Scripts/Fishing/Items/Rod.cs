@@ -3,7 +3,7 @@ using UnityEngine;
 [CreateAssetMenu(fileName = "NewRod", menuName = "Items/Rod")]
 public class Rod : Inventory.Item, PlayerEnergyManager.IEnergyDepleting
 {
-    public const string FishableWaterLayer = "Water_Fishable";
+    public const string FishableWaterLayer = "Water";
 
     [SerializeField] private int _energyCost = 2;
     public int EnergyCost => _energyCost;

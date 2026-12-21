@@ -33,6 +33,7 @@ public partial class BirdBrain : MonoBehaviour
         {
             bird._rb.constraints = _originalConstraints;
             bird.LandingTargetSpot.OnBirdExit(bird);
+            bird.LandingTargetSpot = null;
         }
 
         public void FixedUpdate(BirdBrain bird)

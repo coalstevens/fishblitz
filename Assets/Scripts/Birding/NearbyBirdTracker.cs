@@ -1,73 +1,57 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Assertions;
 
-[RequireComponent(typeof(Collider2D))]
+/// <summary>Samples enabled birds, not trigger contacts. The disabled circle retains authored range.</summary>
+[RequireComponent(typeof(CircleCollider2D))]
 public class NearbyBirdTracker : MonoBehaviour
 {
-    [SerializeField] private int _nearbyBirdsCount = 0;
+    [SerializeField, Min(0.02f)] private float _sampleInterval = 0.2f;
+    [SerializeField] private int _nearbyBirdsCount;
+    private readonly HashSet<BirdBrain> _nearbyBirds = new();
     private BirdBrain _thisBird;
-    private HashSet<BirdBrain> _nearbyBirds = new();
-    public IReadOnlyCollection<BirdBrain> NearbyBirds => _nearbyBirds;
-    private Collider2D _viewRange;
+    private CircleCollider2D _range;
+    private float _nextSample;
+    public CircleCollider2D Range => _range;
 
-    private void Start()
+    public IReadOnlyCollection<BirdBrain> NearbyBirds
+    {
+        get
+        {
+            if (isActiveAndEnabled && Time.time >= _nextSample) Refresh();
+            return _nearbyBirds;
+        }
+    }
+
+    private void Awake()
     {
         _thisBird = GetComponentInParent<BirdBrain>();
-        _viewRange = GetComponent<Collider2D>();
-
-        if (!_viewRange.isTrigger)
-        {
-            Debug.LogWarning("NearbyBirdTracker collider should be set as a trigger. Adjusting now.");
-            _viewRange.isTrigger = true;
-        }
-
-        InitializeNearbyBirds();
+        _range = GetComponent<CircleCollider2D>();
+        Assert.IsNotNull(_thisBird);
+        _range.enabled = false;
     }
 
-    private void InitializeNearbyBirds()
-    {
-        var _overlappingColliders = new List<Collider2D>();
-        _viewRange.Overlap(ContactFilter2D.noFilter, _overlappingColliders);
-
-        foreach (var _collider in _overlappingColliders)
-            if (_collider.TryGetComponent<BirdBrain>(out var _bird) && _bird != _thisBird)
-                _nearbyBirds.Add(_bird);
-        _nearbyBirdsCount = _nearbyBirds.Count;
-    }
-
-    private void OnEnable()
-    {
-        BirdBrain.BirdDestroyed += OnBirdDestroyed;
-    }
-
+    private void OnEnable() => _nextSample = float.NegativeInfinity;
     private void OnDisable()
     {
-        BirdBrain.BirdDestroyed -= OnBirdDestroyed;
+        _nearbyBirds.Clear();
+        _nearbyBirdsCount = 0;
     }
 
-    private void OnTriggerEnter2D(Collider2D other)
+    public void Refresh()
     {
-        if (other.TryGetComponent<BirdBrain>(out var _bird) && _bird != _thisBird)
+        _nextSample = Time.time + Mathf.Max(0.02f, _sampleInterval);
+        _nearbyBirds.Clear();
+        Vector2 centre = _range.transform.TransformPoint(_range.offset);
+        Vector3 scale = _range.transform.lossyScale;
+        float radius = _range.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.y));
+        foreach (var bird in BirdBrain.ActiveBirds)
         {
-            _nearbyBirds.Add(_bird);
-            _nearbyBirdsCount = _nearbyBirds.Count;
+            if (bird == null || bird == _thisBird || !bird.isActiveAndEnabled
+                || bird.gameObject.scene.GetPhysicsScene2D() != gameObject.scene.GetPhysicsScene2D()) continue;
+            if (((Vector2)bird.transform.position - centre).sqrMagnitude <= radius * radius)
+                _nearbyBirds.Add(bird);
         }
-    }
-
-    private void OnTriggerExit2D(Collider2D other)
-    {
-        if (other.TryGetComponent<BirdBrain>(out var _bird))
-        {
-            _nearbyBirds.Remove(_bird);
-            _nearbyBirdsCount = _nearbyBirds.Count;
-        }
-    }
-
-    void OnBirdDestroyed(BirdBrain bird)
-    {
-        if (bird == null) return;
-        _nearbyBirds.Remove(bird);
-        _nearbyBirds.RemoveWhere(b => b == null); // Cleanup
         _nearbyBirdsCount = _nearbyBirds.Count;
     }
 }

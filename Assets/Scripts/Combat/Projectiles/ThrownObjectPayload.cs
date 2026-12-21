@@ -82,7 +82,7 @@ public class ThrownObjectPayload : MonoBehaviour, IProjectileLanding
     private bool HasFreeFootprint(Vector3 position)
     {
         var filter = new ContactFilter2D { useLayerMask = true, useTriggers = false,
-            layerMask = LayerMask.GetMask("HighObstacle", "LowObstacle", "GroundObstacle", "WorldBorder", "People", "GroundEnemy") };
+            layerMask = LayerMask.GetMask("FlightAndShotBlocker", "LowFlightBlocker", "GroundBlocker", "Characters", "GroundEnemy") };
         var physics = gameObject.scene.GetPhysicsScene2D();
         foreach (Collider2D shape in _prefab.GetComponentsInChildren<Collider2D>())
         {

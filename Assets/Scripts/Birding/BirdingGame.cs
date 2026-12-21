@@ -41,6 +41,8 @@ public class BirdingGame : MonoBehaviour
     private InputAction _useAction;
     private SpriteRenderer _cursorSpriteRenderer;
     private Collider2D cursorCollider;
+    private readonly List<Collider2D> _tagHits = new();
+    private readonly HashSet<BirdObservation> _tagCandidates = new();
     private float _angularVelocity = 0f;
     private float _chargeVelocity;
     private float _cursorVelocity;
@@ -80,6 +82,7 @@ public class BirdingGame : MonoBehaviour
 
         Assert.IsNotNull(_playerInput, "PlayerInput component is not set on the player object.");
         Assert.IsNotNull(_cursorSpriteRenderer, "Cursor sprite renderer is not set.");
+        Assert.IsNotNull(cursorCollider, "Binocular cursor needs query geometry.");
         Assert.IsTrue(_bounceOmega > 0f, "Frame bounce acceleration must be greater than zero.");
 
         // Disable on startup if enabled in the editor
@@ -153,26 +156,34 @@ public class BirdingGame : MonoBehaviour
     private void TagAnyBirdsUnderCursor()
     {
         _logger.Info("Tag attempted.");
-        List<Collider2D> hitColliders = new();
-        int numHits = cursorCollider.Overlap(new ContactFilter2D(), hitColliders);
-
-        if (numHits == 0)
+        BirdObservation.Query(cursorCollider, _tagHits, _tagCandidates);
+        BirdBrain target = SelectTagTarget(_tagCandidates, cursorCollider.transform.position);
+        if (target == null)
         {
             AudioManager.PlaySFX(_audioSource, _missedSound);
+            return;
         }
-        else
+        target.InstanceData.Tag(target.SpeciesData);
+        _logger.Info($"Tagged bird: {target.SpeciesData.SpeciesName}");
+    }
+
+    private static BirdBrain SelectTagTarget(IEnumerable<BirdObservation> candidates, Vector3 cursorPosition)
+    {
+        BirdBrain target = null;
+        float nearest = float.PositiveInfinity;
+        foreach (var observation in candidates)
         {
-            foreach (var hit in hitColliders)
+            var bird = observation.Bird;
+            if (bird.InstanceData.IsTagged.Value) continue;
+            float distance = (observation.transform.position - cursorPosition).sqrMagnitude;
+            if (distance < nearest || (distance == nearest && target != null
+                && bird.GetEntityId().CompareTo(target.GetEntityId()) < 0))
             {
-                BirdBrain bird = hit.GetComponent<BirdBrain>();
-                if (bird != null && !bird.InstanceData.IsTagged.Value)
-                {
-                    bird.InstanceData.Tag(bird.SpeciesData);
-                    _logger.Info($"Tagged bird: {bird.SpeciesData.SpeciesName}");
-                    break; // Exit after tagging the first bird
-                }
+                nearest = distance;
+                target = bird;
             }
         }
+        return target;
     }
 
     private void MoveCursor()

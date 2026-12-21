@@ -10,7 +10,7 @@ GameObject:
   m_Component:
   - component: {fileID: 8582210587642513572}
   - component: {fileID: 6381431945264592787}
-  m_Layer: 25
+  m_Layer: 5
   m_Name: Quantity
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -158,7 +158,7 @@ GameObject:
   - component: {fileID: 8903647276254597379}
   - component: {fileID: 4157840221697394124}
   - component: {fileID: 5668705929901552341}
-  m_Layer: 25
+  m_Layer: 5
   m_Name: Alert
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -267,7 +267,7 @@ GameObject:
   m_Component:
   - component: {fileID: 9214905473439815002}
   - component: {fileID: 6252356895329154830}
-  m_Layer: 25
+  m_Layer: 5
   m_Name: Balloon
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -359,9 +359,7 @@ GameObject:
   m_Component:
   - component: {fileID: 4918991212013979793}
   - component: {fileID: 1526242636102034087}
-  - component: {fileID: 3842583082888468831}
-  - component: {fileID: 5335548295648196285}
-  m_Layer: 25
+  m_Layer: 5
   m_Name: Blurb
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -381,6 +379,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
+  - {fileID: 8700000000000000101}
   - {fileID: 9214905473439815002}
   - {fileID: 1103903313506774253}
   - {fileID: 8582210587642513572}
@@ -405,7 +404,7 @@ BoxCollider2D:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3017507524356116129}
+  m_GameObject: {fileID: 8700000000000000100}
   m_Enabled: 1
   serializedVersion: 3
   m_Density: 1
@@ -451,7 +450,7 @@ MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3017507524356116129}
+  m_GameObject: {fileID: 8700000000000000100}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 822d62c15895340be9275a41de1e7ef5, type: 3}
@@ -459,7 +458,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ReduceOpacityWhenPlayerBehind
   _fadedOpacity: 0.5
   _fadeDuration: 0.5
-  _targetParent: 0
+  _visualTarget: {fileID: 4918991212013979793}
 --- !u!1 &4648784552014727532
 GameObject:
   m_ObjectHideFlags: 0
@@ -566,7 +565,7 @@ GameObject:
   - component: {fileID: 507738968009639820}
   - component: {fileID: 2247193984944097513}
   - component: {fileID: 8900000000000000102}
-  m_Layer: 18
+  m_Layer: 16
   m_Name: Box
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -775,7 +774,7 @@ MonoBehaviour:
   _overlapOffset: {x: 0, y: 0.5}
   _playerLayer:
     serializedVersion: 2
-    m_Bits: 8388608
+    m_Bits: 524288
 --- !u!114 &8900000000000000102
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -801,7 +800,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1103903313506774253}
   - component: {fileID: 5225575791866242247}
-  m_Layer: 25
+  m_Layer: 5
   m_Name: Item
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -895,7 +894,7 @@ GameObject:
   - component: {fileID: 373529382752263082}
   - component: {fileID: 6910719863638465443}
   - component: {fileID: 1352271528816864249}
-  m_Layer: 18
+  m_Layer: 16
   m_Name: Visual
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -1019,3 +1018,36 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
+--- !u!1 &8700000000000000100
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8700000000000000101}
+  - component: {fileID: 3842583082888468831}
+  - component: {fileID: 5335548295648196285}
+  m_Layer: 8
+  m_Name: PlayerOcclusionSensor
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8700000000000000101
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8700000000000000100}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 4918991212013979793}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}

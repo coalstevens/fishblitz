@@ -72,13 +72,15 @@ public class YDepthSorter : MonoBehaviour
 
         switch (layerName)
         {
-            case "GroundObstacle":
+            case "GroundBlocker":
                 return _groundOffset;
-            case "LowObstacle":
+            case "LowFlightBlocker":
                 return _lowOffset;
-            case "HighObstacle":
+            case "FlightAndShotBlocker":
                 return _highOffset;
-            case "Birds":
+            case "GroundedBird":
+            case "LowFlyingBird":
+            case "SoaringBird":
                 return _birdOffset;
             default:
                 return 0;

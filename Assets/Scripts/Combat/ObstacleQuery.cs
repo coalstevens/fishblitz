@@ -2,15 +2,14 @@ using UnityEngine;
 
 /// <summary>
 /// Shared "can a shot or a line of sight get from A to B" queries.
-/// Scene-wide bounds boxes (the World layer) contain every spawn point, and a
-/// linecast that starts inside a collider reports a zero-distance hit, so those
-/// are ignored here. Only colliders genuinely entered count as blocking.
+/// A linecast starting inside a collider reports a zero-distance hit; ignore
+/// those starting overlaps. Only colliders genuinely entered count as blocking.
 /// </summary>
 public static class ObstacleQuery
 {
     public const float START_OVERLAP_EPSILON = 0.0001f;
 
-    private static readonly string[] DEFAULT_OBSTACLE_LAYERS = { "HighObstacle", "WorldBorder" };
+    private static readonly string[] DEFAULT_OBSTACLE_LAYERS = { "FlightAndShotBlocker" };
 
     /// <summary>What blocks a shot when a prefab leaves its mask empty.</summary>
     public static LayerMask DefaultObstacleLayers => LayerMask.GetMask(DEFAULT_OBSTACLE_LAYERS);

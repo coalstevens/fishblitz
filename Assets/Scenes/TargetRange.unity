@@ -131,7 +131,7 @@ GameObject:
   - component: {fileID: 542403487}
   - component: {fileID: 542403489}
   - component: {fileID: 542403490}
-  m_Layer: 20
+  m_Layer: 0
   m_Name: World
   m_TagString: World
   m_Icon: {fileID: 0}
@@ -171,52 +171,20 @@ Transform:
   - {fileID: 1536488045}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!61 &542403489
-BoxCollider2D:
+--- !u!114 &542403489
+MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 542403486}
   m_Enabled: 1
-  serializedVersion: 3
-  m_Density: 1
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_ForceSendLayers:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_ForceReceiveLayers:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_ContactCaptureLayers:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_CallbackLayers:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_IsTrigger: 0
-  m_UsedByEffector: 0
-  m_CompositeOperation: 0
-  m_CompositeOrder: 0
-  m_Offset: {x: -9.527084, y: 16.95005}
-  m_SpriteTilingProperty:
-    border: {x: 0, y: 0, z: 0, w: 0}
-    pivot: {x: 0, y: 0}
-    oldSize: {x: 0, y: 0}
-    newSize: {x: 0, y: 0}
-    adaptiveTilingThreshold: 0
-    drawMode: 0
-    adaptiveTiling: 0
-  m_AutoTiling: 0
-  m_Size: {x: 49.04212, y: 23.956009}
-  m_EdgeRadius: 0
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 979cb902b0e44c019382c537caf432b0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _center: {x: -9.527084, y: 16.95005}
+  _size: {x: 49.04212, y: 23.956009}
 --- !u!114 &542403490
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -12765,7 +12733,6 @@ MonoBehaviour:
     - DailySpawns: []
   _birdSaveManager: {fileID: 11400000, guid: 49bc411d5a2f8457390a89a1af7e4aac, type: 2}
   _birdSpeciesResourcePath: Birds/Species
-  _world: {fileID: 542403489}
   RespawnAfterGameMinutesAway: 30
 --- !u!4 &985602714
 Transform:
@@ -12864,7 +12831,7 @@ GameObject:
   - component: {fileID: 1536488048}
   - component: {fileID: 1536488047}
   - component: {fileID: 1536488046}
-  m_Layer: 22
+  m_Layer: 18
   m_Name: Borders
   m_TagString: Untagged
   m_Icon: {fileID: 0}

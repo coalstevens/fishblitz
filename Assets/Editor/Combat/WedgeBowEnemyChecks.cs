@@ -40,7 +40,7 @@ public static class WedgeBowEnemyChecks
     private static void CheckGeometry(Scene scene, bool useCapsule = false)
     {
         GameObject coverObject = Create(scene, "Cover", Vector2.zero);
-        coverObject.layer = LayerMask.NameToLayer("LowObstacle");
+        coverObject.layer = LayerMask.NameToLayer("LowFlightBlocker");
         BoxCollider2D collider = coverObject.AddComponent<BoxCollider2D>();
         collider.size = new Vector2(1f, 2f);
         Physics2D.SyncTransforms();
@@ -62,7 +62,7 @@ public static class WedgeBowEnemyChecks
             body = box;
         }
         Physics2D.SyncTransforms();
-        var navigation = new EnemyTacticalNavigation(body, LayerMask.GetMask("LowObstacle"));
+        var navigation = new EnemyTacticalNavigation(body, LayerMask.GetMask("LowFlightBlocker"));
         Vector2 goal = new Vector2(2f, 0f);
         Require(!navigation.CanTravel(actor.transform.position, goal), "Movement must not cross low cover.");
         var route = new List<Vector2>();
@@ -140,7 +140,7 @@ public static class WedgeBowEnemyChecks
             && brain.ReservedPosition.x < 86f,
             "Basic pursuit must advance left beyond the former 14-unit spawn leash without becoming a flanker.");
         var wall = Create(scene, "Pursuit sight blocker", new Vector2(72f, 0f));
-        wall.layer = LayerMask.NameToLayer("HighObstacle");
+        wall.layer = LayerMask.NameToLayer("FlightAndShotBlocker");
         wall.AddComponent<BoxCollider2D>().size = new Vector2(1f, 8f);
         targetObject.transform.position = new Vector2(58f, 1f);
         Physics2D.SyncTransforms();
@@ -177,7 +177,7 @@ public static class WedgeBowEnemyChecks
             Invoke(controller, "OnEnable");
             cleanups.Add(() => Invoke(controller, "OnDisable"));
             GameObject coverObject = Create(scene, "Archetype cover", new Vector2(40f, 0f));
-            coverObject.layer = LayerMask.NameToLayer("LowObstacle");
+            coverObject.layer = LayerMask.NameToLayer("LowFlightBlocker");
             coverObject.AddComponent<BoxCollider2D>().size = new Vector2(1f, 2f);
             Set(aim, "_hasLineOfSight", true);
             Set(aim, "_observedPosition", new Vector2(40.7f, 0f));
@@ -232,7 +232,7 @@ public static class WedgeBowEnemyChecks
         float seenAt = aim.LastSeenTime;
 
         GameObject wall = Create(scene, "Tall wall", Vector2.zero);
-        wall.layer = LayerMask.NameToLayer("HighObstacle");
+        wall.layer = LayerMask.NameToLayer("FlightAndShotBlocker");
         wall.AddComponent<BoxCollider2D>().size = new Vector2(1f, 8f);
         targetObject.transform.position = new Vector2(4f, 1f);
         Physics2D.SyncTransforms();

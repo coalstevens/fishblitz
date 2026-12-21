@@ -10,6 +10,8 @@ public interface IFlockMate
 
 public static class SteeringForces
 {
+    // Main-thread synchronous queries; reused across bird/chaser calls.
+    private static readonly List<RaycastHit2D> _avoidanceHits = new();
     public static Vector2 Seek(Vector2 position, Vector2 velocity, Vector2 targetPosition, float speedLimit, float steerForceLimit)
     {
         Vector2 desired = (targetPosition - position).normalized * speedLimit;
@@ -42,7 +44,9 @@ public static class SteeringForces
         float circleCastRange,
         float avoidanceWeight,
         LayerMask interactionLayers,
-        out Vector2 obstaclePosition)
+        out Vector2 obstaclePosition,
+        Transform ignoredObstacleRoot = null,
+        PhysicsScene2D physicsScene = default)
     {
         obstaclePosition = Vector2.zero;
 
@@ -52,20 +56,24 @@ public static class SteeringForces
             return Vector2.zero;
         }
 
-        RaycastHit2D hit = Physics2D.CircleCast(
-            position,
-            circleCastRadius,
-            velocity.normalized,
-            circleCastRange,
-            interactionLayers
-        );
-
-        if (hit && !hit.collider.isTrigger)
+        var filter = new ContactFilter2D { useTriggers = false };
+        filter.SetLayerMask(interactionLayers);
+        _avoidanceHits.Clear();
+        if (!physicsScene.IsValid()) physicsScene = Physics2D.defaultPhysicsScene;
+        physicsScene.CircleCast(position, circleCastRadius, velocity.normalized, circleCastRange,
+            filter, _avoidanceHits);
+        RaycastHit2D nearest = default;
+        float distance = float.PositiveInfinity;
+        foreach (var hit in _avoidanceHits)
         {
-            float proximityFactor = 1 - hit.fraction;
-            Vector2 avoidanceForce = proximityFactor * avoidanceWeight * hit.normal;
-            obstaclePosition = hit.point;
-            return avoidanceForce;
+            if (hit.collider == null || (ignoredObstacleRoot != null
+                && hit.collider.transform.IsChildOf(ignoredObstacleRoot))) continue;
+            if (hit.distance < distance) { nearest = hit; distance = hit.distance; }
+        }
+        if (nearest.collider != null)
+        {
+            obstaclePosition = nearest.point;
+            return (1 - nearest.fraction) * avoidanceWeight * nearest.normal;
         }
 
         return Vector2.zero;
@@ -93,7 +101,7 @@ public static class SteeringForces
         foreach (var mate in sortedMates)
         {
             float distance = Vector2.Distance(position, mate.Position);
-            separation += (position - mate.Position) / distance;
+            if (distance > 0.0001f) separation += (position - mate.Position) / distance;
             alignment += mate.Velocity;
             cohesion += mate.Position;
             count++;
@@ -118,23 +126,4 @@ public static class SteeringForces
         return Vector2.zero;
     }
 
-    public static LayerMask GetInteractionLayers(GameObject gameObject, Rigidbody2D rb)
-    {
-        int objLayer = gameObject.layer;
-        int mask = 0;
-
-        for (int i = 0; i < 32; i++)
-            if (!Physics2D.GetIgnoreLayerCollision(objLayer, i))
-                mask |= (1 << i);
-
-        mask &= ~(1 << objLayer);
-
-        if (rb != null)
-        {
-            mask &= ~(rb.excludeLayers);
-            mask |= rb.includeLayers;
-        }
-
-        return mask;
-    }
 }

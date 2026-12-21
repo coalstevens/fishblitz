@@ -16,6 +16,7 @@ using UnityEngine.Tilemaps;
 [Serializable]
 [RequireComponent(typeof(Rigidbody2D), typeof(BirdAnimatorController))]
 [RequireComponent(typeof(SortingGroup), typeof(DynamicSpriteSorting))]
+[RequireComponent(typeof(BirdContactProfile))]
 public partial class BirdBrain : MonoBehaviour, IFlockMate
 {
     public class BirdInstanceData
@@ -65,25 +66,29 @@ public partial class BirdBrain : MonoBehaviour, IFlockMate
     [SerializeField] private float _flyingDrag = 2f;
     [SerializeField] private float _groundedDrag = 10f;
 
-    [Header("Layers")]
-    [SerializeField] private LayerMask _highObstacles; // High flying birds collide with these
-    [SerializeField] private LayerMask _lowObstacles; // Low flying birds collide with these
-    [SerializeField] private LayerMask _groundObstacle; // Only grounded birds collide with thes 
+    [Header("Water terrain lookup")]
     [SerializeField] private LayerMask _water;
-    [SerializeField] private LayerMask _people;
 
     [Header("Monitor")]
     public BirdSpeciesData SpeciesData;
-    public Collider2D ViewDistance;
+    private CircleCollider2D ViewDistance => _nearbyBirdsTracker.Range;
 
-    public delegate void BirdDestroyedHandler(BirdBrain bird);
-    public static event BirdDestroyedHandler BirdDestroyed;
     private delegate void BirdStateChangeHandler(BirdBrain bird, Vector2 targetPosition, IBirdState newState);
     private static event BirdStateChangeHandler BirdStateChanged;
 
     // Properties
     public IBirdState BirdState { get => _birdState; }
     public BirdBehaviourConfig Config { get => SpeciesData.BehaviourConfig; }
+    private static readonly List<BirdBrain> _activeBirds = new();
+    public static IReadOnlyList<BirdBrain> ActiveBirds => _activeBirds;
+    public bool IsLowFlying => _birdState is LowFlyingState or FleeingState;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetRegistry()
+    {
+        _activeBirds.Clear();
+        BirdStateChanged = null;
+    }
 
     // State
     public string _stateName;
@@ -118,7 +123,9 @@ public partial class BirdBrain : MonoBehaviour, IFlockMate
     private ParticleSystem _leafSplash;
     private Renderer _leafSplashRenderer;
     private Rigidbody2D _rb;
-    private Collider2D _worldCollider;
+    private BirdContactProfile _contacts;
+    private bool _started;
+    private SceneBounds _sceneBounds;
     private List<Tilemap> _waterTilemaps;
 
     // Hooks
@@ -134,15 +141,16 @@ public partial class BirdBrain : MonoBehaviour, IFlockMate
         _nearbyBirdsTracker = GetComponentInChildren<NearbyBirdTracker>();
         _leafSplash = GetComponentInChildren<ParticleSystem>();
         _leafSplashRenderer = _leafSplash.GetComponent<Renderer>();
-        _worldCollider = GameObject.FindGameObjectWithTag("World").GetComponent<Collider2D>();
+        _sceneBounds = SceneBounds.FindInScene(gameObject.scene);
         _waterTilemaps = GetTilemapsInLayerMask(_water);
 
-        Assert.IsNotNull(_worldCollider);
+        Assert.IsNotNull(_sceneBounds, "Birds need a SceneBounds owner in their scene.");
         Assert.IsNotNull(_nearbyBirdsTracker);
         Assert.IsNotNull(_leafSplash);
         Assert.IsNotNull(_leafSplashRenderer);
 
         TargetPosition = transform.position;
+        _started = true;
         TransitionToState(LowFlying);
     }
 
@@ -174,21 +182,35 @@ public partial class BirdBrain : MonoBehaviour, IFlockMate
 
     private void OnEnable()
     {
+        if (!_activeBirds.Contains(this)) _activeBirds.Add(this);
+        BirdStateChanged -= ReactToNearbyBirdStateChange;
         BirdStateChanged += ReactToNearbyBirdStateChange;
+        if (_started)
+        {
+            TransitionToState(LowFlying);
+            if (InstanceData != null) SetTagListener();
+        }
     }
 
     private void OnDisable()
     {
+        _activeBirds.Remove(this);
         BirdStateChanged -= ReactToNearbyBirdStateChange;
-        if (_unsubscribe != null)
-        {
-            _unsubscribe();
-            _unsubscribe = null;
-        }
+        StopAllCoroutines();
+        _isReacting = false;
+        _birdState?.Exit(this);
+        _birdState = null;
+        // Also release a perch reserved during an interrupted landing.
+        LandingTargetSpot?.OnBirdExit(this);
+        LandingTargetSpot = null;
+        if (_contacts != null && _contacts.Solid != null) _contacts.Solid.enabled = false;
+        _unsubscribe?.Invoke();
+        _unsubscribe = null;
     }
 
     public void SetTagListener()
     {
+        _unsubscribe?.Invoke();
         _unsubscribe = InstanceData.IsTagged.OnChange((curr) => PlayTagAnimation(curr));
     }
 
@@ -218,7 +240,7 @@ public partial class BirdBrain : MonoBehaviour, IFlockMate
         if (thatBird == null) return; // that bird don't be
         if (_nearbyBirdsTracker == null) return;
         if (thatBird == this) return; // that bird be this bird 
-        if (!thatBird.SpeciesData.FlockableSpecies.Contains(thatBird.SpeciesData)) return; // that bird don't flock wit this bird 
+        if (!SpeciesData.FlockableSpecies.Contains(thatBird.SpeciesData)) return;
         if (!_nearbyBirdsTracker.NearbyBirds.Contains(thatBird)) return; // that bird ain't nearby 
 
         // Fleeing beats following the flock
@@ -276,25 +298,49 @@ public partial class BirdBrain : MonoBehaviour, IFlockMate
     private void TransitionToState(IBirdState newState)
     {
         if (newState == null)
+        {
             Debug.LogError("Unexpected code path.");
+            return;
+        }
 
         // ignore any other transitions while bird is reacting
         if (_isReacting)
             return;
 
         _birdState?.Exit(this);
+        if ((_birdState is LandingState or HighLandingState) && newState is not PerchedState
+            && newState is not ShelteredState && LandingTargetSpot != null)
+        {
+            LandingTargetSpot.OnBirdExit(this);
+            LandingTargetSpot = null;
+        }
         _previousBirdState = _birdState;
         _birdState = newState;
         _birdState.Enter(this);
-        BirdStateChanged(this, TargetPosition, newState); // this must be after the Enter() call
+        ApplyContactProfile();
+        BirdStateChanged?.Invoke(this, TargetPosition, newState); // after state and contacts agree
+    }
+
+    private void ApplyContactProfile()
+    {
+        var band = _birdState switch
+        {
+            GroundedState => BirdContactProfile.Bands.Grounded,
+            HighFlyingState or HighLandingState => BirdContactProfile.Bands.Soaring,
+            PerchedState => BirdContactProfile.Bands.Perched,
+            ShelteredState => BirdContactProfile.Bands.Sheltered,
+            _ => BirdContactProfile.Bands.LowFlight
+        };
+        Transform shelter = _birdState is LandingState && Landing.IsShelterApproach(this)
+            ? (LandingTargetSpot as Component)?.transform : null;
+        _contacts.Apply(band, Config.Grounded.CanSwim, shelter);
     }
 
     private void CheckWorldExit()
     {
-        if (!_worldCollider.OverlapPoint(transform.position))
+        if (!_sceneBounds.Contains(transform.position))
         {
             transform.position = GetNewSpawnPoint(); // respawn 
-            // BirdDestroyed(this);
             // Destroy(gameObject);
         }
     }
@@ -356,7 +402,8 @@ public partial class BirdBrain : MonoBehaviour, IFlockMate
     }
     private bool IsObstacleInTheWay(Vector2 targetPosition)
     {
-        return Physics2D.Linecast(transform.position, targetPosition, _lowObstacles | _highObstacles);
+        return ObstacleQuery.IsBlocked(transform.position, targetPosition,
+            LayerMask.GetMask("LowFlightBlocker", "FlightAndShotBlocker"));
     }
 
     private bool IsTargetOverWater(Vector2 targetPosition)
@@ -376,6 +423,7 @@ public partial class BirdBrain : MonoBehaviour, IFlockMate
     private void Awake()
     {
         _rb = GetComponent<Rigidbody2D>();
+        _contacts = GetComponent<BirdContactProfile>();
     }
 
     public Vector2 Position => transform.position;

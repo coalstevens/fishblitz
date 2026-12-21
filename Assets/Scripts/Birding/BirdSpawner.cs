@@ -34,10 +34,8 @@ public class BirdSpawner : MonoBehaviour
     [SerializeField] private BirdSeasonSpawnData _allSpawnData;
     [SerializeField] private BirdSceneSaveManager _birdSaveManager;
     [SerializeField] private string _birdSpeciesResourcePath = "Birds"; // Path under Resources
-    [SerializeField] Collider2D _world;
     [SerializeField] private int RespawnAfterGameMinutesAway = 60;
 
-    private Bounds _worldBounds;
     private Camera _mainCamera;
     private List<BirdSpeciesData> allSpecies;
 
@@ -46,11 +44,9 @@ public class BirdSpawner : MonoBehaviour
         allSpecies = Resources.LoadAll<BirdSpeciesData>(_birdSpeciesResourcePath).ToList();
         Assert.IsNotNull(allSpecies, "All species was not found");
         Assert.IsTrue(allSpecies.Count > 0, "All species is empty");
-        Assert.IsNotNull(_world, "World collider not assigned.");
         Assert.IsNotNull(_birdSaveManager, "Bird save manager not assigned.");
         Assert.IsNotNull(_birdSaveManager, "Bird save manager not assigned");
 
-        _worldBounds = _world.bounds;
         _mainCamera = GameObject.FindGameObjectWithTag("MainCamera").GetComponent<Camera>();
 
         bool isNewWeek = (GameClock.Instance.GameDay - 1) % 5 == 0;

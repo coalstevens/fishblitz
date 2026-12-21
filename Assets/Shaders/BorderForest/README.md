@@ -2,7 +2,9 @@
 
 Static decorative trees grown from filled tilemap cells. No tree GameObjects,
 colliders, harvesting, spawning records or save data. Independent of the existing
-`WorldObjectSpawners/Border` system.
+`WorldObjectSpawners/Border` system. The obsolete Larch/Spruce border-tree
+prefabs and their Outside/palette instances are removed; this procedural renderer
+and its imported sprite bindings are retained.
 
 | Owner | Responsibility |
 | --- | --- |

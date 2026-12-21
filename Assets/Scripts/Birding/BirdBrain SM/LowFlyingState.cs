@@ -56,7 +56,8 @@ public partial class BirdBrain : MonoBehaviour
                 if (Time.time - _lastBoidForceUpdateTime >= parameters.BoidForceUpdateIntervalSecs)
                 {
                     var flockMates = bird._nearbyBirdsTracker.NearbyBirds
-                        .Where(b => bird.SpeciesData.FlockableSpecies.Contains(b.SpeciesData));
+                        .Where(b => b != null && b.isActiveAndEnabled && b.IsLowFlying
+                            && bird.SpeciesData.FlockableSpecies.Contains(b.SpeciesData));
                     _boidForce = SteeringForces.CalculateBoidForce(
                         bird.transform.position,
                         bird._rb.linearVelocity,
@@ -74,8 +75,8 @@ public partial class BirdBrain : MonoBehaviour
                     bird.Config.CircleCastRadius,
                     bird.Config.CircleCastRange,
                     parameters.AvoidanceWeight,
-                    SteeringForces.GetInteractionLayers(bird.gameObject, bird._rb),
-                    out _gizAvoidTarget);
+                    bird._contacts.AvoidanceLayers,
+                    out _gizAvoidTarget, null, bird.gameObject.scene.GetPhysicsScene2D());
             }
             bird._rb.AddForce(_wanderForce + _boidForce + _avoidanceForce);
             bird._rb.linearVelocity = Vector2.ClampMagnitude(bird._rb.linearVelocity, parameters.SpeedLimit);

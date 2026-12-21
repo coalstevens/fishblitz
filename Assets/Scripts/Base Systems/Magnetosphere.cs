@@ -1,83 +1,77 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Assertions;
 
-
+[RequireComponent(typeof(Collider2D))]
 public class Magnetosphere : MonoBehaviour
 {
-    [SerializeField] private Collider2D _collectCollider;
-    [SerializeField] private float _strength = 1;
+    [SerializeField, Min(0f)] private float _strength = 1f;
     [SerializeField] private Inventory _inventory;
-    private Collider2D _playerMagnetosphere;
-    private List<LooseItem> _looseItemsInRange = new();
-    private List<LooseItem> _itemsToDestroy = new();
+    [SerializeField] private Rigidbody2D _collector;
+    private Collider2D _range;
+    private readonly List<Collider2D> _nearby = new();
+    private readonly List<Collider2D> _bodies = new();
+    private readonly HashSet<LooseItem> _seen = new();
 
-    void Start()
+    private void Start()
     {
-        _playerMagnetosphere = GetComponent<Collider2D>();
+        _range = GetComponent<Collider2D>();
+        Assert.IsNotNull(_inventory);
+        Assert.IsNotNull(_collector, "Magnet needs its owning character Rigidbody2D.");
+        Assert.IsTrue(_range.isTrigger);
     }
 
     private void FixedUpdate()
     {
-        //TODO: Case where player only has inventory space for some of the quantity of item, not all
-
-        foreach (LooseItem _looseItem in _looseItemsInRange)
+        if (_inventory == null || _collector == null || !_range.enabled) return;
+        // Collider-local query: independent of collision-matrix pairs and global query settings.
+        _range.Overlap(new ContactFilter2D { useTriggers = true }, _nearby);
+        _collector.GetAttachedColliders(_bodies);
+        _seen.Clear();
+        foreach (var collider in _nearby)
         {
-            if (_looseItem.IsMagnetic && 
-                _inventory.HasEnoughInventorySpace(_looseItem.Item.Item.ItemLabel, _looseItem.Item.Quantity))
+            var item = collider.GetComponentInParent<LooseItem>();
+            if (item == null || !item.isActiveAndEnabled || !_seen.Add(item) || !item.IsMagnetic
+                || item.Item?.Item == null || item.Item.Quantity <= 0
+                || !_inventory.HasEnoughInventorySpace(item.Item.Item.name, item.Item.Quantity)) continue;
+            if (TryCollect(item))
             {
-                ApplyMagneticForce(_looseItem);
-                if (CollectItem(_looseItem))
-                    _itemsToDestroy.Add(_looseItem);
+                // Make collection immediately invisible to other sensors; destruction is deferred.
+                item.gameObject.SetActive(false);
+                Destroy(item.gameObject);
+                continue;
+            }
+            var body = collider.attachedRigidbody;
+            if (body == null) continue;
+            Vector2 delta = (Vector2)_range.transform.position - body.position;
+            float squaredDistance = delta.sqrMagnitude;
+            if (squaredDistance > 0.0001f)
+                body.AddForce(delta.normalized * (_strength / Mathf.Max(0.01f, squaredDistance)), ForceMode2D.Impulse);
+        }
+    }
+
+    private bool TryCollect(LooseItem item)
+    {
+        // Follow whichever solid posture is active; no stale serialized FlatSprite reference.
+        foreach (var body in _bodies)
+        {
+            if (body == null || !body.enabled || !body.gameObject.activeInHierarchy || body.isTrigger
+                || body.gameObject.layer != LayerMask.NameToLayer("Characters")) continue;
+            foreach (var candidate in _nearby)
+            {
+                if (candidate == null || candidate.GetComponentInParent<LooseItem>() != item) continue;
+                var distance = body.Distance(candidate);
+                if (distance.isValid && distance.distance <= 0f)
+                    return _inventory.TryAddItem(item.Item.Item, item.Item.Quantity);
             }
         }
-
-        // Destroying LooseItems modifies _looseItemsInRange via OnTriggerExit2D()
-        // so they must be destroyed outside the previous loop
-        foreach (LooseItem _looseItem in _itemsToDestroy)
-            Destroy(_looseItem.gameObject);
-        _itemsToDestroy.Clear();
+        return false;
     }
 
-    private bool CollectItem(LooseItem looseItem)
+    private void OnDisable()
     {
-        // Check if _magnetic item intersects collect collider
-        if (!_collectCollider.bounds.Intersects(looseItem.GetComponent<Collider2D>().bounds))
-            return false;
-
-        // Try to add item to inventory. This should never fail as HasEnoughInventorySpace was already checked
-        if (!_inventory.TryAddItem(looseItem.Item.Item, looseItem.Item.Quantity))
-            return false;
-        
-        return true;
-    }
-
-    private void ApplyMagneticForce(LooseItem looseItem)
-    {
-        // Coulombs law: Fm = k(q1q2/r^2), 
-        // therefore     Fm ~= strength / r^2 
-        var _rb = looseItem.GetComponent<Rigidbody2D>();
-        if (_rb == null)
-            Debug.LogError("This magnetic doesn't have a rigidbody.");
-
-        // Calculate force
-        float _radius = Vector3.Distance(looseItem.transform.position, _playerMagnetosphere.transform.position);
-        float _magnitude = _strength / (_radius * _radius);
-        Vector3 _direction = Vector3.Normalize(_playerMagnetosphere.transform.position - looseItem.transform.position);
-        Vector3 _Fmagnet = _magnitude * _direction;
-
-        _rb.AddForce(_Fmagnet, ForceMode2D.Impulse);
-    }
-
-    private void OnTriggerEnter2D(Collider2D collider)
-    {
-        if (collider.TryGetComponent<LooseItem>(out var _magnetic))
-            _looseItemsInRange.Add(_magnetic);
-    }
-
-    private void OnTriggerExit2D(Collider2D collider)
-    {
-        if (collider.gameObject.TryGetComponent<LooseItem>(out var _magnetic))
-            _looseItemsInRange.Remove(_magnetic);
+        _nearby.Clear();
+        _bodies.Clear();
+        _seen.Clear();
     }
 }
-

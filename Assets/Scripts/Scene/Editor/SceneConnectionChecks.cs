@@ -73,11 +73,17 @@ public static class SceneConnectionChecks
         {
             var collider = transition.GetComponent<Collider2D>();
             Require(collider != null && collider.enabled, $"{source.name}: transition needs an enabled collider.");
-            Require(transition.ActivationMode != SceneTransition.Activation.WalkThrough || collider.isTrigger,
-                $"{source.name}: walkthrough transition needs a trigger collider.");
-            var bounds = collider.bounds;
-            bounds.Expand(new Vector3(1f, 1f, 1f));
-            Require(!bounds.Contains(local[0].transform.position), $"{source.name}: spawn overlaps transition (including player clearance).");
+            Require(collider.isTrigger && transition.gameObject.layer == LayerMask.NameToLayer("WorldSensors"),
+                $"{source.name}: every transition needs a non-blocking WorldSensors trigger.");
+            // Manual interaction regions may contain an arrival: they neither block
+            // the body nor auto-travel. Only walk-through regions risk immediate re-entry.
+            if (transition.ActivationMode == SceneTransition.Activation.WalkThrough)
+            {
+                var bounds = collider.bounds;
+                bounds.Expand(new Vector3(1f, 1f, 1f));
+                Require(!bounds.Contains(local[0].transform.position),
+                    $"{source.name} → {destination.name}: spawn overlaps walkthrough {transition.name} (including player clearance).");
+            }
         }
         var enabled = SceneReferenceEditorUtility.GetEnabledScenePaths();
         Require(enabled.Contains(source.path) && enabled.Contains(destination.path), "Both scenes must be enabled in the active build profile.");

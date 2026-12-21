@@ -14,13 +14,13 @@ public class SceneTransition : MonoBehaviour, InteractInput.IInteractable
     {
         _connection = GetComponentInParent<LevelChanger>();
         Assert.IsNotNull(_connection, "SceneTransition needs a parent LevelChanger.");
-        Assert.IsTrue(_activation != Activation.WalkThrough || GetComponent<Collider2D>().isTrigger,
-            "Walkthrough SceneTransition collider must be a trigger.");
+        Assert.IsTrue(GetComponent<Collider2D>().isTrigger,
+            "SceneTransition collider must be a non-blocking trigger.");
     }
 
     private void OnTriggerEnter2D(Collider2D other)
     {
-        if (_activation == Activation.WalkThrough && other.transform.root.CompareTag("Player"))
+        if (_activation == Activation.WalkThrough && WorldSensorActors.IsPlayerBody(other))
             _connection.TryTravel();
     }
 

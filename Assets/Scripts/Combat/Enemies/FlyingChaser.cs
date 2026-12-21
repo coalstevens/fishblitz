@@ -243,7 +243,7 @@ public class FlyingChaser : MonoBehaviour
         // Avoid level geometry, not actors: solid body contact supplies pushing.
         _avoidForce = SteeringForces.CalculateAvoidanceForce(
             _rb.position, desired, _circleCastRadius, _circleCastRange,
-            _avoidanceWeight, _obstacleLayers, out _gizAvoidTarget);
+            _avoidanceWeight, _obstacleLayers, out _gizAvoidTarget, null, gameObject.scene.GetPhysicsScene2D());
         _motor.Drive(Vector2.ClampMagnitude(desired + _avoidForce, speed), forceLimit);
     }
 

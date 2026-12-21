@@ -19,7 +19,6 @@ public partial class BirdBrain : MonoBehaviour {
             bird._leafSplashRenderer.sortingOrder = bird.LandingTargetSpot.GetSortingOrder() + 1;
             bird._leafSplash.Play();
             
-            bird._rb.excludeLayers |= bird._highObstacles;
             foreach (var renderer in bird._sortingGroup.GetComponentsInChildren<SpriteRenderer>())
                 renderer.enabled = false;
 
@@ -30,12 +29,12 @@ public partial class BirdBrain : MonoBehaviour {
 
         public void Exit(BirdBrain bird)
         {
-            bird._rb.excludeLayers &= ~(bird._highObstacles | ~bird._lowObstacles); // this exclusion is set in landing state entry
             bird._rb.constraints = _originalConstraints;
             foreach (var renderer in bird._sortingGroup.GetComponentsInChildren<SpriteRenderer>())
                 renderer.enabled = true;
             bird._leafSplash.Play();
             bird.LandingTargetSpot.OnBirdExit(bird);
+            bird.LandingTargetSpot = null;
         }
 
         public void FixedUpdate(BirdBrain bird)

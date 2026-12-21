@@ -280,7 +280,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3523943850478111922, guid: 601644bc3f04a40c582123e87feef077, type: 3}
       propertyPath: m_Layer
-      value: 18
+      value: 8
       objectReference: {fileID: 0}
     - target: {fileID: 6297396787550261569, guid: 601644bc3f04a40c582123e87feef077, type: 3}
       propertyPath: _label
@@ -755,7 +755,7 @@ GameObject:
   - component: {fileID: 409657882}
   - component: {fileID: 409657881}
   - component: {fileID: 409657880}
-  m_Layer: 18
+  m_Layer: 16
   m_Name: Cliffs Background
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -1577,7 +1577,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3523943850478111922, guid: 601644bc3f04a40c582123e87feef077, type: 3}
       propertyPath: m_Layer
-      value: 18
+      value: 8
       objectReference: {fileID: 0}
     - target: {fileID: 6297396787550261569, guid: 601644bc3f04a40c582123e87feef077, type: 3}
       propertyPath: _label
@@ -1609,7 +1609,7 @@ GameObject:
   - component: {fileID: 534588286}
   - component: {fileID: 534588285}
   - component: {fileID: 534588284}
-  m_Layer: 18
+  m_Layer: 16
   m_Name: Cliffs Foreground
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -5997,52 +5997,20 @@ Transform:
   - {fileID: 1676686733}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!61 &542403489
-BoxCollider2D:
+--- !u!114 &542403489
+MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 542403486}
   m_Enabled: 1
-  serializedVersion: 3
-  m_Density: 1
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_ForceSendLayers:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_ForceReceiveLayers:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_ContactCaptureLayers:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_CallbackLayers:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_IsTrigger: 0
-  m_UsedByEffector: 0
-  m_CompositeOperation: 0
-  m_CompositeOrder: 0
-  m_Offset: {x: -8.5, y: 18}
-  m_SpriteTilingProperty:
-    border: {x: 0, y: 0, z: 0, w: 0}
-    pivot: {x: 0, y: 0}
-    oldSize: {x: 0, y: 0}
-    newSize: {x: 0, y: 0}
-    adaptiveTilingThreshold: 0
-    drawMode: 0
-    adaptiveTiling: 0
-  m_AutoTiling: 0
-  m_Size: {x: 81, y: 54}
-  m_EdgeRadius: 0
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 979cb902b0e44c019382c537caf432b0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _center: {x: -8.5, y: 18}
+  _size: {x: 81, y: 54}
 --- !u!1001 &636868129
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -6113,7 +6081,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3523943850478111922, guid: 601644bc3f04a40c582123e87feef077, type: 3}
       propertyPath: m_Layer
-      value: 18
+      value: 8
       objectReference: {fileID: 0}
     - target: {fileID: 6297396787550261569, guid: 601644bc3f04a40c582123e87feef077, type: 3}
       propertyPath: _label
@@ -6239,7 +6207,6 @@ GameObject:
   - component: {fileID: 675337747}
   - component: {fileID: 675337746}
   - component: {fileID: 1432725572}
-  - component: {fileID: 1432725573}
   m_Layer: 0
   m_Name: Exit Left
   m_TagString: Untagged
@@ -47826,7 +47793,7 @@ GameObject:
   - component: {fileID: 895335647}
   - component: {fileID: 895335649}
   - component: {fileID: 895335648}
-  m_Layer: 11
+  m_Layer: 10
   m_Name: RiverBed
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -73398,7 +73365,6 @@ GameObject:
   - component: {fileID: 1432725571}
   - component: {fileID: 1432725570}
   - component: {fileID: 1432725580}
-  - component: {fileID: 1432725581}
   m_Layer: 0
   m_Name: Exit Right
   m_TagString: Untagged
@@ -73449,53 +73415,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TwnBranchGate
   _branchId: forest
   _blockedVisual: {fileID: 0}
-  _blocker: {fileID: 1432725573}
---- !u!61 &1432725573
-BoxCollider2D:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 675337745}
-  m_Enabled: 1
-  serializedVersion: 3
-  m_Density: 1
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_ForceSendLayers:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_ForceReceiveLayers:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_ContactCaptureLayers:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_CallbackLayers:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_IsTrigger: 0
-  m_UsedByEffector: 0
-  m_CompositeOperation: 0
-  m_CompositeOrder: 0
-  m_Offset: {x: -5.451995, y: 26.32031}
-  m_SpriteTilingProperty:
-    border: {x: 0, y: 0, z: 0, w: 0}
-    pivot: {x: 0, y: 0}
-    oldSize: {x: 0, y: 0}
-    newSize: {x: 0, y: 0}
-    adaptiveTilingThreshold: 0
-    drawMode: 0
-    adaptiveTiling: 0
-  m_AutoTiling: 0
-  m_Size: {x: 6.024211, y: 0.5}
-  m_EdgeRadius: 0
 --- !u!114 &1432725580
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -73510,53 +73429,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TwnBranchGate
   _branchId: cave
   _blockedVisual: {fileID: 0}
-  _blocker: {fileID: 1432725581}
---- !u!61 &1432725581
-BoxCollider2D:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1432725569}
-  m_Enabled: 0
-  serializedVersion: 3
-  m_Density: 1
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_ForceSendLayers:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_ForceReceiveLayers:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_ContactCaptureLayers:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_CallbackLayers:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_IsTrigger: 0
-  m_UsedByEffector: 0
-  m_CompositeOperation: 0
-  m_CompositeOrder: 0
-  m_Offset: {x: 30.722702, y: 26.32031}
-  m_SpriteTilingProperty:
-    border: {x: 0, y: 0, z: 0, w: 0}
-    pivot: {x: 0, y: 0}
-    oldSize: {x: 0, y: 0}
-    newSize: {x: 0, y: 0}
-    adaptiveTilingThreshold: 0
-    drawMode: 0
-    adaptiveTiling: 0
-  m_AutoTiling: 0
-  m_Size: {x: 7.7288895, y: 0.5}
-  m_EdgeRadius: 0
 --- !u!1001 &1471476615
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -73730,7 +73602,7 @@ GameObject:
   - component: {fileID: 1567624530}
   - component: {fileID: 1567624532}
   - component: {fileID: 1567624531}
-  m_Layer: 11
+  m_Layer: 10
   m_Name: Dirt Banks
   m_TagString: Untagged
   m_Icon: {fileID: 0}

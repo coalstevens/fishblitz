@@ -1,10 +1,9 @@
 using System;
 using System.Reflection;
 using UnityEditor;
-using UnityEditor.SceneManagement;
 using UnityEngine;
 
-/// <summary>Checks authored prefab wiring and public presentation APIs in isolated preview scenes.</summary>
+/// <summary>Checks shared player-prefab wiring and public presentation APIs in isolation.</summary>
 public static class FishingViewChecks
 {
     private const string PlayerPath = "Assets/Core/Player/Player.prefab";
@@ -22,19 +21,6 @@ public static class FishingViewChecks
         }
         finally { PrefabUtility.UnloadPrefabContents(root); }
 
-        var scene = EditorSceneManager.OpenPreviewScene("Assets/Scenes/WheelBarrow_Test.unity");
-        try
-        {
-            int count = 0;
-            foreach (var sceneRoot in scene.GetRootGameObjects())
-                foreach (var game in sceneRoot.GetComponentsInChildren<FishingGame>(true))
-                {
-                    VerifyWiring(game);
-                    count++;
-                }
-            Check(count == 1, "Standalone WheelBarrow_Test player must own one fishing game.");
-        }
-        finally { EditorSceneManager.ClosePreviewScene(scene); }
         Debug.Log("Fishing child-view checks passed: prefab bindings, permanent children, palettes, native art, timer layout/drain, HOOK! frame timing and 75% handoff, intro stretch/rise/fade/reset, water sorting, line attachment, world positions, mirroring, cancellation and reusable catch view.");
     }
 

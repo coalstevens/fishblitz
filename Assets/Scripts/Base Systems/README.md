@@ -11,7 +11,7 @@
 
 - Bootstrapper → persistent `Assets/Core/Persistent/SceneInitializer.prefab` → `InitializeScene()`. The scene-loaded callback and early Start fallback share one guarded entry; additive loads are ignored and a completed scene handle is not initialized twice. Menus/non-world scenes without Impermanent skip world initialization.
 - Outside Prefabs includes `Sunlight.prefab`; its `SunLightControl` and all indoor daylight lights reference one `Assets/Core/Outside/DaylightSettings.asset`, with per-light intensity multipliers. [Daylight ownership, migration and checks](../Weather/README.md).
-- Outside Prefabs includes `Assets/Core/Outside/Clouds.prefab`: scene-local, never persistent or saved. `FitSpriteToWorldBounds` fits its sprite to the World-tagged object's Collider2D in Start, before `CloudShadowCache` bakes in LateUpdate. No authored scene copies; [cloud map](../../Shaders/Clouds/README.md).
+- Outside Prefabs includes `Assets/Core/Outside/Clouds.prefab`: scene-local, never persistent or saved. `FitSpriteToWorldBounds` fits its sprite to its scene's `SceneBounds` in Start, before `CloudShadowCache` bakes in LateUpdate. No authored scene copies; [cloud map](../../Shaders/Clouds/README.md).
 - `SaveScene()` → Impermanent child records + in-flight thrown-object ground snapshots + exit game time → `<scene>[_<suffix>]_savedData.json`.
 - Restore TWN identity / resolve suffix **before** checking `HasSceneSave`, which refers to that scene/location save, not whether the campaign has any save. Transient policy is separate: generate without loading/saving campaign state, even if a matching file exists.
 - Both branches first call `OccupancyMap.RebuildTerrainOccupancy()`. **Generate:** keep authored objects and direct active/enabled `WorldObjectSpawner`s to generate once. **Restore:** disable spawners, deactivate/remove authored Impermanent children, instantiate saved records and replay elapsed minutes. An empty saved record list is authoritative—never a reason to regenerate. Old children deactivate before replacements, preventing duplicate clock listeners.
@@ -102,6 +102,47 @@
 - Legacy Gerard, fallen-tree, grass and Outside-scene components now reference YDepthSorter with precision 100 and zero ground/low/high offsets. Existing dynamic flags are preserved; component IDs and prefab overrides stay intact. Bird offset retains the sorter default of 75.
 - New components need a compatible rendering target on the same object. Do not add a competing sorter to that object. Verify player/NPC/tree overlap visually after asset migrations.
 
+## Character bodies and world sensors
+
+| Owner | Responsibility |
+| --- | --- |
+| Characters **19** | Shared character body category; current player bodies keep their contacts. Player tag—not the layer alone—identifies player-only behavior. |
+| WorldSensors **8** (formerly Triggers) | Non-solid world regions. Contacts only Characters; no terrain, water, UI or sensor/sensor contacts. Doors/mill retain query-based `IInteractable` behavior. |
+| `WorldSensorActors` | Accepts only enabled, active, solid Characters colliders belonging to a Player-tagged Rigidbody/root. Hurtboxes, pickup sensors and NPCs cannot activate player-only regions. |
+| `ReduceOpacityWhenPlayerBehind` | Dedicated sensor child explicitly references its visual owner (SpriteRenderer, SortingGroup, Image or CanvasGroup). Overlap changes reconcile compound/posture bodies once; LateUpdate fades alpha while preserving RGB/authored alpha (including pooled text glyphs created/recolored after Start) and restores on disable. No per-tree continuous overlap polling. |
+| `Magnetosphere` | WorldSensors child explicitly references the player Rigidbody and inventory. Buffered local overlaps find/deduplicate magnetic LooseItems independently of contacts; active solid posture geometry determines collection. Full inventory prevents attraction; successful collection deactivates before deferred destruction. |
+
+- UI **5** covers screen-space and world-space presentation, with no Physics2D contacts. Canvas render mode, sorting layers/orders, materials and Light2D targets—not a separate physics layer—control world placement, Y-depth and lighting. Box.Blurb keeps its SortingGroup; an identity child owns its fade collider/script.
+- Custom slots are contiguous **8–21** after migrating every authored GameObject, prefab override, physics/query/camera/volume mask and both collision matrices. Built-in slots stay fixed. Blank slots have no contacts. Water is unified at **4**; arena walls share FlightAndShotBlocker **18**. See the layer layout below.
+- TWN transitions are sensors; branch access remains manager-enforced without physical gate colliders. [Scene connections](../Scene/README.md), [TWN](../TheWayNorth/README.md).
+- **Tools → World → Run Character And Sensor Checks** uses disposable preview fixtures and read-only authored scene/prefab checks: body identity, compound/posture fade cleanup, query-only pickup attraction/dedup/capacity/collection and normalized sensor ownership. Fixture inventory additions are memory-only. Play-test door/mill interactions, tree/shed/box fades, loose pickups and locked/unlocked route travel.
+
+## Scene extents (not physics)
+
+| Owner | Responsibility |
+| --- | --- |
+| `SceneBounds` on each authored World root | Shared local rectangle for camera coverage, bird containment and cloud coverage. World AABB and inclusive, transform-aware point checks require no Collider2D. |
+| `Editor/SceneBoundsEditor` | Scene-view XY resize handles with Undo; the component also draws its outline. Center/size remain Inspector-editable. |
+
+- Consumers resolve exactly one active owner in **their own scene**, never a global World-tag lookup or active-scene fallback. Duplicate owners fail visibly; scenes without bounds can still use an unconstrained camera.
+- Existing World hierarchies/extents are preserved. Outside's duplicate Fine World retains its hierarchy but no longer has a bounds collider or World tag. There is no World or WorldBorder physics layer: TargetRange creates explicit FlightAndShotBlocker walls; bounds never generate walls. Obsolete Larch/Spruce border-tree prefab instances (including palette previews) and the archived Gate prefab are removed; the procedural border-forest renderer remains.
+- Camera/birds read current bounds; clouds fit once at scene entry. Bounds are authored scene data, not runtime save state. Bird spawn areas remain tilemaps, not the extent rectangle.
+- **Tools → World → Run Scene Bounds Checks** uses disposable preview scenes: box-equivalent extents/containment (including rotation and negative scale), scene isolation/duplicate rejection, camera clamps/oversized view, escaped-bird reset, cloud pivot/coverage, all migrated scene owners and nonphysical scene extents. No scene/asset/campaign writes. Play-test camera edges, bird resets and cloud coverage; resize/undo bounds in the Scene view.
+
+## Layer layout
+
+| Slots | Layers |
+| --- | --- |
+| Built-in | Default **0**, TransparentFX **1**, Ignore Raycast **2**, Water **4**, UI **5** |
+| **8–11** | WorldSensors, GroundedBird, Tilemap, BirdObservation |
+| **12–15** | Hurtbox, Hitbox, LowFlyingBird, SoaringBird |
+| **16–19** | GroundBlocker, LowFlightBlocker, FlightAndShotBlocker, Characters |
+| **20–21** | FlyingEnemy, GroundEnemy |
+
+- **3, 6, 7, 22–31** are unnamed and have no contacts. Rendering/sorting layer IDs are separate and unchanged.
+- Never rearrange TagManager names alone: numeric GameObject assignments, prefab overrides, LayerMasks, collider/body masks, code/checks and both matrices must migrate together.
+- **Tools → World → Run Layer Layout Checks** verifies the complete layout, unnamed slots, query-only UI/observation, all authored layer assignments/observation ownership, removed assets and actual arena-wall contacts. Bird/sensor/fishing checks cover state profiles, targeting and unified-water geometry.
+
 ## Display-aware game camera
 
 | Owner | Responsibility |
@@ -112,7 +153,7 @@
 
 - Startup and every 0.5 unscaled seconds → display metrics → integer scale. Editor/desktop standalone use `Screen.mainWindowDisplayInfo` (desktop-only API); other non-WebGL players use `Screen.dpi`/current resolution. Monitor moves and display mode changes are handled without persisting settings.
 - WebGL uses the configured reference scale (default 2×), without desktop display APIs or unreliable browser DPI/resolution. Canvas resizing still updates orthographic size, not artwork/UI scale. The shared resolver also protects standalone menu/UI scaling from unsupported display calls.
-- Camera initially finds the player in Start and retries in LateUpdate while its target is missing, including after player replacement. World bounds are found in Start. If the viewport is larger than the world on an axis, that axis centers on world bounds; otherwise it follows/clamps normally. A fully visible arena can therefore legitimately have a stationary camera.
+- Camera initially finds the player in Start and retries in LateUpdate while its target is missing, including after player replacement. SceneBounds is resolved in the camera's own scene in Start. If the viewport is larger than the world on an axis, that axis centers on world bounds; otherwise it follows/clamps normally. A fully visible arena can therefore legitimately have a stationary camera.
 - Defaults: 122 DPI → 2×; otherwise nearest integer physical-size match, clamped to 1–8×. Invalid DPI (non-finite or outside 50–1000) → full display height / 1440 × 2. Missing resolution → reference scale. Reference values and maximum are prefab settings, not monitor-specific branches.
 - Per-display DPI is used on desktop; mobile uses `Screen.dpi`. Plausible but inaccurate OS reports cannot be detected. Retina support is enabled in Player Settings; validate native builds because Editor Game View pixels/display reporting may differ.
 - Window height → orthographic size = height / (2 × PPU × scale). Resizing never selects scale: it reveals/hides world while retaining artwork pixel size. No minimum-height clamp. Aspect ratio stays dynamic.

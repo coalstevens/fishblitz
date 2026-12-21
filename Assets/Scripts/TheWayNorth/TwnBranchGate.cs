@@ -1,11 +1,10 @@
 using UnityEngine;
 
-/// <summary>Optional branch blocker/visual adapter. The route manager also enforces access.</summary>
+/// <summary>Branch marker/visual adapter. The route manager enforces access; no physical blocking.</summary>
 public class TwnBranchGate : MonoBehaviour
 {
     [SerializeField] private string _branchId;
     [SerializeField] private GameObject _blockedVisual;
-    [SerializeField] private Collider2D _blocker;
     private TheWayNorth _manager;
 
     public string BranchId => _branchId;
@@ -31,6 +30,5 @@ public class TwnBranchGate : MonoBehaviour
         if (branchId != null && branchId != _branchId) return;
         bool blocked = IsBlocked;
         if (_blockedVisual != null) _blockedVisual.SetActive(blocked);
-        if (_blocker != null) _blocker.enabled = blocked;
     }
 }

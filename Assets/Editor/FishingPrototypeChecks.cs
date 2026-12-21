@@ -372,7 +372,7 @@ public static class FishingPrototypeChecks
     private static void VerifyFishableWater()
     {
         int layer = LayerMask.NameToLayer(Rod.FishableWaterLayer);
-        Check(layer >= 0, "Water_Fishable layer is missing.");
+        Check(layer >= 0 && layer == LayerMask.NameToLayer("Water"), "All Water must be eligible for fishing.");
         var root = new GameObject("Fishing tilemap fixture") { hideFlags = HideFlags.HideAndDontSave };
         var tile = ScriptableObject.CreateInstance<Tile>();
         try
@@ -392,8 +392,8 @@ public static class FishingPrototypeChecks
             Vector3 water = map.GetCellCenterWorld(cell);
             Check(PlayerCursor.HasTileOnLayer(map, water, Rod.FishableWaterLayer), "Painted fishable water was not detected by layer/world position.");
             Check(!PlayerCursor.HasTileOnLayer(map, map.GetCellCenterWorld(cell + Vector3Int.right), Rod.FishableWaterLayer), "Empty fishable-layer cell counted as water.");
-            mapObject.layer = LayerMask.NameToLayer("Water");
-            Check(!PlayerCursor.HasTileOnLayer(map, water, Rod.FishableWaterLayer), "Non-fishable Water layer accepted.");
+            mapObject.layer = LayerMask.NameToLayer("GroundBlocker");
+            Check(!PlayerCursor.HasTileOnLayer(map, water, Rod.FishableWaterLayer), "Non-water layer accepted as fishable.");
             mapObject.layer = layer;
             map.SetTile(cell + Vector3Int.right, tile);
             map.SetTile(cell + Vector3Int.right * 3, tile); // Disconnected water beyond a land gap.

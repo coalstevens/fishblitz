@@ -20,8 +20,6 @@ public partial class BirdBrain : MonoBehaviour
             _stateOnTargetReached = SetPreferredLandingSpotInLandingArea(bird); // Fly to a shelter, perch, ground, etc
             _landingStartTime = Time.time;
 
-            bird._rb.excludeLayers |= bird._lowObstacles;
-            bird._rb.excludeLayers |= bird._people;
             bird._rb.linearDamping = bird._flyingDrag;
 
             bird._sortingGroup.sortingLayerName = "Foreground";
@@ -29,9 +27,6 @@ public partial class BirdBrain : MonoBehaviour
 
         public void Exit(BirdBrain bird)
         {
-            bird._rb.excludeLayers &= ~bird._lowObstacles;
-            bird._rb.excludeLayers &= ~bird._people;
-
             if (_stateOnTargetReached == bird.Perched)
                 bird._rb.linearVelocity = Vector2.zero;
         }

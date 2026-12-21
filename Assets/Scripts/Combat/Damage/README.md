@@ -6,7 +6,7 @@ Attack colliders deliver a `Damage` payload through defensive colliders to healt
 
 - `ContactHitbox`: handles trigger hits, rejects invulnerable/non-hostile targets, delivers damage, applies knockback, and emits `OnHit`. Contact attacks retry on trigger stay (health owns the invulnerability interval); payload-driven projectiles only attempt hits on entry.
 - `Damage`: immutable attack payload carrying amount, source faction, knockback, direction, and critical-hit flag. `KnockbackMode` selects which body is pushed.
-- `Hurtbox` / `IHurtbox`: defensive collider interface and implementation. `Hurtbox` forwards to a parent `IDamageable` and reads faction from a parent `FactionMember`.
+- `Hurtbox` / `IHurtbox`: defensive collider interface and implementation. `Hurtbox` forwards to a parent `IDamageable`, reads faction from a parent `FactionMember` (otherwise Neutral), and optionally consults parent `IHurtboxEligibility` independently of body contacts. [Birds](../../Birding/README.md) use this gate for explicit hit-state policy without joining the faction/acquisition registry.
 - `IDamageable`: health/vulnerability contract. Implemented by `EnemyHealth` in `../Enemies/` and [PlayerHealth](../../Player/Core/README.md) in `../../Player/Core/`.
 
 ## Wiring and change points

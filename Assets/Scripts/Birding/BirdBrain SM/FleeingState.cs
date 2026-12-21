@@ -44,8 +44,8 @@ public partial class BirdBrain : MonoBehaviour {
                 bird.Config.CircleCastRadius,
                 bird.Config.CircleCastRange,
                 parameters.AvoidanceWeight,
-                SteeringForces.GetInteractionLayers(bird.gameObject, bird._rb),
-                out _gizAvoidTarget);
+                bird._contacts.AvoidanceLayers,
+                out _gizAvoidTarget, null, bird.gameObject.scene.GetPhysicsScene2D());
 
             bird._rb.AddForce(_fleeForce + _avoidanceForce);
             bird._rb.linearVelocity = Vector2.ClampMagnitude(bird._rb.linearVelocity, parameters.FleeMaxSpeed);

@@ -41,7 +41,7 @@ public class BirdMaterialController : MonoBehaviour
         _mat.SetVector("_PivotOffset_Pixels", new Vector4(_pivotOffsetForWipePixels.x, _pivotOffsetForWipePixels.y, 0f, 0f));
         TryChangeOutlineColor(OutlineColor.Mask, false);
         // WipeToState(OutlineColor.Highlight);
-        _unsubscribe = _bird.InstanceData.IsTagged.OnChange((curr) => OnBirdTagged(curr));
+        ListenForTag();
     }
 
     private void LateUpdate()
@@ -54,10 +54,26 @@ public class BirdMaterialController : MonoBehaviour
         _mat.SetVector("_PivotPositionUV", pivotUV);
     }
 
+    private void OnEnable()
+    {
+        if (_mat != null) ListenForTag(); // First enable precedes Start/material setup.
+    }
+
+    private void ListenForTag()
+    {
+        _unsubscribe?.Invoke();
+        _unsubscribe = _bird.InstanceData.IsTagged.OnChange(OnBirdTagged);
+    }
+
     private void OnDisable()
     {
         _unsubscribe?.Invoke();
         _unsubscribe = null;
+        StopAllCoroutines();
+        CancelInvoke();
+        _wipeCoroutine = null;
+        _isStateLocked = false;
+        if (_mat != null) SetOutlineState(OutlineColor.Mask);
     }
 
     private void OnBirdTagged(bool curr)
@@ -83,7 +99,7 @@ public class BirdMaterialController : MonoBehaviour
     /// </summary>
     public bool TryChangeOutlineColor(OutlineColor color, bool useWipe, float lockDuration = 0f)
     {
-        if (_isStateLocked)
+        if (_isStateLocked || _mat == null)
             return false;
         if (lockDuration > 0f)
         {

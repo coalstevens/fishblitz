@@ -189,7 +189,10 @@ GameObject:
   - component: {fileID: 8308902192013366318}
   - component: {fileID: 2985183667386420714}
   - component: {fileID: 3922848608785347635}
-  m_Layer: 9
+  - component: {fileID: 8800000000000000001}
+  - component: {fileID: 8800000000000000002}
+  - component: {fileID: 8800000000000000003}
+  m_Layer: 14
   m_Name: Songbird
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -215,6 +218,7 @@ Transform:
   - {fileID: 177336100216781558}
   - {fileID: 1421539635971678099}
   - {fileID: 8105750289291510701}
+  - {fileID: 8800000000000000101}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &6724720882062252639
@@ -232,23 +236,10 @@ MonoBehaviour:
   _TAG: {fileID: 950968645933642088}
   _flyingDrag: 2
   _groundedDrag: 6
-  _highObstacles:
-    serializedVersion: 2
-    m_Bits: 4194304
-  _lowObstacles:
-    serializedVersion: 2
-    m_Bits: 2097152
-  _groundObstacle:
-    serializedVersion: 2
-    m_Bits: 262144
   _water:
     serializedVersion: 2
-    m_Bits: 524304
-  _people:
-    serializedVersion: 2
-    m_Bits: 0
+    m_Bits: 16
   SpeciesData: {fileID: 0}
-  ViewDistance: {fileID: 1798136891552204298}
   _stateName: 
   _previousStateName: 
   _behaviorDuration: 0
@@ -562,7 +553,7 @@ GameObject:
   - component: {fileID: 6485702762577411700}
   - component: {fileID: 1798136891552204298}
   - component: {fileID: 1823739677492778805}
-  m_Layer: 12
+  m_Layer: 0
   m_Name: View Distance
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -591,7 +582,7 @@ CircleCollider2D:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 8202577963310639871}
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 3
   m_Density: 1
   m_Material: {fileID: 0}
@@ -793,4 +784,77 @@ PrefabInstance:
 Transform:
   m_CorrespondingSourceObject: {fileID: 6583177241268356712, guid: 2fbd5e1cb2e3d4b5fa7b11fbfd704f15, type: 3}
   m_PrefabInstance: {fileID: 6424986215480212638}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &8800000000000000001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3956817024216338719}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 31c93a9503544673b794be5c616c3055, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+--- !u!114 &8800000000000000002
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3956817024216338719}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4d38b60d884a74b7b9000ad081ade867, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  _maxHealth: 2
+  _invulnerabilityDuration: 1.5
+--- !u!114 &8800000000000000003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3956817024216338719}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b3d0ff39c891436c9c8690d40aa56df5, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  _hittableStates: 3
+--- !u!1001 &8800000000000000100
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 208783697297014677}
+    m_Modifications:
+    - target: {fileID: 100101, guid: c61599c295b74e62a05e322b1c9f87e1, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0.039678544
+      objectReference: {fileID: 0}
+    - target: {fileID: 100101, guid: c61599c295b74e62a05e322b1c9f87e1, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.16516075
+      objectReference: {fileID: 0}
+    - target: {fileID: 100101, guid: c61599c295b74e62a05e322b1c9f87e1, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 0.17708933
+      objectReference: {fileID: 0}
+    - target: {fileID: 100101, guid: c61599c295b74e62a05e322b1c9f87e1, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 0.17708933
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: c61599c295b74e62a05e322b1c9f87e1, type: 3}
+--- !u!4 &8800000000000000101 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 100101, guid: c61599c295b74e62a05e322b1c9f87e1, type: 3}
+  m_PrefabInstance: {fileID: 8800000000000000100}
   m_PrefabAsset: {fileID: 0}

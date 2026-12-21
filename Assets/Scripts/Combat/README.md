@@ -24,7 +24,7 @@ ContactHitbox → Hurtbox → IDamageable (PlayerHealth / EnemyHealth)
 ## Shared rules
 
 - `FactionMember` registers active actors for hostile-target lookup. `Faction.cs` defines hostility: different factions are hostile, including Neutral versus Friendly/Enemy.
-- `ObstacleQuery` is shared by targeting and projectile flight. Empty masks default to `HighObstacle` and `WorldBorder`; casts ignore colliders containing their starting point.
+- `ObstacleQuery` is shared by targeting and projectile flight. Empty masks default to `FlightAndShotBlocker` (slot 18), including arena walls; casts ignore colliders containing their starting point.
 
 ## Actor movement and physics
 
@@ -32,7 +32,7 @@ ContactHitbox → Hurtbox → IDamageable (PlayerHealth / EnemyHealth)
 - The motor applies velocity-error feedback as a bounded force, without mass compensation or total-velocity clamps. Mass affects acceleration, impacts, and pushing. `VelocityGain` controls responsiveness; driving/braking limits control how strongly movement resists external motion. Passive Rigidbody damping also dissipates motion.
 - Controllers own intent, not body velocity. `HardStop` is reserved for resets/teleports/tutorial freezes; ordinary stops and movement-restricted states brake rather than cancel impacts.
 - Actor prefabs use dynamic, zero-gravity bodies, frozen rotation, continuous collision detection, mass 1 as an initial reference, and damping 0.5. `Assets/Combat/Physics/ActorBody.physicsMaterial2D` supplies frictionless, non-bouncy body contact; motor braking/damping represent top-down ground resistance. Tune mass and force together per creature.
-- Solid colliders supply natural creature pushing/impact momentum. Damage colliders remain separate triggers. Chaser contact damage has no extra scripted impulse; projectiles still supply explicit attack impulses. The People/FlyingEnemy/GroundEnemy collision pairs already permit physical contact; faction only filters damage.
+- Solid colliders supply natural creature pushing/impact momentum. Damage colliders remain separate triggers. Chaser contact damage has no extra scripted impulse; projectiles still supply explicit attack impulses. The Characters/FlyingEnemy/GroundEnemy collision pairs already permit physical contact; faction only filters damage.
 - Birds and their shared `SteeringForces` implementation are deliberately not migrated. Fixed cannon traps are not locomoting actors.
 
 ### Configuration ownership

@@ -20,7 +20,7 @@ public class DynamicPixelPerfectCamera : MonoBehaviour
     public int ScaleFactor => scaleFactor;
 
     private Camera _camera;
-    private Collider2D _worldCollider;
+    private SceneBounds _sceneBounds;
     private float _nextDisplayCheck;
 
     private void Awake()
@@ -34,9 +34,7 @@ public class DynamicPixelPerfectCamera : MonoBehaviour
     {
         _tracked = GameObject.FindGameObjectWithTag("Player")?.transform;
 
-        GameObject worldObj = GameObject.FindGameObjectWithTag("World");
-        if (worldObj != null)
-            _worldCollider = worldObj.GetComponent<Collider2D>();
+        _sceneBounds = SceneBounds.FindInScene(gameObject.scene);
     }
 
     private void LateUpdate()
@@ -49,9 +47,9 @@ public class DynamicPixelPerfectCamera : MonoBehaviour
         {
             Vector3 targetPos = new Vector3(_tracked.position.x, _tracked.position.y, transform.position.z);
 
-            if (_worldCollider != null)
+            if (_sceneBounds != null)
             {
-                Bounds b = _worldCollider.bounds;
+                Bounds b = _sceneBounds.WorldBounds;
                 float vertExtent = _camera.orthographicSize;
                 float horzExtent = vertExtent * _camera.aspect;
 

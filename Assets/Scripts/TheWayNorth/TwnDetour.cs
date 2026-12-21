@@ -22,7 +22,7 @@ public class TwnDetour : MonoBehaviour, InteractInput.IInteractable
 
     private void OnTriggerEnter2D(Collider2D other)
     {
-        if (_onInteract || !other.transform.root.CompareTag("Player")) return;
+        if (_onInteract || !WorldSensorActors.IsPlayerBody(other)) return;
         Activate();
     }
 

@@ -15,8 +15,6 @@ public partial class BirdBrain : MonoBehaviour
             bird._animator.PlayFlying();
             bird._behaviorDuration = Random.Range(parameters.BehaviourDurationRange.x, parameters.BehaviourDurationRange.y);
 
-            bird._rb.excludeLayers |= bird._lowObstacles;
-            bird._rb.excludeLayers |= bird._people;
             bird._rb.linearDamping = bird._flyingDrag; 
 
             bird._sortingGroup.sortingLayerName = "Foreground";
@@ -24,8 +22,6 @@ public partial class BirdBrain : MonoBehaviour
 
         public void Exit(BirdBrain bird)
         {
-            bird._rb.excludeLayers &= ~bird._lowObstacles;
-            bird._rb.excludeLayers &= ~bird._people;
         }
 
         public void FixedUpdate(BirdBrain bird)

@@ -103,7 +103,7 @@ public static class CarriedThrowChecks
             Set(payload, "_worldParent", world.transform);
             Set(payload, "_landingSearchRadius", 1);
             var blocker = new GameObject("Blocked landing area");
-            blocker.layer = LayerMask.NameToLayer("HighObstacle");
+            blocker.layer = LayerMask.NameToLayer("FlightAndShotBlocker");
             blocker.transform.position = new Vector3(5f, 5f);
             blocker.AddComponent<BoxCollider2D>().size = Vector2.one * 20f;
             Physics2D.SyncTransforms();

@@ -18,6 +18,8 @@ public partial class BirdBrain : MonoBehaviour
         private Vector2 _lastCheckedPosition;
         private float _lastPositionCheckTime;
 
+        public bool IsShelterApproach(BirdBrain bird) => _stateOnTargetReached == bird.Sheltered;
+
         public void Enter(BirdBrain bird)
         {
             bird._animator.PlayGliding();
@@ -25,9 +27,6 @@ public partial class BirdBrain : MonoBehaviour
             _stateOnTargetReached = SetPreferredLandingSpotInLandingArea(bird);
             _landingStartTime = Time.time;
 
-            // Disabling collisions so bird doesn't fly into sheltering object
-            if (_stateOnTargetReached == bird.Sheltered)
-                bird._rb.excludeLayers |= bird._highObstacles | bird._lowObstacles; // this is reversed in sheltered state exit
             bird._rb.linearDamping = bird._flyingDrag;
             bird._spriteSorting.enabled = true;
             bird._sortingGroup.sortingLayerName = "Main";
@@ -59,8 +58,8 @@ public partial class BirdBrain : MonoBehaviour
                 bird.Config.CircleCastRadius,
                 bird.Config.CircleCastRange,
                 landingParams.AvoidanceWeight,
-                SteeringForces.GetInteractionLayers(bird.gameObject, bird._rb),
-                out _gizAvoidTarget);
+                bird._contacts.AvoidanceLayers,
+                out _gizAvoidTarget, bird._contacts.ShelterRoot, bird.gameObject.scene.GetPhysicsScene2D());
 
             _seekForce = SteeringForces.Seek(
                 bird.transform.position,
@@ -88,7 +87,7 @@ public partial class BirdBrain : MonoBehaviour
         private void CheckandWarpIfStuck(BirdBrain bird)
         {
             var landingParams = bird.Config.LowLanding;
-            LayerMask obstacles = bird._highObstacles | bird._lowObstacles; // Bird should be clearing ground and water in this state already
+            LayerMask obstacles = LayerMask.GetMask("LowFlightBlocker", "FlightAndShotBlocker");
             float clearanceDistance = 0.05f; // small offset to avoid spawning inside  
             float timeSinceLastMove = Time.time - _lastPositionCheckTime;
             float distanceMoved = Vector2.Distance(bird.transform.position, _lastCheckedPosition);

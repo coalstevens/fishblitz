@@ -64,7 +64,7 @@ public class WedgeBowEnemyController : MonoBehaviour, IAIWeaponControl
         ObstacleQuery.FillDefaultIfEmpty(ref _shotObstacles);
         LayerMask movement = _data.MovementObstacles;
         if (movement.value == 0)
-            movement = LayerMask.GetMask("LowObstacle", "HighObstacle", "WorldBorder");
+            movement = LayerMask.GetMask("LowFlightBlocker", "FlightAndShotBlocker");
         var colliders = GetComponents<Collider2D>();
         Assert.AreEqual(1, colliders.Length, "Archers need exactly one root body collider; keep hurtboxes on children.");
         var bodyCollider = GetComponent<Collider2D>();

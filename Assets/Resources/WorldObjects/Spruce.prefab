@@ -11,7 +11,7 @@ GameObject:
   - component: {fileID: 5672433776852233931}
   - component: {fileID: 1428296293322378604}
   - component: {fileID: 5119765412035519384}
-  m_Layer: 0
+  m_Layer: 8
   m_Name: FadeCollider
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -100,7 +100,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   _fadedOpacity: 0.5
   _fadeDuration: 0.5
-  _targetParent: 1
+  _visualTarget: {fileID: 8900000000000000101}
 --- !u!1 &4680636305652429274
 GameObject:
   m_ObjectHideFlags: 0
@@ -192,7 +192,7 @@ GameObject:
   - component: {fileID: 4815033212498117573}
   - component: {fileID: -1327815519383220636}
   - component: {fileID: 8900000000000000102}
-  m_Layer: 21
+  m_Layer: 17
   m_Name: Spruce
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -328,7 +328,7 @@ GameObject:
   - component: {fileID: 2615210879918376788}
   - component: {fileID: -3603326922827351181}
   - component: {fileID: 4841166818519308242}
-  m_Layer: 21
+  m_Layer: 17
   m_Name: Visual
   m_TagString: Untagged
   m_Icon: {fileID: 0}

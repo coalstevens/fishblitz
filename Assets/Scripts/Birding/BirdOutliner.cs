@@ -1,47 +1,43 @@
-using UnityEngine.Assertions;
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Assertions;
 
+/// <summary>Explicit binocular-frame query. No dependency on bird body contacts.</summary>
+[RequireComponent(typeof(Collider2D))]
 public class BirdOutliner : MonoBehaviour
 {
     [SerializeField] private Transform _frameMask;
+    private Collider2D _frame;
+    private readonly List<Collider2D> _hits = new();
+    private HashSet<BirdObservation> _previous = new();
+    private HashSet<BirdObservation> _current = new();
 
-    private void OnEnable()
+    private void Awake() => _frame = GetComponent<Collider2D>();
+    private void OnEnable() => Assert.IsNotNull(_frameMask);
+    private void LateUpdate() => Refresh();
+
+    public void Refresh()
     {
-        Assert.IsNotNull(_frameMask, "FrameMask is not assigned in the Inspector.");
+        BirdObservation.Query(_frame, _hits, _current);
+        foreach (var bird in _previous)
+            if (bird != null && !_current.Contains(bird))
+                bird.SetOutline(BirdMaterialController.OutlineColor.Mask);
+        foreach (var bird in _current)
+        {
+            // Both positions are evaluated in the mask's local space; its boundary is x = 0.
+            bool beyondMask = _frameMask.InverseTransformPoint(bird.transform.position).x > 0f;
+            bird.SetOutline(beyondMask ? BirdMaterialController.OutlineColor.Base
+                : BirdMaterialController.OutlineColor.Mask);
+        }
+        (_previous, _current) = (_current, _previous);
     }
 
-    private BirdMaterialController GetMaterialController(Collider2D other)
+    private void OnDisable()
     {
-        if (other.TryGetComponent<BirdBrain>(out var bird))
-        {
-            return bird.gameObject.GetComponentInChildren<BirdMaterialController>();
-        }
-        return null;
-    }
-
-    private void OnTriggerStay2D(Collider2D other)
-    {
-        BirdMaterialController _materialController = GetMaterialController(other);
-        if (_materialController == null)
-            return;
-
-        Vector2 birdLocalPos = _frameMask.InverseTransformPoint(other.transform.position);
-        if (birdLocalPos.x > _frameMask.localPosition.x)
-        {
-            _materialController.TryChangeOutlineColor(BirdMaterialController.OutlineColor.Base, false);
-        }
-        else
-        {
-            _materialController.TryChangeOutlineColor(BirdMaterialController.OutlineColor.Mask, false);
-        }
-    }
-
-    private void OnTriggerExit2D(Collider2D other)
-    {
-        BirdMaterialController _materialController = GetMaterialController(other);
-        if (_materialController == null)
-            return;
-
-        _materialController.TryChangeOutlineColor(BirdMaterialController.OutlineColor.Mask, false);
+        foreach (var bird in _previous)
+            if (bird != null) bird.SetOutline(BirdMaterialController.OutlineColor.Mask);
+        _previous.Clear();
+        _current.Clear();
+        _hits.Clear();
     }
 }

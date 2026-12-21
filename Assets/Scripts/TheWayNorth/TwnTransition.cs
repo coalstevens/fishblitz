@@ -8,7 +8,7 @@ public class TwnTransition : MonoBehaviour
 
     private void OnTriggerEnter2D(Collider2D other)
     {
-        if (!other.transform.root.CompareTag("Player")) return;
+        if (!WorldSensorActors.IsPlayerBody(other)) return;
 
         TheWayNorth mgr = TheWayNorth.Instance;
         if (mgr == null) return;

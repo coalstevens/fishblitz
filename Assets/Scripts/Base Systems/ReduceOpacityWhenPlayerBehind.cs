@@ -1,157 +1,129 @@
-using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Assertions;
 using UnityEngine.Rendering;
 using UnityEngine.UI;
 
+[RequireComponent(typeof(Collider2D))]
 public class ReduceOpacityWhenPlayerBehind : MonoBehaviour
 {
-    [Tooltip("The opacity value when the player is behind")]
-    [SerializeField] private float _fadedOpacity = 0.5f;
-    [Tooltip("The duration of the fade effect")]
-    [SerializeField] private float _fadeDuration = 0.5f;
-    [Tooltip("If true, searches for opacity component on parent. If false, searches on this object.")]
-    [SerializeField] private bool _targetParent = true;
+    [SerializeField, Range(0f, 1f)] private float _fadedOpacity = 0.5f;
+    [SerializeField, Min(0f)] private float _fadeDuration = 0.5f;
+    [Tooltip("Visual owner: SpriteRenderer, SortingGroup, CanvasGroup or Image. Never inferred from hierarchy.")]
+    [SerializeField] private Transform _visualTarget;
 
-    private SpriteRenderer _spriteRenderer;
+    private Collider2D _sensor;
+    private SortingGroup _sortingGroup;
+    private readonly List<SpriteRenderer> _sprites = new();
+    private readonly Dictionary<SpriteRenderer, float> _spriteAlphas = new();
     private Image _image;
     private CanvasGroup _canvasGroup;
-    private SortingGroup _sortingGroup;
-    private Color _originalColor;
-    private Coroutine _fadeCoroutine;
+    private float _originalAlpha;
+    private readonly List<Collider2D> _overlaps = new();
+    private bool _initialized;
+    private bool _dirty = true;
+    private bool _occupied;
+    private float _blend;
 
-    private void Start()
+    private void Start() => Initialize();
+    private void OnEnable() => _dirty = true;
+
+    private void Initialize()
     {
-        if (GetComponent<Collider2D>() == null)
-            Debug.LogWarning("ReduceOpacity: No Collider2D found on this object. OnTriggerEnter2D/Exit2D requires a Collider2D.");
-
-        Transform targetTransform = _targetParent ? transform.parent : transform;
-
-        _spriteRenderer = targetTransform.GetComponent<SpriteRenderer>();
-        _image = targetTransform.GetComponent<Image>();
-        _canvasGroup = targetTransform.GetComponent<CanvasGroup>();
-        _sortingGroup = targetTransform.GetComponent<SortingGroup>();
-
-        int componentCount = 0;
-        if (_spriteRenderer != null) componentCount++;
-        if (_image != null) componentCount++;
-        if (_canvasGroup != null) componentCount++;
-        if (_sortingGroup != null) componentCount++;
-
-        if (componentCount == 0)
+        if (_initialized) return;
+        _sensor = GetComponent<Collider2D>();
+        Assert.IsNotNull(_visualTarget, "Fade sensor needs an explicit visual target.");
+        Assert.IsTrue(_sensor.isTrigger, "Fade sensor must be a trigger.");
+        if (_visualTarget == null) { enabled = false; return; }
+        if (_visualTarget.TryGetComponent<SortingGroup>(out _sortingGroup))
+            _visualTarget.GetComponentsInChildren(true, _sprites);
+        else if (_visualTarget.TryGetComponent<SpriteRenderer>(out var sprite))
+            _sprites.Add(sprite);
+        else if (_visualTarget.TryGetComponent<CanvasGroup>(out _canvasGroup))
+            _originalAlpha = _canvasGroup.alpha;
+        else if (_visualTarget.TryGetComponent<Image>(out _image))
+            _originalAlpha = _image.color.a;
+        else
         {
-            Debug.LogError($"ReduceOpacity: No SpriteRenderer, Image, CanvasGroup, or SortingGroup found on {( _targetParent ? "parent" : "this")} object.");
+            Debug.LogError("Fade target needs a SpriteRenderer, SortingGroup, CanvasGroup or Image.", this);
+            enabled = false;
             return;
         }
-        else if (componentCount > 1)
-        {
-            Debug.LogError("ReduceOpacity: Multiple opacity components found - use only one.");
-            return;
-        }
-
-        if (_spriteRenderer != null)
-            _originalColor = _spriteRenderer.color;
-        else if (_image != null)
-            _originalColor = _image.color;
-        else if (_canvasGroup != null)
-            _originalColor = new Color(1f, 1f, 1f, _canvasGroup.alpha);
-        else if (_sortingGroup != null)
-        {
-            var renderers = targetTransform.GetComponentsInChildren<SpriteRenderer>(true);
-            _originalColor = renderers.Length > 0 ? renderers[0].color : Color.white;
-        }
-    }
-
-    private void OnDisable()
-    {
-        if(_fadeCoroutine != null)
-            StopCoroutine(_fadeCoroutine);
+        RememberSpriteAlphas();
+        _initialized = true;
+        _dirty = true;
     }
 
     private void OnTriggerEnter2D(Collider2D other)
     {
-        if (other.transform.root.CompareTag("Player"))
-        {
-            if (_fadeCoroutine != null)
-                StopCoroutine(_fadeCoroutine);
-
-            _fadeCoroutine = StartCoroutine(FadeToOpacity(_fadedOpacity));
-        }
+        if (WorldSensorActors.IsPlayerBody(other)) _dirty = true;
     }
 
     private void OnTriggerExit2D(Collider2D other)
     {
-        if (other.transform.root.CompareTag("Player"))
-        {
-            if (_fadeCoroutine != null)
-                StopCoroutine(_fadeCoroutine);
-
-            if (!gameObject.activeInHierarchy) return;
-
-            _fadeCoroutine = StartCoroutine(FadeToOpacity(_originalColor.a));
-        }
+        // Disabled/destroyed posture colliders still need to invalidate the cached overlap.
+        if (_occupied || WorldSensorActors.IsPlayerBody(other)) _dirty = true;
     }
 
-    private IEnumerator FadeToOpacity(float targetOpacity)
+    private void LateUpdate()
     {
-        Transform targetTransform = _targetParent ? transform.parent : transform;
-        var sortingRenderers = _sortingGroup != null
-            ? targetTransform.GetComponentsInChildren<SpriteRenderer>(true)
-            : null;
-        Color[] sortingOriginals = null;
-        if (sortingRenderers != null && sortingRenderers.Length > 0)
+        Initialize();
+        if (!_initialized) return;
+        if (_sortingGroup != null)
         {
-            sortingOriginals = new Color[sortingRenderers.Length];
-            for (int i = 0; i < sortingRenderers.Length; i++)
-                if (sortingRenderers[i] != null)
-                    sortingOriginals[i] = sortingRenderers[i].color;
+            // Box quantity text pools glyph renderers after Start and rewrites their
+            // colors on content changes. Track new glyphs without frame allocations.
+            _visualTarget.GetComponentsInChildren(true, _sprites);
+            RememberSpriteAlphas();
         }
-
-        float startOpacity = _spriteRenderer != null ? _spriteRenderer.color.a :
-                             _image != null ? _image.color.a :
-                             _canvasGroup != null ? _canvasGroup.alpha :
-                             sortingRenderers != null && sortingRenderers.Length > 0 ? sortingRenderers[0].color.a : 1f;
-        float elapsedTime = 0f;
-        Color targetColor = new Color(_originalColor.r, _originalColor.g, _originalColor.b, targetOpacity);
-
-        while (elapsedTime < _fadeDuration)
+        foreach (var collider in _overlaps)
+            if (!WorldSensorActors.IsPlayerBody(collider)) { _dirty = true; break; }
+        if (!_sensor.enabled) { _occupied = false; _dirty = true; }
+        else if (_dirty)
         {
-            elapsedTime += Time.deltaTime;
-            float newOpacity = Mathf.Lerp(startOpacity, targetOpacity, elapsedTime / _fadeDuration);
-            Color newColor = new Color(_originalColor.r, _originalColor.g, _originalColor.b, newOpacity);
-
-            if (_spriteRenderer != null)
-                _spriteRenderer.color = newColor;
-            if (_image != null)
-                _image.color = newColor;
-            if (_canvasGroup != null)
-                _canvasGroup.alpha = newOpacity;
-            if (sortingRenderers != null)
-            {
-                for (int i = 0; i < sortingRenderers.Length; i++)
-                {
-                    if (sortingRenderers[i] == null) continue;
-                    Color c = sortingOriginals[i];
-                    sortingRenderers[i].color = new Color(c.r, c.g, c.b, newOpacity);
-                }
-            }
-
-            yield return null;
+            // Reconcile once after changes, not once per tree per physics step. This also
+            // collapses compound-collider exits/enters and posture swaps into one decision.
+            Physics2D.SyncTransforms();
+            _sensor.Overlap(new ContactFilter2D { useLayerMask = true,
+                layerMask = LayerMask.GetMask("Characters"), useTriggers = false }, _overlaps);
+            _occupied = false;
+            for (int i = _overlaps.Count - 1; i >= 0; i--)
+                if (!WorldSensorActors.IsPlayerBody(_overlaps[i])) _overlaps.RemoveAt(i);
+            _occupied = _overlaps.Count > 0;
+            _dirty = false;
         }
+        float next = _fadeDuration <= 0f ? (_occupied ? 1f : 0f)
+            : Mathf.MoveTowards(_blend, _occupied ? 1f : 0f, Time.deltaTime / _fadeDuration);
+        if (next != _blend || next > 0f) { _blend = next; Apply(); }
+    }
 
-        if (_spriteRenderer != null)
-            _spriteRenderer.color = targetColor;
-        if (_image != null)
-            _image.color = targetColor;
-        if (_canvasGroup != null)
-            _canvasGroup.alpha = targetOpacity;
-        if (sortingRenderers != null)
+    private void RememberSpriteAlphas()
+    {
+        foreach (var sprite in _sprites)
+            if (sprite != null && !_spriteAlphas.ContainsKey(sprite)) _spriteAlphas.Add(sprite, sprite.color.a);
+    }
+
+    private float Alpha(float original) => Mathf.Lerp(original, Mathf.Min(original, _fadedOpacity), _blend);
+
+    private void Apply()
+    {
+        foreach (var pair in _spriteAlphas)
         {
-            for (int i = 0; i < sortingRenderers.Length; i++)
-            {
-                if (sortingRenderers[i] == null) continue;
-                Color c = sortingOriginals[i];
-                sortingRenderers[i].color = new Color(c.r, c.g, c.b, targetOpacity);
-            }
+            if (pair.Key == null) continue;
+            Color color = pair.Key.color;
+            color.a = Alpha(pair.Value);
+            pair.Key.color = color;
         }
+        if (_image != null) { Color color = _image.color; color.a = Alpha(_originalAlpha); _image.color = color; }
+        if (_canvasGroup != null) _canvasGroup.alpha = Alpha(_originalAlpha);
+    }
+
+    private void OnDisable()
+    {
+        _blend = 0f;
+        if (_initialized) Apply();
+        _overlaps.Clear();
+        _occupied = false;
+        _dirty = true;
     }
 }

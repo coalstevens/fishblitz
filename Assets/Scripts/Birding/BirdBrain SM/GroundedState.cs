@@ -25,9 +25,6 @@ public partial class BirdBrain : MonoBehaviour
             var _durationRange = bird.Config.Grounded.BehaviourDurationRangeSecs;
             bird._behaviorDuration = Random.Range(_durationRange.x, _durationRange.y);
 
-            bird._rb.includeLayers |= bird._groundObstacle;
-            if (!bird.Config.Grounded.CanSwim)
-                bird._rb.includeLayers |= bird._water;
             bird._rb.linearDamping = bird._groundedDrag;
             bird._rb.totalForce = Vector2.zero;
             bird._rb.linearVelocity = Vector2.zero;
@@ -38,8 +35,6 @@ public partial class BirdBrain : MonoBehaviour
 
         public void Exit(BirdBrain bird)
         {
-            bird._rb.includeLayers &= ~bird._groundObstacle; // Disable ground obstacle collision
-            bird._rb.includeLayers &= ~bird._water; // Disable water collision
             _moveDuration = 0f;
             bird._animator.StopTwoHop();
         }

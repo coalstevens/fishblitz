@@ -11,7 +11,7 @@ GameClock minute + WorldState rain → DaylightSettings.Evaluate
     → SunLightControl × local intensity multiplier → Light2D
 ```
 
-- All ten authored controllers reference the same asset: shared outdoor Sunlight prefab; Outside/WheelBarrow_Test sunlight; SawmillInterior's two windows; AbandonedShed's border/window/ceiling hole; WaterfallCave's border/entrance. All multipliers are 1 at migration; Light2D shapes, placement, sorting and other authored properties are unchanged. Fire/stove lights do not participate.
+- All remaining authored controllers reference the same asset: shared outdoor Sunlight prefab; Outside sunlight; SawmillInterior's two windows; AbandonedShed's border/window/ceiling hole; WaterfallCave's border/entrance. All multipliers are 1 at migration; Light2D shapes, placement, sorting and other authored properties are unchanged. Fire/stove lights do not participate.
 - Outdoor settings are canonical. Migration deliberately replaces the older indoor twilight gradients and white rain overlays with the shared outdoor gradients/tint. Shared intensities remain day 1 / night 0.08; sunrise 06–10, sunset 18–22, one-game-minute updates.
 - Per-light changes belong in the intensity multiplier, not duplicated settings assets. The multiplier affects both day and night. `Intensity` exposes the multiplied, unfaded target for followers; `LightColor` exposes the evaluated color.
 - Minute updates align to absolute game minutes, not time since component enable. Rain changes refresh immediately, even during day/night; disable/re-enable unsubscribes/resubscribes and reapplies current settings. Asset edits take effect on the next scheduled update or rain change.

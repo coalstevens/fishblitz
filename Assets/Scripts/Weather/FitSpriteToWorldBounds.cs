@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.Assertions;
 
-/// <summary>Fits a root, unrotated Simple sprite to the scene's World collider.</summary>
+/// <summary>Fits a root, unrotated Simple sprite to the owning scene's SceneBounds.</summary>
 [DisallowMultipleComponent]
 [RequireComponent(typeof(SpriteRenderer))]
 public sealed class FitSpriteToWorldBounds : MonoBehaviour
@@ -15,14 +15,13 @@ public sealed class FitSpriteToWorldBounds : MonoBehaviour
 
     private void Start()
     {
-        GameObject world = GameObject.FindGameObjectWithTag("World");
-        Collider2D worldCollider = world != null ? world.GetComponent<Collider2D>() : null;
-        Assert.IsNotNull(worldCollider);
+        SceneBounds sceneBounds = SceneBounds.FindInScene(gameObject.scene);
+        Assert.IsNotNull(sceneBounds);
         Assert.IsNotNull(_renderer.sprite);
 
-        if (worldCollider == null || _renderer.sprite == null)
+        if (sceneBounds == null || _renderer.sprite == null)
         {
-            DisableOverlay("Needs an active World-tagged object with a Collider2D and an assigned sprite.");
+            DisableOverlay("Needs one active SceneBounds in this scene and an assigned sprite.");
             return;
         }
 
@@ -33,12 +32,12 @@ public sealed class FitSpriteToWorldBounds : MonoBehaviour
             return;
         }
 
-        Bounds worldBounds = worldCollider.bounds;
+        Bounds worldBounds = sceneBounds.WorldBounds;
         Bounds spriteBounds = _renderer.sprite.bounds;
         if (worldBounds.size.x <= 0f || worldBounds.size.y <= 0f
             || spriteBounds.size.x <= 0f || spriteBounds.size.y <= 0f)
         {
-            DisableOverlay("World collider and sprite must have nonzero XY bounds.");
+            DisableOverlay("Scene bounds and sprite must have nonzero XY bounds.");
             return;
         }
 

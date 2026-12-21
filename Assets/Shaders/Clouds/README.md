@@ -10,10 +10,10 @@ use the cached cloud-shadow system, replacing the former uncached Clouds graph.
 | `CloudShadowBake.shader` | One low-resolution procedural draw into a linear alpha-mask texture (red channel). Explicit bake time; excludes the cache-reading wrapper to prevent feedback. |
 | [`CloudShadowCache.cs`](../../Scripts/Weather/CloudShadowCache.cs) | Owns two runtime render textures and one material, validates/recreates resources before use, bakes at a capped rate, publishes global textures/bounds/blend, releases resources on disable. Failures log once and disable the component. |
 | `Assets/Core/Outside/Clouds.prefab` | Scene-local overlay with the cache and serialized bake-shader reference. Bootstrapper spawns it through BootConfig's Outside Prefabs. |
-| [`FitSpriteToWorldBounds.cs`](../../Scripts/Weather/FitSpriteToWorldBounds.cs) | Fits the overlay once in Start to the World-tagged object's Collider2D bounds, before the first LateUpdate bake; accounts for collider offset and sprite pivot. |
+| [`FitSpriteToWorldBounds.cs`](../../Scripts/Weather/FitSpriteToWorldBounds.cs) | Fits the overlay once in Start to its owning scene's SceneBounds world AABB, before the first LateUpdate bake; accounts for authored center and sprite pivot. |
 
 ```text
-Bootstrapper (Outside) → Clouds prefab → fit to World Collider2D in Start
+Bootstrapper (Outside) → Clouds prefab → fit to scene-local SceneBounds in Start
   → SpriteRenderer world XY bounds + Time.time
   → CloudShadowCache (256 longest edge, 8 updates/sec by default)
   → CloudShadowBake → CloudShadowsProcedural_float
@@ -47,10 +47,11 @@ Bootstrapper (Outside) → Clouds prefab → fit to World Collider2D in Start
   use GPU profiling/Frame Debugger to measure the actual graphics cost. The bake
   still searches 49 candidates per texel; per-cloud quads remain a future option.
 - Bake shader is referenced by the prefab's cache component so builds retain it.
-- Fitting requires one active World-tagged object with an enabled, nonzero
-  Collider2D, plus an assigned sprite. Keep the prefab unparented, unrotated,
+- Fitting requires one active SceneBounds owner in the overlay's own scene,
+  with nonzero world XY bounds, plus an assigned sprite. Keep the prefab unparented, unrotated,
   unflipped and in Simple draw mode. Invalid setup logs and disables the overlay
   and cache. Z is preserved; XY scale need not be uniform. Bounds are axis-aligned
-  coverage, not clipping to an irregular collider shape.
+  coverage, not clipping to a rotated rectangle's exact shape. Bounds ownership:
+  [scene extents](../../Scripts/Base%20Systems/README.md#scene-extents-not-physics).
 - Fitting is scene-entry-only; runtime world-bound changes are not tracked.
   Shader sampling is world-space, so fitting does not stretch cloud features.

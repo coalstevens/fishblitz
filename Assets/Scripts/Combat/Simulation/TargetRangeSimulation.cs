@@ -308,7 +308,7 @@ public class TargetRangeSimulation : MonoBehaviour
         float minY = _arena.min.y + 2f;
         float maxY = _arena.max.y - 2f;
         var filter = new ContactFilter2D();
-        filter.SetLayerMask(LayerMask.GetMask("LowObstacle", "HighObstacle", "WorldBorder"));
+        filter.SetLayerMask(LayerMask.GetMask("LowFlightBlocker", "FlightAndShotBlocker"));
         filter.useTriggers = false;
         var hits = new Collider2D[1];
         for (int attempt = 0; attempt < 2000; attempt++)
@@ -379,7 +379,7 @@ public class TargetRangeSimulation : MonoBehaviour
     private void AddWall(string label, Vector2 position, Vector2 size)
     {
         var wall = new GameObject(label);
-        wall.layer = LayerMask.NameToLayer("WorldBorder");
+        wall.layer = LayerMask.NameToLayer("FlightAndShotBlocker");
         wall.transform.SetParent(_walls);
         wall.transform.position = position;
         wall.AddComponent<BoxCollider2D>().size = size;

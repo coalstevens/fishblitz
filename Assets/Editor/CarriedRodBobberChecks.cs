@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
-using UnityEditor.SceneManagement;
 using UnityEngine;
 
 public static class CarriedRodBobberChecks
@@ -15,14 +14,6 @@ public static class CarriedRodBobberChecks
         var root = PrefabUtility.LoadPrefabContents("Assets/Core/Player/Player.prefab");
         try { VerifyWiring(root); }
         finally { PrefabUtility.UnloadPrefabContents(root); }
-        var scene = EditorSceneManager.OpenPreviewScene("Assets/Scenes/WheelBarrow_Test.unity");
-        try
-        {
-            var players = scene.GetRootGameObjects().Where(r => r.GetComponentInChildren<PlayerAnimatorController>(true) != null).ToArray();
-            Check(players.Length == 1, "Expected one standalone player.");
-            VerifyWiring(players[0]);
-        }
-        finally { EditorSceneManager.ClosePreviewScene(scene); }
         var clips = AssetDatabase.LoadAllAssetsAtPath("Assets/Art/Characters/Main Character/Rod_Main.aseprite")
             .OfType<AnimationClip>().ToArray();
         foreach (string name in new[] { "S_Idle_Rod", "S_Running_Rod" })
@@ -34,7 +25,7 @@ public static class CarriedRodBobberChecks
             if (name == "S_Running_Rod")
                 Check(events.Contains("OnAirborne1px") && events.Contains("OnAirborne2px"), "Run requires both airborne offsets.");
         }
-        Debug.Log("Carried rod bobber checks passed: flexible constant-length rope, slack, settling, reset, pixel polyline, rotating top-pixel attachment, low motion influence, impulse-free turns, live tuning, animation events and both player bindings.");
+        Debug.Log("Carried rod bobber checks passed: flexible constant-length rope, slack, settling, reset, pixel polyline, rotating top-pixel attachment, low motion influence, impulse-free turns, live tuning, animation events and shared player-prefab bindings.");
     }
 
     public static void VerifyRope()

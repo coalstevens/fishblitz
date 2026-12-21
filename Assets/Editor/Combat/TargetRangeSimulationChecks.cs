@@ -96,8 +96,9 @@ public static class TargetRangeSimulationChecks
             Require(chaserBody != null && !chaserBody.isTrigger
                 && Vector2.Scale(chaserBody.size, chaser.transform.localScale) == new Vector2(0.5f, 0.5f),
                 "Rotorseed must retain its 0.5-unit solid body independently of its art.");
-            Require((chaserBody.includeLayers.value & LayerMask.GetMask("WorldBorder")) != 0,
-                "Chaser body must include arena-border collisions while retaining its flying layer.");
+            Require(chaserBody.includeLayers == 0 && !Physics2D.GetIgnoreLayerCollision(chaser.layer,
+                LayerMask.NameToLayer("FlightAndShotBlocker")),
+                "Chaser must meet tall blockers/arena walls through the global matrix, without local overrides.");
             var chaserHurtbox = chaser.GetComponentInChildren<Hurtbox>().GetComponent<BoxCollider2D>();
             var chaserHitbox = chaser.GetComponentInChildren<ContactHitbox>().GetComponent<BoxCollider2D>();
             Require(chaserHurtbox.isTrigger && chaserHurtbox.size == chaserBody.size
@@ -474,7 +475,7 @@ public static class TargetRangeSimulationChecks
             body.linearVelocity = new Vector2(3f, 2f);
             Invoke(chaser, "FixedUpdate");
             Require(body.linearVelocity == new Vector2(3f, 2f), "Chase intent must not overwrite impact velocity.");
-            wall.layer = LayerMask.NameToLayer("HighObstacle");
+            wall.layer = LayerMask.NameToLayer("FlightAndShotBlocker");
             wall.transform.position = new Vector2(30f, 0f);
             wall.AddComponent<BoxCollider2D>().size = new Vector2(1f, 20f);
             targetObject.transform.position = new Vector2(62f, 3f);
