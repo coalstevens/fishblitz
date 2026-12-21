@@ -1,6 +1,6 @@
 # Player — system map
 
-Player gameplay and its presentation adapters. Primary wiring: `Assets/Core/Player/Player.prefab`; tuning assets remain in `Assets/Core/Player/`. Scripts are grouped by responsibility, not by input/update mechanism.
+Player gameplay and its presentation adapters. Character wiring: `Assets/Core/Player/Player.prefab`; screen-space HUD/menu/Narrator: sibling `Assets/Core/PlayerUI.prefab` ([UI map](../UI/README.md)), spawned and explicitly bound by Bootstrapper. Tuning assets remain in `Assets/Core/Player/`. Scripts are grouped by responsibility, not by input/update mechanism.
 
 ## Systems
 

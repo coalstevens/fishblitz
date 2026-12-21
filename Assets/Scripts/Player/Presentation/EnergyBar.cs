@@ -10,18 +10,32 @@ public class EnergyBar : MonoBehaviour
     private Action _unsubscribe;
     private float _maxWidth;
 
-    private void OnEnable()
+    public void Bind(PlayerEnergyManager energyManager)
     {
-        _energyManager = FindAnyObjectByType<PlayerEnergyManager>();
-        _energyBar = GetComponent<Image>();
-        _maxWidth = _energyBar.rectTransform.rect.width;
-        _unsubscribe = _energyManager.CurrentEnergy.OnChange(curr => UpdateEnergyBar(curr));
+        Disconnect();
+        _energyManager = energyManager;
+        if (isActiveAndEnabled) Connect();
+    }
+
+    private void OnEnable() => Connect();
+    private void OnDisable() => Disconnect();
+
+    private void Connect()
+    {
+        if (_energyManager == null || _unsubscribe != null) return;
+        if (_energyBar == null)
+        {
+            _energyBar = GetComponent<Image>();
+            _maxWidth = _energyBar.rectTransform.rect.width;
+        }
+        _unsubscribe = _energyManager.CurrentEnergy.OnChange(UpdateEnergyBar);
         UpdateEnergyBar(_energyManager.CurrentEnergy.Value);
     }
 
-    private void OnDisable()
+    private void Disconnect()
     {
         _unsubscribe?.Invoke();
+        _unsubscribe = null;
     }
 
     private void UpdateEnergyBar(int energy)

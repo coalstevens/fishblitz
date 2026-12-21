@@ -9,6 +9,9 @@ public class BootstrapperConfig : ScriptableObject
     [Header("All Scenes")]
     public GameObject[] AllScenePrefabs;
 
+    [Header("Player UI (inactive prefab; bound before activation)")]
+    public PlayerUI PlayerUIPrefab;
+
     [Header("Inside Scenes")]
     public GameObject[] InsidePrefabs;
 

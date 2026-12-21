@@ -27,7 +27,7 @@ Bird/fish capture → PlayerCaptureLogs → CaptureLog → journal
 - `UseItemInput` (in `Base Systems/`) uses the selected item.
 - [Weapons](../../Combat/Weapons/README.md): binds the selected bow and its per-stack ammo/reload data.
 - [Presentation](../Presentation/README.md): chooses item-dependent animations.
-- `ItemSlot` / `Journal` (in `UI/`): display inventory slots and capture history respectively.
+- `ItemSlot` / `Journal` (in `UI/`): display inventory slots and capture history respectively, in the separate `Assets/Core/PlayerUI.prefab`. Slots retain their shared Inventory asset; `PlayerUI.Bind` explicitly supplies Journal's player capture logs.
 
 ## Non-obvious rules
 

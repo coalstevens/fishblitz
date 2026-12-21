@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 [RequireComponent(typeof(PlayerInput))]
 public class ToggleMenuInput : MonoBehaviour
 {
-    [SerializeField] private GameObject _gameMenu;
+    private GameObject _gameMenu;
     private PlayerInput _playerInput;
     private bool _isMenuOpen = false;
 
@@ -13,17 +13,21 @@ public class ToggleMenuInput : MonoBehaviour
         _playerInput = GetComponent<PlayerInput>();
     }
 
-    private void Start()
+    public void BindMenu(GameObject menu)
     {
-        if (_gameMenu.activeSelf)
-        {
-            _gameMenu.SetActive(false);
-            SwitchToPlayerMap();
-            Debug.Log("ToggleMenuInput: Closed active game menu on start.");
-        }
-
-        _isMenuOpen = false;
+        CloseMenu();
+        _gameMenu = menu;
+        _gameMenu.SetActive(false);
     }
+
+    public void UnbindMenu(GameObject menu)
+    {
+        if (_gameMenu != menu) return;
+        CloseMenu();
+        _gameMenu = null;
+    }
+
+    private void OnDisable() => CloseMenu();
 
     private void OnToggleMenu()
     {
@@ -48,7 +52,7 @@ public class ToggleMenuInput : MonoBehaviour
             return;
 
         _isMenuOpen = false;
-        _gameMenu.SetActive(false);
+        if (_gameMenu != null) _gameMenu.SetActive(false);
         SwitchToPlayerMap();
     }
 
@@ -58,7 +62,11 @@ public class ToggleMenuInput : MonoBehaviour
 
     private void SwitchToMap(string map)
     {
-        if (_playerInput.currentActionMap?.name != map)
-            _playerInput.SwitchCurrentActionMap(map);
+        if (_playerInput == null || !_playerInput.isActiveAndEnabled || _playerInput.currentActionMap?.name == map)
+            return;
+
+        bool wasActive = _playerInput.inputIsActive;
+        _playerInput.SwitchCurrentActionMap(map);
+        if (!wasActive) _playerInput.DeactivateInput();
     }
 }

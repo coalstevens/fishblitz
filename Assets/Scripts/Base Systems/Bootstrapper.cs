@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Assertions;
 using UnityEngine.SceneManagement;
 
 [DefaultExecutionOrder(-2000)]
@@ -12,6 +13,7 @@ public class Bootstrapper : MonoBehaviour
     [SerializeField] private bool _standaloneScene;
 
     public bool StandaloneScene => _standaloneScene;
+    private ToggleMenuInput _playerMenuInput;
     private static ulong? _standaloneSceneHandle;
     public static bool IsStandaloneScene => _standaloneSceneHandle == SceneManager.GetActiveScene().handle.GetRawData();
 
@@ -29,6 +31,14 @@ public class Bootstrapper : MonoBehaviour
         InstantiatePrefabs(_config.PersistentPrefabs, persistent: true);
         InstantiatePrefabs(_config.AllScenePrefabs);
         InstantiatePrefabs(_sceneType == SceneType.Inside ? _config.InsidePrefabs : _config.OutsidePrefabs);
+        if (_config.PlayerUIPrefab != null)
+        {
+            Assert.IsNotNull(_playerMenuInput, "Player UI needs a player spawned by this Bootstrapper.");
+            Assert.IsFalse(_config.PlayerUIPrefab.gameObject.activeSelf, "Player UI must be bound before activation.");
+            var ui = Instantiate(_config.PlayerUIPrefab);
+            ui.Bind(_playerMenuInput);
+            ui.gameObject.SetActive(true);
+        }
         Destroy(gameObject);
     }
 
@@ -40,6 +50,11 @@ public class Bootstrapper : MonoBehaviour
             if (prefab == null) continue;
             if (persistent && PersistentExists(prefab.name)) continue;
             var instance = Instantiate(prefab);
+            if (!persistent && instance.TryGetComponent<ToggleMenuInput>(out var menuInput))
+            {
+                Assert.IsNull(_playerMenuInput, "Bootstrapper must spawn only one player.");
+                _playerMenuInput = menuInput;
+            }
             if (persistent)
                 DontDestroyOnLoad(instance);
         }

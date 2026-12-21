@@ -33,26 +33,35 @@ public class Journal : MonoBehaviour
     private List<List<Transform>> _pageEntries = new();
     private List<CaptureLog> _resolvedLogs = new();
 
-    private void OnEnable()
+    private PlayerCaptureLogs _captureLogs;
+
+    public void Bind(PlayerCaptureLogs captureLogs)
+    {
+        _captureLogs = captureLogs;
+        _resolvedLogs.Clear();
+        _selectedEntry = null;
+        if (isActiveAndEnabled) Refresh();
+    }
+
+    private void OnEnable() => Refresh();
+
+    private void Refresh()
     {
         _pageEntries.Clear();
         _resolvedLogs.Clear();
-
-        var captureLogs = FindAnyObjectByType<PlayerCaptureLogs>();
+        if (_captureLogs == null) return;
         foreach (var page in _journalPages)
         {
             _pageEntries.Add(CollectJournalPageEntries(page));
             _resolvedLogs.Add(page.Type == JournalPage.LogType.Birding
-                ? captureLogs.BirdingLog
-                : captureLogs.FishingLog);
+                ? _captureLogs.BirdingLog
+                : _captureLogs.FishingLog);
         }
 
         LoadJournalPage(_currentJournalPageIndex);
         WireEntryButtons();
-    }
-
-    private void OnDisable()
-    {
+        var entries = _pageEntries[_currentJournalPageIndex];
+        if (entries.Count > 0) OnEntrySelected(entries[0]);
     }
 
     public void SwitchToJournalPage(int index)
@@ -98,13 +107,6 @@ public class Journal : MonoBehaviour
             child.GetChild(0).gameObject.SetActive(!isNameInLog);
             child.GetChild(1).gameObject.SetActive(isNameInLog);
         }
-    }
-
-    private void Start()
-    {
-        var entries = _pageEntries[_currentJournalPageIndex];
-        if (entries.Count > 0)
-            OnEntrySelected(entries[0]);
     }
 
     private void WireEntryButtons()

@@ -3,14 +3,20 @@ using UnityEngine;
 public class DevMenu : MonoBehaviour
 {
     [SerializeField] private Inventory _playerInventory;
-    [SerializeField] private ToggleMenuInput _toggleMenuInput;
+    private ToggleMenuInput _toggleMenuInput;
+    private PlayerHealth _health;
+
+    public void Bind(ToggleMenuInput menuInput, PlayerHealth health)
+    {
+        _toggleMenuInput = menuInput;
+        _health = health;
+    }
 
     public void Respawn()
     {
         CloseMenu();
-        var health = FindAnyObjectByType<PlayerHealth>();
-        if (health != null)
-            health.RespawnAtDeathPosition();
+        if (_health != null)
+            _health.RespawnAtDeathPosition();
     }
 
     public void ResetGame()
@@ -19,13 +25,12 @@ public class DevMenu : MonoBehaviour
         GameReset.ResetPlayerState(_playerInventory);
         GameReset.ResetClock();
 
-        var health = FindAnyObjectByType<PlayerHealth>();
-        if (health == null)
+        if (_health == null)
             return;
 
-        PlayerSceneData.PendingSpawnPosition = health.RespawnPosition;
+        PlayerSceneData.PendingSpawnPosition = _health.RespawnPosition;
         PlayerSceneData.HasPendingSpawn = true;
-        LevelChanger.ChangeLevel(health.RespawnScene);
+        LevelChanger.ChangeLevel(_health.RespawnScene);
         GameReset.ClearAllSaveFiles();
     }
 
