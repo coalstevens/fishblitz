@@ -41,6 +41,7 @@ public class SceneInitializer : MonoBehaviour
     {
         public List<SceneObjectRecord> Records = new();
         public int SceneExitGameTime;
+        public RiverBankState? RiverBankState;
     }
     private class PlayerComponentsSaveData
     {
@@ -109,13 +110,15 @@ public class SceneInitializer : MonoBehaviour
             var data = restore ? JsonPersistence.FromJson<SceneSaveData>(GetSceneFileName()) : null;
             if (restore && data?.Records == null) throw new System.InvalidOperationException("Invalid scene save: " + GetSceneFileName());
 
+            // Authored terrain state must be restored before occupancy, spawning or catch-up queries it.
+            RiverBankController.RestoreSceneState(scene, data?.RiverBankState);
             var worldObjects = FindSceneObject(scene, "Impermanent");
             if (worldObjects != null)
             {
                 _impermanentContainer = worldObjects.transform;
                 InitializeWorldObjects(scene, data);
             }
-            else if (restore)
+            else if (restore && (data.Records.Count > 0 || !data.RiverBankState.HasValue))
                 throw new System.InvalidOperationException("Cannot restore a world save without an Impermanent container: " + scene.name);
             // The persistent initializer also sees menus/non-world scenes; they have no world work.
             // Restore scene-local global owners once, on the final objects, just as before.
@@ -170,10 +173,15 @@ public class SceneInitializer : MonoBehaviour
 
     public void SaveScene()
     {
-        if (IsCurrentSceneTransient || GameObject.FindGameObjectWithTag("Impermanent") == null) return;
-        var data = new SceneSaveData { Records = GatherChildRecords(ImpermanentContainer),
-            SceneExitGameTime = GameClock.Instance.GameMinutesElapsed };
-        data.Records.AddRange(ThrownObjectPayload.CaptureInFlight(SceneManager.GetActiveScene()));
+        if (IsCurrentSceneTransient) return;
+        var scene = SceneManager.GetActiveScene();
+        var world = FindSceneObject(scene, "Impermanent");
+        var bankState = RiverBankController.CaptureSceneState(scene);
+        if (world == null && !bankState.HasValue) return;
+        var data = new SceneSaveData { Records = world != null ? GatherChildRecords(world.transform) : new List<SceneObjectRecord>(),
+            SceneExitGameTime = GameClock.Instance != null ? GameClock.Instance.GameMinutesElapsed : 0,
+            RiverBankState = bankState };
+        if (world != null) data.Records.AddRange(ThrownObjectPayload.CaptureInFlight(scene));
         JsonPersistence.PersistJsonAtomic(data, GetSceneFileName());
         _hasSceneSave = true;
     }
