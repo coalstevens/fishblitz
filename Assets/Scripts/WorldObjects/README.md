@@ -1,5 +1,13 @@
 # World objects — containers and fallen trees
 
+## Breakable practice target
+
+- `Resources/WorldObjects/Target.prefab` → root `BreakableTarget` owns damage and ordinary scene-save state (`Target` prefab ID). Solid GroundBlocker stand footprint and Hurtbox-layer face trigger stay on the placement root; multipart Aseprite art lives under `Visual` at `(0, -0.5)` with one SortingGroup/YDepthSorter.
+- Projectile → shared `ContactHitbox` / `Hurtbox` → `IDamageable` → **Intact → Cracked_1 → Cracked_2 → Broken**, one stage per accepted hit regardless of damage amount. Neutral scenery accepts Friendly/Enemy hits without registering as an AI faction target. Broken disables both face collider and Hurtbox, leaves the stand solid, and survives disable/re-enable and scene save/reload. No drops, destruction or timed regeneration.
+- Dedicated `FadeSensor` WorldSensors capsule covers the face independently of damage collision. `ReduceOpacityWhenPlayerBehind` targets the entire Visual SortingGroup: all layers fade to 50% over 0.5 seconds, retain fade through crack-stage changes, and restore opacity on sensor disable. `BreakableTarget` explicitly binds this sensor and deactivates its entire GameObject at Broken, stopping both fade updates and sensor contacts and restoring the stand to full opacity. Broken restore/re-enable keeps it off; explicit target reset reactivates it.
+- `Editor/TargetSetup.cs`: **Tools → World Objects → Rebuild Target** samples the four source frames into per-layer sprite references; no runtime Animator can advance them. Source `Cracked_1` currently contains both cracked frames. Rebuild after changing source tags/frame layout; imported art/pivots stay untouched.
+- **Run Target Checks** covers geometry/layers, distinct art, stand rejection, Friendly/Enemy projectile payloads, damage-independent progression, every stage's save round-trip, broken re-enable behavior and multipart fade/stage-change/disable cleanup and broken-sensor restore/reset. Play-test real projectile flight, face alignment and walking around the stand; place under Impermanent for campaign persistence. [Shared damage](../Combat/Damage/README.md).
+
 | Owner | Responsibility |
 | --- | --- |
 | `Box` / `BoxData` / `BoxRequirements` | 1–6 distinct carried-object requirements, quota/identity validation, deposit ownership, completion and prizes. Scene save stores the same data asset name and deposited records; data must live in Resources/BoxPrizes. |
