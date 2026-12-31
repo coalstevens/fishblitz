@@ -277,6 +277,8 @@ public static class RiverBankSetup
         // Refresh native per-layer packing first. SpriteSheet mode intentionally does not maintain whole-layer rects.
         // Each mode keeps its own metadata, so existing sliced sprite IDs/custom outlines survive this pass.
         importer.importMode = FileImportModes.AnimatedSprite;
+        // Layer visibility is an artist's editing aid, not a terrain-state selection.
+        importer.includeHiddenLayers = true;
         importer.layerImportMode = LayerImportModes.IndividualLayers;
         importer.mosaicPadding = Math.Max(32u, importer.mosaicPadding);
         importer.generatePhysicsShape = true;

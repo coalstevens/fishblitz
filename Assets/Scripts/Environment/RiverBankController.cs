@@ -85,6 +85,8 @@ public class RiverBankController : MonoBehaviour
     public void Rebuild()
     {
         if (_rebuilding || !gameObject.scene.IsValid() || !gameObject.scene.isLoaded) return;
+        // Consume even failed requests; retry after an explicit refresh/edit, not every frame.
+        _refreshPending = false;
         if (!IsConfigured) throw new InvalidOperationException("RiverBank requires rules and ground/water Tilemaps.");
         ValidateState(_state);
         if (_sourceRenderer == null) _sourceRenderer = GetComponent<TilemapRenderer>();

@@ -19,6 +19,9 @@ public static class RiverBankChecks
         var rules = AssetDatabase.LoadAssetAtPath<RiverBankRuleTile>(RiverBankSetup.RulesPath);
         Check(rules != null && rules.Variants.Count == 28, "Set up stateful RiverBank assets first.");
         Check(rules.m_DefaultColliderType == Tile.ColliderType.None, "Logical map must not own collision.");
+        var importer = (AsepriteImporter)AssetImporter.GetAtPath(RiverBankSetup.Source);
+        Check(importer != null && importer.includeHiddenLayers, "RiverBank must import hidden layers regardless of artwork visibility.");
+        VerifyFailedVariantCache(rules);
         foreach (string dependency in AssetDatabase.GetDependencies(new[] {RiverBankSetup.RulesPath, RiverBankSetup.PrefabPath}, true))
             Check(dependency != "Assets/Art/World/Tilemaps/Water/FullWater.aseprite" &&
                 !dependency.StartsWith("Assets/Art/World/Tilemaps/Transitions/GrassToWater/") &&
@@ -221,6 +224,35 @@ public static class RiverBankChecks
             var outlines = physics.GetOutlines(r.spriteID);
             return r.spriteID + "|" + (outlines == null ? "" : string.Join(";", outlines.Select(o => string.Join(",",o.Select(v => v.ToString("R"))))));
         });
+    }
+
+    private static void VerifyFailedVariantCache(RiverBankRuleTile rules)
+    {
+        var fixture = ScriptableObject.CreateInstance<RiverBankRuleTile>();
+        try
+        {
+            var first = rules.Variants[0];
+            var second = rules.Variants[1];
+            foreach (bool duplicate in new[] {false, true})
+            {
+                fixture.Variants = new List<RiverBankRuleTile.Variant>
+                {
+                    new RiverBankRuleTile.Variant {Key = first.Key, Preview = first.Preview},
+                    new RiverBankRuleTile.Variant {Key = second.Key, Preview = duplicate ? first.Preview : null}
+                };
+                fixture.InvalidateVariants();
+                for (int attempt = 0; attempt < 2; attempt++)
+                {
+                    bool rejected = false;
+                    try { fixture.Resolve(first.Preview); }
+                    catch (InvalidOperationException) { rejected = true; }
+                    Check(rejected, "Failed validation published a partial variant cache.");
+                }
+                fixture.Variants[1].Preview = second.Preview;
+                Check(fixture.Resolve(second.Preview) == fixture.Variants[1], "Failed cache did not recover after repairing its binding.");
+            }
+        }
+        finally { UnityEngine.Object.DestroyImmediate(fixture); }
     }
 
     private static void VerifyTopology(RiverBankRuleTile rules, Scene scene)

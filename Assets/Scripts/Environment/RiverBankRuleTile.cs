@@ -24,13 +24,17 @@ public class RiverBankRuleTile : RuleTile
     {
         if (_byPreview == null)
         {
-            _byPreview = new Dictionary<Sprite, Variant>();
+            // Publish only a complete cache; a failed validation must not poison later lookups.
+            var byPreview = new Dictionary<Sprite, Variant>();
             foreach (var variant in Variants)
             {
-                if (variant.Preview == null || _byPreview.ContainsKey(variant.Preview))
-                    throw new InvalidOperationException("RiverBank requires one distinct preview sprite per variant.");
-                _byPreview.Add(variant.Preview, variant);
+                if (variant == null || variant.Preview == null)
+                    throw new InvalidOperationException($"RiverBank '{name}' variant '{variant?.Key}' has no preview sprite. Check the RiverBank source import includes hidden layers.");
+                if (byPreview.ContainsKey(variant.Preview))
+                    throw new InvalidOperationException($"RiverBank '{name}' variant '{variant.Key}' reuses preview '{variant.Preview.name}'. Each variant needs a distinct preview.");
+                byPreview.Add(variant.Preview, variant);
             }
+            _byPreview = byPreview;
         }
         if (preview == null || !_byPreview.TryGetValue(preview, out var result))
             throw new InvalidOperationException("Unmapped RiverBank rule result on " + name);
