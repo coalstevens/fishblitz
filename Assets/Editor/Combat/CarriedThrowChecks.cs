@@ -37,6 +37,10 @@ public static class CarriedThrowChecks
                 && projectilePrefab.GetComponent<Projectile>() != null
                 && projectilePrefab.GetComponent<SpriteRenderer>().sprite.name == "Projectiles_1",
                 "Thrown projectile must have its payload and the Projectiles_1 sprite.");
+            var obstacleLayers = (LayerMask)Get(projectilePrefab.GetComponent<Projectile>(), "_obstacleLayers");
+            ObstacleQuery.FillDefaultIfEmpty(ref obstacleLayers);
+            Require(obstacleLayers.value == LayerMask.GetMask("FlightAndShotBlocker"),
+                "Thrown flight must use normal shot blockers, not ground/low obstacles; landing clearance is separate.");
             Require((float)Get(input, "_throwHoldThreshold") > 0f, "Hold threshold must be positive.");
             float angle60 = source.WideAngleDegrees, angle120 = angle60, elapsed60 = 0f, elapsed120 = 0f;
             for (int i = 0; i < 30; i++) angle60 = source.AdvanceFocus(angle60, true, ref elapsed60, 1f / 60f);
@@ -113,7 +117,7 @@ public static class CarriedThrowChecks
             payload.Discard();
             Require(payload.TryLand(new Vector2(5f, 5f)) && world.transform.childCount == 1,
                 "Encounter cleanup must discard the payload without spawning an old wave object.");
-            Debug.Log("Carried throw checks passed: tuning/sprite, focus, cancel, state gates, landing identity/once-only, blocked retry and save/cleanup ownership. Play Mode still required for tap/hold and flight feel.");
+            Debug.Log("Carried throw checks passed: tuning/sprite, normal shot obstacle mask, focus, cancel, state gates, landing identity/once-only, blocked retry and save/cleanup ownership. Play Mode still required for tap/hold and flight feel.");
         }
         finally
         {
